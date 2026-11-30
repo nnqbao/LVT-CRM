@@ -12,7 +12,6 @@
 if (/(^|&)embed=1(&|$)/.test(location.search.slice(1))) document.documentElement.classList.add('is-embed');
 </script>
 <style>
-/* Cẩm nang CRM — palette and type follow DESIGN.md (src/styles.css tokens). */
 @font-face {
   font-family: 'Montserrat Variable';
   font-style: normal;
@@ -103,7 +102,7 @@ strong { font-weight: 700; color: var(--lvt-navy); }
 }
 .skip-link:focus { top: 12px; }
 
-/* ---------- hero ---------- */
+
 .hero {
   background: var(--lvt-hero);
   color: #fff;
@@ -159,7 +158,7 @@ strong { font-weight: 700; color: var(--lvt-navy); }
 .role-card small { font-size: 13px; opacity: .9; line-height: 1.45; }
 .role-icon { font-size: 22px; line-height: 1; margin-bottom: 4px; }
 
-/* ---------- layout ---------- */
+
 .layout {
   max-width: 1240px;
   margin: 0 auto;
@@ -284,7 +283,7 @@ strong { font-weight: 700; color: var(--lvt-navy); }
   font-weight: 700;
 }
 
-/* ---------- content ---------- */
+
 .content { min-width: 0; outline: none; }
 .part { margin-bottom: 40px; }
 .part-head {
@@ -339,7 +338,7 @@ strong { font-weight: 700; color: var(--lvt-navy); }
 .topic h5 { margin: 16px 0 6px; font-size: 15px; font-weight: 700; color: var(--lvt-ink-soft); }
 .topic p { margin: 8px 0; }
 
-/* numbered steps use the same coral badge as the screenshots' callouts */
+
 ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 10px 0 14px; }
 ol.steps > li {
   counter-increment: step;
@@ -381,7 +380,7 @@ ul.bullets li::marker { color: var(--lvt-teal); }
   vertical-align: 1px;
 }
 
-/* figures */
+
 .figure { margin: 16px 0 18px; }
 .figure-zoom {
   display: block;
@@ -404,7 +403,7 @@ ul.bullets li::marker { color: var(--lvt-teal); }
 .figure-row .figure.is-phone { flex: 0 1 280px; }
 .figure-missing { padding: 32px; text-align: center; color: var(--lvt-danger-text); background: var(--lvt-danger-bg); border-radius: 12px; }
 
-/* tutorial videos (npm run guide:videos) */
+
 .guide-video { margin: 16px 0 22px; }
 .guide-video video {
   display: block;
@@ -439,7 +438,7 @@ ul.bullets li::marker { color: var(--lvt-teal); }
 .video-chapters button:focus-visible { outline: 3px solid var(--lvt-ink-soft); outline-offset: 2px; }
 @media print { .guide-video video, .video-chapters { display: none; } }
 
-/* boxes */
+
 .callout {
   border-radius: 12px;
   padding: 12px 16px;
@@ -457,7 +456,7 @@ ul.bullets li::marker { color: var(--lvt-teal); }
 .callout-note { background: var(--lvt-info-bg); border-color: #c8dbee; }
 .callout-note .callout-title { color: var(--lvt-blue); }
 
-/* FAQ */
+
 .faq {
   border: 1px solid var(--lvt-line);
   border-radius: 8px;
@@ -491,11 +490,11 @@ ul.bullets li::marker { color: var(--lvt-teal); }
 .faq[open] summary { border-bottom: 1px solid var(--lvt-line); }
 .faq-answer { padding: 4px 14px 10px; }
 
-/* tables */
+
 .table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--lvt-line); border-radius: 12px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--lvt-line); vertical-align: top; }
-/* Words never split mid-word ("Administrato r"): a narrow screen scrolls the table inside .table-wrap instead. */
+
 .table-wrap table { word-break: normal; overflow-wrap: normal; }
 .table-wrap th, .table-wrap td { overflow-wrap: break-word; hyphens: manual; }
 th { font-size: 12px; font-weight: 800; color: var(--lvt-muted); background: var(--lvt-surface); text-transform: uppercase; letter-spacing: .04em; }
@@ -556,7 +555,7 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
   color: var(--lvt-navy);
 }
 
-/* ---------- responsive (DESIGN.md breakpoints 900 / 680) ---------- */
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
   .sidebar {
@@ -602,7 +601,7 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
   html { scroll-behavior: smooth; }
 }
 
-/* ---------- embed (?embed=1): one topic inside the app's "?" help panel ---------- */
+
 .is-embed .hero,
 .is-embed .sidebar,
 .is-embed .page-foot,
@@ -618,7 +617,7 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
 .embed-back { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
 .embed-back a { display: inline-flex; align-items: center; min-height: 36px; }
 
-/* ---------- print ---------- */
+
 @media print {
   @page { margin: 14mm 12mm; }
   body { background: #fff; font-size: 11pt; }
@@ -1582,29 +1581,56 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
     .replace(/Đ/g, 'D')
     .toLowerCase();
 
+  const lower = (text) => String(text || '').normalize('NFC').toLowerCase();
+  const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startsWord = (haystack, needle) =>
+    new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(needle)}`, 'u').test(haystack);
+
+  function searchEntry(text, keywords, title) {
+    return { raw: lower(text), folded: fold(`${text} ${keywords || ''}`), keywords: fold(keywords), title: lower(title) };
+  }
+
+  /** Indexes (into `entries`) of the topics to show for `query`, title matches first; null when empty. */
+  function searchTopics(entries, query) {
+    const typed = lower(query).trim().replace(/\s+/g, ' ');
+    if (!typed) return null;
+    const accented = fold(typed) !== typed;
+    const has = (entry, needle) =>
+      accented
+        ? startsWord(entry.raw, needle) || startsWord(entry.keywords, fold(needle))
+        : startsWord(entry.folded, needle);
+    const inTitle = (entry) => startsWord(accented ? entry.title : fold(entry.title), typed);
+    const all = entries.flatMap((entry, i) => (typed.split(' ').every((word) => has(entry, word)) ? [i] : []));
+    const phrase = all.filter((i) => has(entries[i], typed));
+    const shown = phrase.length ? phrase : all;
+    return [...shown.filter((i) => inTitle(entries[i])), ...shown.filter((i) => !inTitle(entries[i]))];
+  }
+
   const topics = [...document.querySelectorAll('.topic')];
   const parts = [...document.querySelectorAll('.part')];
   const tocParts = [...document.querySelectorAll('.toc-part')];
   const index = topics.map((topic) => ({
     topic,
-    title: fold(topic.querySelector('h3')?.textContent),
-    text: fold(`${topic.textContent} ${topic.dataset.keywords || ''}`),
+    ...searchEntry(topic.textContent, topic.dataset.keywords, topic.querySelector('h3')?.textContent),
     tocItem: document.querySelector(`.toc [data-topic="${topic.id}"]`),
   }));
 
-  // ---------- search ----------
   const input = document.getElementById('guide-search');
   const clear = document.querySelector('.search-clear');
   const status = document.querySelector('.search-status');
   const empty = document.querySelector('.search-empty');
   const toc = document.querySelector('.toc');
 
+  let best = null;
   function applySearch() {
-    const terms = fold(input.value).split(/\s+/).filter(Boolean);
+    const found = searchTopics(index, input.value);
+    best = found && found.length ? index[found[0]].topic : null;
+    const terms = found ? [input.value] : [];
+    const visible = new Set(found || index.map((_, i) => i));
     clear.hidden = !terms.length;
     let shown = 0;
-    for (const entry of index) {
-      const match = terms.every((term) => entry.text.includes(term));
+    for (const [i, entry] of index.entries()) {
+      const match = visible.has(i);
       entry.topic.hidden = !match;
       if (entry.tocItem) entry.tocItem.hidden = !match;
       if (match) shown += 1;
@@ -1623,7 +1649,7 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
-      const first = topics.find((topic) => !topic.hidden);
+      const first = best || topics.find((topic) => !topic.hidden);
       if (first) {
         event.preventDefault();
         first.scrollIntoView({ block: 'start' });
@@ -1640,14 +1666,12 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
     input.focus();
   });
 
-  // Collapse the mobile table of contents after choosing an entry.
   const mobile = window.matchMedia('(max-width: 900px)');
   if (mobile.matches) toc.open = false;
   toc.addEventListener('click', (event) => {
     if (event.target.closest('a') && mobile.matches) toc.open = false;
   });
 
-  // ---------- current section in TOC ----------
   const tocLinks = new Map([...document.querySelectorAll('.toc a')].map((a) => [a.getAttribute('href').slice(1), a]));
   let current = null;
   const observer = new IntersectionObserver((entries) => {
@@ -1663,13 +1687,11 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
   }, { rootMargin: '0px 0px -70% 0px' });
   topics.forEach((topic) => observer.observe(topic));
 
-  // ---------- back to top ----------
   const backToTop = document.querySelector('.back-to-top');
   const onScroll = () => backToTop.classList.toggle('is-visible', window.scrollY > 600);
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // ---------- lightbox ----------
   const dialog = document.querySelector('.lightbox');
   const dialogImg = dialog.querySelector('img');
   const dialogCaption = dialog.querySelector('.lightbox-caption');
@@ -1686,7 +1708,6 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
     if (event.target === dialog || event.target.closest('.lightbox-close')) dialog.close();
   });
 
-  // ---------- tutorial videos: chapter buttons seek and play ----------
   document.addEventListener('click', (event) => {
     const button = event.target.closest('.video-chapters button[data-seek]');
     if (!button) return;
@@ -1703,11 +1724,8 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
       video.load();
     }
   });
-  // Keep the tutorial videos on this device for 24 hours (public/huong-dan-sw.js); without a
-  // service worker (old browser, file://, private mode) they simply stream as before.
   if (document.querySelector('.guide-video') && 'serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/huong-dan-sw.js', { scope: '/huong-dan' }).catch(() => {});
-    // Safety net: a video that fails through the worker streams straight from the server instead.
     document.addEventListener('error', (event) => {
       const video = event.target;
       if (!(video instanceof HTMLVideoElement) || video.dataset.direct || !navigator.serviceWorker.controller) return;
@@ -1716,13 +1734,11 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
       video.load();
     }, true);
   }
-  // Only one video plays at a time.
   document.addEventListener('play', (event) => {
     if (!(event.target instanceof HTMLVideoElement)) return;
     for (const other of document.querySelectorAll('.guide-video video')) if (other !== event.target) other.pause();
   }, true);
 
-  // ---------- print: open every FAQ, show every topic ----------
   let reopen = [];
   window.addEventListener('beforeprint', () => {
     reopen = [...document.querySelectorAll('details.faq:not([open])')];
@@ -1733,9 +1749,6 @@ mark { background: #fff3c8; color: inherit; border-radius: 3px; padding: 0 1px; 
     reopen.forEach((details) => { details.open = false; });
   });
 
-  // ---------- embed mode (?embed=1, the app's "?" help panel) ----------
-  // Shows only the requested topic (or part). In-guide links swap the topic
-  // without adding history entries, so the app's Back button is unaffected.
   if (document.documentElement.classList.contains('is-embed')) {
     const content = document.getElementById('noi-dung');
     const initial = decodeURIComponent(location.hash.slice(1));

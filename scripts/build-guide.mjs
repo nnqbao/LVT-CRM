@@ -414,8 +414,12 @@ ${rendered}
     .join('');
 
   const template = readFileSync(join(guideDir, 'template.html'), 'utf8');
-  const css = readFileSync(join(guideDir, 'guide.css'), 'utf8');
-  const js = readFileSync(join(guideDir, 'guide.js'), 'utf8');
+  // Comments stay in the sources only: the guide HTML is size-budgeted (tests/account-menu.test.mjs).
+  const css = readFileSync(join(guideDir, 'guide.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const js = readFileSync(join(guideDir, 'guide.js'), 'utf8')
+    .split('\n')
+    .filter((line) => !/^\s*\/\//.test(line))
+    .join('\n');
   const html = template
     .replace('/*{{CSS}}*/', () => css.trim())
     .replace('/*{{JS}}*/', () => js.trim())

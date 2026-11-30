@@ -6,13 +6,42 @@
     .replace(/Đ/g, 'D')
     .toLowerCase();
 
+  // <search-core> (tests/guide-search.test.mjs runs this block on its own)
+  // A search word matches only at the start of a word, and keeps its accents when the reader typed
+  // them: "bán trú" must not match "Ban Giám hiệu" or "trường". When some topics contain the whole
+  // phrase, only those are shown.
+  const lower = (text) => String(text || '').normalize('NFC').toLowerCase();
+  const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startsWord = (haystack, needle) =>
+    new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(needle)}`, 'u').test(haystack);
+
+  function searchEntry(text, keywords, title) {
+    return { raw: lower(text), folded: fold(`${text} ${keywords || ''}`), keywords: fold(keywords), title: lower(title) };
+  }
+
+  /** Indexes (into `entries`) of the topics to show for `query`, title matches first; null when empty. */
+  function searchTopics(entries, query) {
+    const typed = lower(query).trim().replace(/\s+/g, ' ');
+    if (!typed) return null;
+    const accented = fold(typed) !== typed;
+    const has = (entry, needle) =>
+      accented
+        ? startsWord(entry.raw, needle) || startsWord(entry.keywords, fold(needle))
+        : startsWord(entry.folded, needle);
+    const inTitle = (entry) => startsWord(accented ? entry.title : fold(entry.title), typed);
+    const all = entries.flatMap((entry, i) => (typed.split(' ').every((word) => has(entry, word)) ? [i] : []));
+    const phrase = all.filter((i) => has(entries[i], typed));
+    const shown = phrase.length ? phrase : all;
+    return [...shown.filter((i) => inTitle(entries[i])), ...shown.filter((i) => !inTitle(entries[i]))];
+  }
+  // </search-core>
+
   const topics = [...document.querySelectorAll('.topic')];
   const parts = [...document.querySelectorAll('.part')];
   const tocParts = [...document.querySelectorAll('.toc-part')];
   const index = topics.map((topic) => ({
     topic,
-    title: fold(topic.querySelector('h3')?.textContent),
-    text: fold(`${topic.textContent} ${topic.dataset.keywords || ''}`),
+    ...searchEntry(topic.textContent, topic.dataset.keywords, topic.querySelector('h3')?.textContent),
     tocItem: document.querySelector(`.toc [data-topic="${topic.id}"]`),
   }));
 
@@ -23,12 +52,16 @@
   const empty = document.querySelector('.search-empty');
   const toc = document.querySelector('.toc');
 
+  let best = null;
   function applySearch() {
-    const terms = fold(input.value).split(/\s+/).filter(Boolean);
+    const found = searchTopics(index, input.value);
+    best = found && found.length ? index[found[0]].topic : null;
+    const terms = found ? [input.value] : [];
+    const visible = new Set(found || index.map((_, i) => i));
     clear.hidden = !terms.length;
     let shown = 0;
-    for (const entry of index) {
-      const match = terms.every((term) => entry.text.includes(term));
+    for (const [i, entry] of index.entries()) {
+      const match = visible.has(i);
       entry.topic.hidden = !match;
       if (entry.tocItem) entry.tocItem.hidden = !match;
       if (match) shown += 1;
@@ -47,7 +80,7 @@
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
-      const first = topics.find((topic) => !topic.hidden);
+      const first = best || topics.find((topic) => !topic.hidden);
       if (first) {
         event.preventDefault();
         first.scrollIntoView({ block: 'start' });
