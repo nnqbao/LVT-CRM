@@ -1,10 +1,109 @@
-// Bán trú: kỳ bán trú (Văn thư/Admin) và danh sách tham gia. Fixtures: harness/fixtures/boarding.js.
+// Bán trú: lớp bán trú, báo cơm, điểm danh, thực đơn, lịch chay; kỳ bán trú và danh sách tham gia.
+// Fixtures: harness/fixtures/boarding.js (fictional students only).
 export default [
+  {
+    id: 'bt-lop-ban-tru',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 800,
+    callouts: [
+      { n: 1, target: { css: '.boarding-page-tabs button', text: 'Lớp bán trú' }, pos: 'bottom' },
+      { n: 2, target: { css: '.bt-toolbar-actions button', text: 'Nhập Excel' }, pos: 'bottom' },
+      { n: 3, target: { css: '.bt-toolbar-actions button', text: 'Tạo lớp bán trú' }, pos: 'bottom' },
+      { n: 4, target: { css: '.bt-class-open', nth: 0 }, pos: 'left' },
+      { n: 5, target: { css: '.bt-class-actions button', text: 'Phân công', nth: 0 }, pos: 'bottom' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 560,
+  },
+  {
+    id: 'bt-phan-an',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 1200,
+    actions: [{ click: { css: '.bt-class-open', nth: 0 }, after: 400 }],
+    callouts: [
+      { n: 1, target: '.bt-allergy-banner', pos: 'left' },
+      { n: 2, target: '.bt-mode', pos: 'left' },
+      { n: 3, target: { css: '.bt-row-actions button', text: 'Phần ăn', nth: 0 }, pos: 'left' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 1000,
+  },
+  {
+    id: 'bt-bao-com',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 1300,
+    actions: [{ click: { css: '.bt-class-open', nth: 0 }, after: 400 }, { click: { css: '.bt-mode button', text: 'Báo cơm' }, after: 300 }],
+    callouts: [
+      { n: 1, target: '.bt-report-total', pos: 'left' },
+      { n: 2, target: { css: '.bt-toggle-list button', nth: 5 }, pos: 'left' },
+    ],
+    clip: { target: '.bt-panel', pad: 16 },
+    maxHeight: 640,
+  },
+  {
+    id: 'bt-diem-danh-mobile',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    width: 390,
+    height: 1500,
+    actions: [{ click: { css: '.bt-class-open', nth: 0 }, after: 400 }, { click: { css: '.bt-mode button', text: 'Điểm danh cuối buổi' }, after: 300 }],
+    callouts: [
+      { n: 1, target: { css: '.bt-toggle-list button', nth: 8 }, pos: 'left' },
+      { n: 2, target: '.bt-sticky-actions .bt-primary', pos: 'top' },
+    ],
+    clip: { target: '.bt-panel', pad: 12 },
+    maxHeight: 1500,
+  },
+  {
+    id: 'bt-bep',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 1300,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Báo cơm & bếp' }, after: 400 }],
+    callouts: [
+      { n: 1, target: '.bt-stat-row', pos: 'left' },
+      { n: 2, target: { css: '.bt-toolbar-actions button', text: 'Xuất Excel' }, pos: 'left' },
+      { n: 3, target: '.bt-allergy-banner', pos: 'left' },
+      { n: 4, target: { css: '.bt-table-wrap', nth: 0 }, pos: 'left' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 1060,
+  },
+  {
+    id: 'bt-thuc-don',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 900,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Thực đơn' }, after: 400 }],
+    callouts: [
+      { n: 1, target: { css: '.bt-toolbar-actions button', text: 'Chép từ tuần trước' }, pos: 'bottom' },
+      { n: 2, target: { css: '.bt-menu-day-head button', nth: 0 }, pos: 'left' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 700,
+  },
+  {
+    id: 'bt-lich-chay',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 900,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Lịch ngày chay' }, after: 500 }],
+    callouts: [
+      { n: 1, target: '.bt-segment', pos: 'bottom' },
+      { n: 2, target: '.bt-quick', pos: 'bottom' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 640,
+  },
   {
     id: 'bt-ky-ban-tru',
     scenario: 'clerk',
     path: '/ban-tru',
     height: 900,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Kỳ bán trú' }, after: 300 }],
     callouts: [
       { n: 1, target: { css: '.boarding-page-tabs button', text: 'Kỳ bán trú' }, pos: 'bottom' },
       { n: 2, target: '.boarding-add-button', pos: 'left' },
@@ -20,6 +119,7 @@ export default [
     path: '/ban-tru',
     height: 1100,
     actions: [
+      { click: { css: '.boarding-page-tabs button', text: 'Kỳ bán trú' }, after: 300 },
       { click: '.boarding-add-button', after: 300 },
       { click: { css: '.boarding-participant-heading button', text: 'Thêm giáo viên' }, after: 300 },
       { check: { css: '.boarding-teacher-option input', nth: 2 } },
@@ -41,6 +141,7 @@ export default [
     path: '/ban-tru',
     height: 900,
     actions: [
+      { click: { css: '.boarding-page-tabs button', text: 'Kỳ bán trú' }, after: 300 },
       { click: '.boarding-add-button', after: 300 },
       { click: { css: '.boarding-participant-heading button', text: 'Thêm giáo viên' }, after: 300 },
       { check: { css: '.boarding-teacher-option input', nth: 2 } },

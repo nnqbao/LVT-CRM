@@ -327,7 +327,7 @@ const MUSIC_VOLUME = 0.2;
  * Sound track for a narrated video: voice segments at their cues, a mouse click on every press and
  * the original background loop (sounds.mjs), ducked under the voice; muxed into the silent video.
  */
-function addAudio({ videoFile, outFile, dir, voiceFile, segments, cues, clicks, seconds }) {
+function addAudio({ videoFile, outFile, dir, voiceFile, segments, cues, clicks, seconds, musicFile = null }) {
   const total = seconds.toFixed(3);
   const inputs = [];
   const parts = [];
@@ -341,8 +341,10 @@ function addAudio({ videoFile, outFile, dir, voiceFile, segments, cues, clicks, 
   // Voice bus, split: one copy is heard, the other drives the music ducking.
   parts.push(`${cues.map((_, n) => `[v${n}]`).join('')}amix=inputs=${cues.length}:normalize=0:duration=longest,apad=whole_dur=${total},atrim=0:${total},asplit=2[voice][key]`);
 
+  // ElevenLabs music for this video (voice/<id>-music.mp3, looped if shorter), else the original loop.
   const music = join(dir, 'music.wav');
-  writeMusic(music, seconds + 1);
+  if (musicFile) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-stream_loop', '-1', '-i', musicFile, '-t', String(seconds + 1), '-ac', '2', '-ar', '48000', music]);
+  else writeMusic(music, seconds + 1);
   const musicInput = cues.length;
   inputs.push('-i', music);
   const fadeOut = Math.max(0, seconds - 3).toFixed(3);
@@ -456,7 +458,8 @@ async function main() {
         if (voice) {
           const silent = join(frameDir, 'video.mp4');
           encode(frames, frameDir, silent);
-          addAudio({ videoFile: silent, outFile: mp4, dir: frameDir, voiceFile: voice.file, segments: voice.segments, cues, clicks, seconds });
+          const musicFile = join(here, 'voice', `${video.id}-music.mp3`);
+          addAudio({ videoFile: silent, outFile: mp4, dir: frameDir, voiceFile: voice.file, segments: voice.segments, cues, clicks, seconds, musicFile: existsSync(musicFile) ? musicFile : null });
         } else {
           encode(frames, frameDir, mp4);
         }

@@ -22,6 +22,8 @@ const accessValidator = v.union(
   v.literal("view_all"),
   v.literal("edit"),
   v.literal("supervisor"),
+  v.literal("boarding_staff"),
+  v.literal("boarding_manager"),
 );
 
 function cleanGroup(args: {

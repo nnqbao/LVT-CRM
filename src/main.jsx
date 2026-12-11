@@ -110,12 +110,19 @@ const ACCESS_LABELS = {
   view: 'Xem',
   view_all: 'Xem tối cao',
   supervisor: 'Giám thị',
+  boarding_staff: 'Nghiệp vụ bán trú',
+  boarding_manager: 'Quản lý bán trú',
   edit: 'Xem',
 };
-const MATRIX_ACCESS_LEVELS = ['hidden', 'view', 'view_all', 'supervisor'];
-/** Giám thị chỉ có ở menu Điểm danh; menu Điểm danh chỉ có Ẩn / Giám thị (backend kiểm tra lại). */
+const MATRIX_ACCESS_LEVELS = ['hidden', 'view', 'view_all', 'supervisor', 'boarding_staff', 'boarding_manager'];
+const BOARDING_MATRIX_LEVELS = ['boarding_staff', 'boarding_manager'];
+/**
+ * Giám thị chỉ có ở menu Điểm danh; menu Điểm danh chỉ có Ẩn / Giám thị. Nghiệp vụ / Quản lý bán trú
+ * chỉ có ở menu Bán trú (backend kiểm tra lại: convex/menuAccess.ts).
+ */
 function isMatrixLevelAvailable(menuId, level) {
   if (menuId === 'attendance') return level === 'hidden' || level === 'supervisor';
+  if (BOARDING_MATRIX_LEVELS.includes(level)) return menuId === 'boarding';
   return level !== 'supervisor';
 }
 
@@ -2290,7 +2297,7 @@ function PermissionGroupManagement() {
           <span className="status-pill blue">Nhóm quyền</span>
           <h2>Thiết lập nhóm quyền</h2>
           <p>
-            Mỗi nhóm quy định quyền trên menu Quản trị hệ thống: Ẩn, Xem (thao tác nghiệp vụ trong phạm vi của mình), Xem tối cao (thao tác nghiệp vụ trên phạm vi toàn trường), hoặc Giám thị.
+            Mỗi nhóm quy định quyền trên menu Quản trị hệ thống: Ẩn, Xem (thao tác nghiệp vụ trong phạm vi của mình), Xem tối cao (thao tác nghiệp vụ trên phạm vi toàn trường), Giám thị (chỉ menu Điểm danh), hoặc Nghiệp vụ / Quản lý bán trú (chỉ menu Bán trú).
             Giám thị chỉ dành cho menu Điểm danh (menu này chỉ có Ẩn hoặc Giám thị); các menu khác không thể chọn mức Giám thị.
             Mã nhóm quyền (tối đa 20 ký tự) dùng khi import user hàng loạt.
           </p>
@@ -2350,6 +2357,8 @@ function PermissionGroupManagement() {
             <span>Xem</span>
             <span>Xem tối cao</span>
             <span>Giám thị</span>
+            <span>Nghiệp vụ BT</span>
+            <span>Quản lý BT</span>
           </div>
           {menus.map((menu) => (
             <div className="perm-matrix-row" key={menu.id}>

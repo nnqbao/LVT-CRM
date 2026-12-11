@@ -80,6 +80,7 @@ export function menuForNotification(item) {
   if (item?.sourceType === 'work_chat' || item?.sourceType === 'duty_chat' || item?.sourceType === 'group_chat') {
     return 'chat';
   }
+  if (item?.kind === 'boarding') return 'boarding';
   if (item?.kind === 'people') {
     // The server picks the menu the person can open (Ghi nhận lỗi, else Đánh giá nhân sự).
     if (item.menu === 'staff-faults' || item.menu === 'people-review') return item.menu;

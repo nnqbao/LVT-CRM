@@ -21,7 +21,8 @@ test('guide index has every topic', () => {
 test('"bán trú" finds the Bán trú guide first-class, not every page mentioning Ban Giám hiệu or trường', () => {
   for (const query of ['bán trú', 'Bán Trú', 'ban tru']) {
     const ids = find(query);
-    assert.equal(ids[0], 'bt-ban-tru', `${query} → the Bán trú guide comes first (Enter jumps there)`);
+    assert.ok(['bt-ban-tru', 'bt-lop-ban-tru'].includes(ids[0]), `${query} → a Bán trú guide comes first (Enter jumps there)`);
+    assert.ok(ids.includes('bt-lop-ban-tru') && ids.includes('bt-ban-tru'));
     assert.ok(ids.length <= 12, `${query} → only topics that mention Bán trú, got ${ids.length}: ${ids.join(', ')}`);
   }
 });

@@ -18,9 +18,17 @@ export const SYSTEM_MENU_DEFS = [
 
 export type MenuId = (typeof SYSTEM_MENU_DEFS)[number]["id"];
 /** Stored/legacy values. `edit` remains readable so existing groups keep write semantics. */
-export type MenuAccess = "hidden" | "view" | "view_all" | "edit" | "supervisor";
+export type MenuAccess = "hidden" | "view" | "view_all" | "edit" | "supervisor" | BoardingMenuAccess;
 export type LegacyMenuAccess = MenuAccess | "edit";
-export type CanonicalMenuAccess = "hidden" | "view" | "view_all" | "supervisor";
+export type CanonicalMenuAccess = "hidden" | "view" | "view_all" | "supervisor" | BoardingMenuAccess;
+/**
+ * Bán trú only (owner, 2026-12-11): Nghiệp vụ bán trú works on the lớp bán trú a Quản lý assigned
+ * to them (meals, attendance); Quản lý bán trú sees every lớp bán trú and also creates lớp, adds
+ * students and sets the chay calendars. Legacy view/view_all keep their old meaning there
+ * (the Kỳ bán trú participant list only).
+ */
+export type BoardingMenuAccess = "boarding_staff" | "boarding_manager";
+export const BOARDING_LEVELS: readonly string[] = ["boarding_staff", "boarding_manager"];
 
 export const HOMEROOM_MENU_ID: MenuId = "homeroom";
 export const ATTENDANCE_MENU_ID: MenuId = "attendance";
@@ -50,6 +58,7 @@ export function defaultMenuAccess(): { menu: string; access: MenuAccess }[] {
 export function canonicalizeMenuAccessLevel(access: string | undefined): CanonicalMenuAccess {
   if (access === "edit") return "view";
   if (access === "supervisor") return "supervisor";
+  if (access === "boarding_staff" || access === "boarding_manager") return access;
   if (access === "hidden" || access === "view" || access === "view_all") return access;
   return "hidden";
 }
@@ -69,6 +78,7 @@ export function isSupervisorAccess(access: MenuAccess | CanonicalMenuAccess | st
 /** True when the level is allowed on that menu (ignores unknown levels, which resolve to hidden). */
 export function isLevelAllowedOnMenu(menu: string, access: string | undefined): boolean {
   if (menu === ATTENDANCE_MENU_ID) return access == null || ATTENDANCE_LEVELS.includes(access);
+  if (access != null && BOARDING_LEVELS.includes(access)) return menu === BOARDING_MENU_ID;
   return access !== "supervisor";
 }
 
@@ -83,6 +93,7 @@ export function effectiveMenuAccessLevel(
   if (!raw) return defaultAccessForMenu(menu);
   if (!isLevelAllowedOnMenu(menu, raw)) return "hidden";
   if (raw === "supervisor") return "supervisor";
+  if (raw === "boarding_staff" || raw === "boarding_manager") return raw;
   if (raw === "edit") return "edit";
   if (raw === "view" || raw === "view_all" || raw === "hidden") return raw;
   return "hidden";
@@ -198,7 +209,7 @@ export function planOperatorMenuAccessChange(
 ): { menuAccess: { menu: string; access: MenuAccess }[]; changed: boolean; before: string } {
   const menuId = String(menu || "").trim();
   const level = String(access || "").trim();
-  if (!["hidden", "view", "view_all", "supervisor"].includes(level)) throw new Error(INVALID_MENU_ACCESS);
+  if (!["hidden", "view", "view_all", "supervisor", ...BOARDING_LEVELS].includes(level)) throw new Error(INVALID_MENU_ACCESS);
   const base = migrateSupervisorMenuAccess(current).menuAccess;
   const before = base.find((entry) => entry.menu === menuId)?.access || "";
   const requested = base.filter((entry) => entry.menu !== menuId).concat([{ menu: menuId, access: level as MenuAccess }]);

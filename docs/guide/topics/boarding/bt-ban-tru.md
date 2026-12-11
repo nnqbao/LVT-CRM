@@ -5,13 +5,13 @@ menu: Bán trú
 roles: Văn thư, Administrator, Ban Giám hiệu, Giáo viên
 keywords: ban tru, ky ban tru, hoc ky, giao vien tham gia, trong trua, an trua, bao cao ban tru
 ---
-Lập danh sách giáo viên tham gia bán trú theo từng học kỳ và xem danh sách đó theo tổ chuyên môn.
+Lập danh sách giáo viên tham gia bán trú theo từng học kỳ và xem danh sách đó theo tổ chuyên môn. Lớp bán trú, báo cơm, điểm danh và thực đơn: xem [Bán trú: lớp bán trú, báo cơm, điểm danh, thực đơn](#bt-lop-ban-tru).
 
 @video(bt-ban-tru)
 
 | Ai | Thấy / làm được gì |
 |---|---|
-| Văn thư (Moderator), Administrator | Tab **Kỳ bán trú**: thêm, sửa, xóa kỳ. Tab **Danh sách tham gia**: toàn trường |
+| Văn thư (Moderator), Administrator | Tab **Kỳ bán trú**: thêm, sửa, xóa kỳ. Tab **Giáo viên tham gia**: toàn trường |
 | Dòng **Bán trú** trong nhóm quyền ở mức **Xem tối cao** (thường là Ban Giám hiệu) | Danh sách tham gia của toàn trường |
 | Dòng **Bán trú** trong nhóm quyền ở mức **Xem** | Danh sách giáo viên tham gia trong **tổ chuyên môn của mình** |
 
@@ -38,7 +38,7 @@ Trong hộp chọn giáo viên, gõ tên, email hoặc tổ chuyên môn vào ô
 ![Hộp chọn giáo viên: 1 ô tìm kiếm, 2 người đã tích, 3 Hoàn thành](bt-chon-giao-vien)
 
 #### Xem danh sách tham gia
-1. Mở menu **Bán trú** (Văn thư, Administrator: tab **Danh sách tham gia**), hoặc **Báo cáo → Bán trú**.
+1. Mở menu **Bán trú** (Văn thư, Administrator: tab **Giáo viên tham gia**), hoặc **Báo cáo → Bán trú**.
 2. Chọn **Kỳ bán trú** [[1]] cần xem.
 3. Xem số giáo viên và số tổ chuyên môn [[2]], rồi bảng giáo viên theo từng tổ [[3]].
 

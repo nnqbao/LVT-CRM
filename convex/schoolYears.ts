@@ -182,6 +182,14 @@ async function schoolYearUsage(ctx: any, schoolYearId: string): Promise<string[]
       ctx.db.query("lessonLogs").filter((q: any) => q.eq(q.field("schoolYearId"), schoolYearId)).first(),
     gradeEntries: () =>
       ctx.db.query("gradeEntries").filter((q: any) => q.eq(q.field("schoolYearId"), schoolYearId)).first(),
+    boardingClasses: () =>
+      ctx.db.query("boardingClasses").withIndex("by_year_active", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
+    boardingMembers: () =>
+      ctx.db.query("boardingMembers").withIndex("by_year_active", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
+    boardingClassDays: () =>
+      ctx.db.query("boardingClassDays").withIndex("by_year_date", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
+    boardingFastingCalendars: () =>
+      ctx.db.query("boardingFastingCalendars").withIndex("by_year_religion", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
   };
   const used: string[] = [];
   for (const table of SCHOOL_YEAR_USAGE_TABLES) {

@@ -1,4 +1,5 @@
 import { todoReminderNotificationItem } from "./personalTodoPolicy";
+import { boardingNotificationItems } from "./boardingMeals";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
@@ -881,7 +882,8 @@ async function notificationItems(ctx: any, requestedNow?: number) {
     .map((row: any) => todoReminderNotificationItem(row))
     .filter((item: any): item is NonNullable<ReturnType<typeof todoReminderNotificationItem>> => item !== null);
   const peopleItems = await peopleNotificationItems(ctx, user, menuAccess, level, positions, now);
-  const milestones = [...newDutyAssignments, ...newWorkAssignments, ...pendingApprovalItems, ...creatorApprovalItems, ...dutyWeekItems, ...chatItems, ...scheduledMilestones, ...todoItems, ...peopleItems]
+  const boardingItems = await boardingNotificationItems(ctx, user, menuAccess.boarding);
+  const milestones = [...newDutyAssignments, ...newWorkAssignments, ...pendingApprovalItems, ...creatorApprovalItems, ...dutyWeekItems, ...chatItems, ...scheduledMilestones, ...todoItems, ...peopleItems, ...boardingItems]
     .sort((a, b) => b.availableAt - a.availableAt || a.title.localeCompare(b.title, "vi"));
   const [reads, dismissals] = await Promise.all([
     ctx.db

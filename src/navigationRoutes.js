@@ -266,7 +266,7 @@ const GUIDE_ANCHORS = Object.freeze({
   work: 'menu-cong-viec',
   homeroom: 'menu-lop-chu-nhiem',
   attendance: 'menu-diem-danh',
-  boarding: 'bt-ban-tru',
+  boarding: 'bt-lop-ban-tru',
   'people-review': 'menu-danh-gia-nhan-su',
   'staff-faults': 'ln-ghi-nhan-loi',
   profile: 'tai-khoan-ca-nhan',

@@ -6,6 +6,7 @@ Canonical plan: `docs/plans/2026-08-15-homeroom-attendance-three-phase-plan.md`.
 
 - Giám thị is `{ menu: "attendance", access: "supervisor" }` (menu Điểm danh, `/diem-danh`), not `users.role`.
 - Reject `supervisor` on every other menu, including `homeroom` (`INVALID_MENU_ACCESS`). `attendance` accepts only `hidden` / `supervisor`; admin/mod get it by role.
+- Bán trú: `boarding_staff` (Nghiệp vụ bán trú) / `boarding_manager` (Quản lý bán trú) are valid only on menu `boarding` (`INVALID_MENU_ACCESS` elsewhere). Quản lý (and admin/mod) see every lớp bán trú and alone create lớp, add students, set chay calendars; Nghiệp vụ only their assigned lớp (meals, allergy note). Enforced in `convex/boardingMeals.ts`; see CLAUDE.md.
 - Legacy `edit` normalizes to `view`; do not reuse `edit` as Giám thị.
 - `supervisor` is not `view_all` and grants no homeroom access. Teacher overview and generic class/student read come from effective `homeroom_teacher` class assignments only.
 - Giám thị and admin/mod mark any **active** class on the Điểm danh menu (`convex/supervisorAttendance.ts`, rules in `supervisorAttendancePolicy.ts`): Giám thị today only, admin/mod also past dates of the year, never future. Excel import is staged (Storage → register ≤2 MiB `.xlsx`, 1 h purge → server parse/validate → all-or-nothing preview → commit).

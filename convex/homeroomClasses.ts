@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { leaveBoardingOnWithdraw } from "./boardingMeals";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -502,6 +503,13 @@ export const withdrawStudent = mutation({
       actorUserId: String(user._id),
       action: "student.withdraw",
       details: JSON.stringify({ enrollmentId: args.enrollmentId, date }),
+    });
+    // Nghỉ học also ends bán trú (last meal the day before) and tells the people in charge.
+    await leaveBoardingOnWithdraw(ctx, {
+      studentId: String(enrollment.studentId),
+      schoolYearId: String(enrollment.schoolYearId),
+      date,
+      actorUserId: String(user._id),
     });
   },
 });

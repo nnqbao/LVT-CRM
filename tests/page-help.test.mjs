@@ -35,7 +35,7 @@ test('mỗi menu chính, trang thiết lập và trang tài khoản có mục h�
   for (const [id, anchor] of Object.entries(GUIDE_ANCHORS)) {
     assert.ok(outlineIds.has(anchor), `GUIDE_ANCHORS.${id} -> #${anchor} không có trong outline`);
   }
-  assert.equal(guideAnchorForMenu('boarding'), 'bt-ban-tru');
+  assert.equal(guideAnchorForMenu('boarding'), 'bt-lop-ban-tru');
   assert.equal(guideAnchorForMenu('locations'), '');
 });
 

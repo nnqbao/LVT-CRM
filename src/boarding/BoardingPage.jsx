@@ -1,23 +1,38 @@
 import React, { useRef, useState } from 'react';
+import { useQuery } from 'convex/react';
+import { anyApi } from 'convex/server';
 import BoardingManagement from './BoardingManagement';
 import BoardingReportsView from './BoardingReportsView';
+import BoardingClassesView from './BoardingClassesView.jsx';
+import BoardingDayList from './BoardingDayList.jsx';
+import FastingCalendarView from './FastingCalendarView.jsx';
+import BoardingMenuView from './BoardingMenuView.jsx';
 import './boarding.css';
-
-const TABS = [
-  ['periods', 'Kỳ bán trú'],
-  ['participants', 'Danh sách tham gia'],
-];
+import './boardingMeals.css';
 
 /**
- * Menu Bán trú. Operational managers (admin/mod) set up periods and see the
- * participant list; everyone else only sees the list. convex/boarding.ts
- * enforces both (`boarding:write` for periods, Báo cáo access for the list).
+ * Menu Bán trú.
+ * - Quản lý bán trú (or admin/mod): Lớp bán trú (all), Danh sách hôm nay, Lịch ngày chay.
+ * - Nghiệp vụ bán trú: Lớp bán trú (assigned only), Danh sách hôm nay.
+ * - admin/mod also keep Kỳ bán trú (teacher periods); everyone with the menu keeps Giáo viên tham gia.
+ * convex/boardingMeals.ts and convex/boarding.ts enforce all of it.
  */
 export default function BoardingPage({ canManage = false }) {
-  const [tab, setTab] = useState('periods');
+  const role = useQuery(anyApi.boardingMeals.myRole);
+  const [schoolYearId, setSchoolYearId] = useState('');
+  const overview = useQuery(anyApi.boardingMeals.overview, role ? (schoolYearId ? { schoolYearId } : {}) : 'skip');
+  const [tab, setTab] = useState('');
   const tabRefs = useRef({});
+  if (role === undefined) return <div className="boarding-page"><p className="bt-muted">Đang tải…</p></div>;
+  const tabs = [
+    ...(role ? [['classes', 'Lớp bán trú'], ['day', 'Báo cơm & bếp'], ['menu', 'Thực đơn']] : []),
+    ...(role === 'manager' ? [['fasting', 'Lịch ngày chay']] : []),
+    ...(canManage ? [['periods', 'Kỳ bán trú']] : []),
+    ['participants', 'Giáo viên tham gia'],
+  ];
+  const active = tabs.some(([id]) => id === tab) ? tab : tabs[0][0];
 
-  if (!canManage) {
+  if (tabs.length === 1) {
     return (
       <div className="boarding-page">
         <BoardingReportsView />
@@ -28,33 +43,40 @@ export default function BoardingPage({ canManage = false }) {
   const onKeyDown = (event) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const index = TABS.findIndex(([id]) => id === tab);
-    const next = TABS[(index + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0];
+    const index = tabs.findIndex(([id]) => id === active);
+    const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0];
     setTab(next);
     tabRefs.current[next]?.focus();
   };
 
+  const yearId = schoolYearId || overview?.schoolYear?._id || '';
+
   return (
-    <div className="boarding-page">
+    <div className="boarding-page bt-page">
       <div className="boarding-page-tabs" role="tablist" aria-label="Bán trú" onKeyDown={onKeyDown}>
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             ref={(node) => { tabRefs.current[id] = node; }}
             type="button"
             role="tab"
             id={`boarding-tab-${id}`}
-            aria-selected={tab === id}
+            aria-selected={active === id}
             aria-controls={`boarding-panel-${id}`}
-            tabIndex={tab === id ? 0 : -1}
+            tabIndex={active === id ? 0 : -1}
             onClick={() => setTab(id)}
           >
             {label}
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`boarding-panel-${tab}`} aria-labelledby={`boarding-tab-${tab}`}>
-        {tab === 'periods' ? <BoardingManagement /> : <BoardingReportsView />}
+      <div role="tabpanel" id={`boarding-panel-${active}`} aria-labelledby={`boarding-tab-${active}`}>
+        {active === 'classes' ? <BoardingClassesView schoolYearId={schoolYearId} onSchoolYearChange={setSchoolYearId} /> : null}
+        {active === 'day' ? <BoardingDayList /> : null}
+        {active === 'menu' ? <BoardingMenuView /> : null}
+        {active === 'fasting' ? <FastingCalendarView schoolYearId={yearId} canManage={role === 'manager'} /> : null}
+        {active === 'periods' ? <BoardingManagement /> : null}
+        {active === 'participants' ? <BoardingReportsView /> : null}
       </div>
     </div>
   );

@@ -140,6 +140,8 @@ CRUD chức vụ với **cấp bậc 1–5 sao** (vàng). Cấp bậc dùng cho 
 | `chatHubSync` | Con trỏ backfill một lần cho thread Công tác/Công việc đã có trước hub |
 | `personalReminders` | Nhắc nhở cá nhân theo user + công tác/công việc |
 | `boardingPeriods` | Kỳ bán trú (menu **Bán trú**) |
+| `boardingClasses` / `boardingClassStaff` / `boardingMembers` | Lớp bán trú, người phụ trách (Nghiệp vụ bán trú), học sinh bán trú + chế độ ăn + lưu ý dị ứng |
+| `boardingFastingCalendars` | Lịch ngày chay theo năm học: Phật giáo / Công giáo (Quản lý bán trú đặt) |
 | `officeDocuments` | Công việc đã giao, tên, tệp đính kèm tùy chọn |
 | `workItems` | Phân công phòng ban / cá nhân và tiến độ nộp |
 | `personalTasks` | Đầu mục cá nhân, người thực hiện, deadline và trạng thái hoàn thành |
