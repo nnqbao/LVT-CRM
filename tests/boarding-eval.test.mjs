@@ -62,7 +62,7 @@ test('Excel follows the school layout: title, merged group headers, one column p
 
 test('Hướng dẫn Đánh giá bảo mẫu chỉ hiện cho Quản lý (canEdit), không nằm trong trang hướng dẫn chung', () => {
   const view = readFileSync(new URL('../src/boarding/BoardingEvalView.jsx', import.meta.url), 'utf8');
-  assert.match(view, /data\.canEdit \? \(\s*<>\s*<button[^\n]*kind: 'guide'/);
+  assert.match(view, /data\.canEdit \? \(\s*<button[\s\S]*?className="page-help-button"[\s\S]*?kind: 'guide'/);
   assert.match(view, /dialog\?\.kind === 'guide' && data\.canEdit/);
   const outline = readFileSync(new URL('../docs/guide/outline.json', import.meta.url), 'utf8');
   assert.doesNotMatch(outline, /bt-danh-gia/);

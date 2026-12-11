@@ -4,6 +4,7 @@ import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
 import BoardingModal from './BoardingModal.jsx';
 import BoardingEvalGuide from './BoardingEvalGuide.jsx';
+import '../help/pageHelp.css';
 import { formatVnDate, todayVn } from './boardingMealLabels.js';
 import { DECISION_LABELS, buildEvalSheet, groupsOf, styleEvalSheet } from './boardingEvalSheet.js';
 
@@ -66,7 +67,22 @@ export default function BoardingEvalView() {
     <div className="bt-section">
       <div className="bt-toolbar">
         <div>
-          <h3>Đánh giá bảo mẫu</h3>
+          <div className="bt-title-row">
+            <h3>Đánh giá bảo mẫu</h3>
+            {data.canEdit ? (
+              <button
+                type="button"
+                className="page-help-button"
+                aria-label="Hướng dẫn: đánh giá bảo mẫu"
+                aria-haspopup="dialog"
+                aria-expanded={dialog?.kind === 'guide'}
+                title="Hướng dẫn: đánh giá bảo mẫu"
+                onClick={() => setDialog({ kind: 'guide' })}
+              >
+                <span aria-hidden="true">?</span>
+              </button>
+            ) : null}
+          </div>
           <p className="bt-muted">
             Mỗi người bắt đầu {data.baseScore} điểm, bị trừ theo từng lần vi phạm. {data.canEdit ? 'Quản lý bán trú quyết định tiếp tục hay ngưng hợp tác.' : 'Chỉ xem — Quản lý bán trú chấm điểm.'}
           </p>
@@ -84,7 +100,6 @@ export default function BoardingEvalView() {
           <button type="button" className="bt-secondary" disabled={!data.people.length} onClick={() => { void exportEvalExcel(data); }}>Xuất Excel</button>
           {data.canEdit ? (
             <>
-              <button type="button" className="bt-secondary" onClick={() => setDialog({ kind: 'guide' })}>Hướng dẫn</button>
               <button type="button" className="bt-secondary" onClick={() => setDialog({ kind: 'criteria' })}>Tiêu chí</button>
               <button type="button" className="bt-primary" disabled={!data.criteria.length || !data.people.length} onClick={() => setDialog({ kind: 'add' })}>+ Ghi vi phạm</button>
             </>

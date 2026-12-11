@@ -264,12 +264,23 @@
 .bt-eval-events li button { min-height: 32px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; color: var(--lvt-navy); background: var(--lvt-surface); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bt-eval-events li button.bt-danger { color: var(--lvt-danger-text); border-color: var(--lvt-danger-line); }
 
-/* Hướng dẫn Đánh giá bảo mẫu (BoardingEvalGuide, Quản lý only) */
-.bt-guide { display: grid; gap: 14px; max-height: min(70vh, 760px); overflow-y: auto; }
+/* Hướng dẫn Đánh giá bảo mẫu (BoardingEvalGuide, Quản lý only) in the page-help side panel */
+.bt-guide { display: grid; align-content: start; gap: 14px; padding: 16px 20px 24px; overflow-y: auto; color: var(--lvt-ink-soft); font-size: 14px; line-height: 1.55; }
+.bt-guide p { margin: 0; }
+.bt-guide-lead { color: var(--lvt-ink); font-size: 15px; }
 .bt-guide-video { width: 100%; border-radius: 8px; background: var(--lvt-navy); aspect-ratio: 16 / 9; }
 .bt-guide-chapters { display: flex; flex-wrap: wrap; gap: 6px; }
-.bt-guide-chapters button { padding: 6px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 14px; cursor: pointer; }
-.bt-guide-step { display: grid; gap: 6px; }
-.bt-guide-step h4 { margin: 0; font-size: 16px; }
-.bt-guide-step p { margin: 0; color: var(--lvt-ink-soft); font-size: 14px; }
+.bt-guide-chapters button { padding: 6px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface); color: var(--lvt-ink-soft); font: inherit; font-size: 13px; cursor: pointer; }
+.bt-guide-chapters button:hover { border-color: var(--lvt-teal); color: var(--lvt-navy); }
+.bt-guide-table { width: 100%; border-collapse: collapse; background: var(--lvt-surface); font-size: 13px; }
+.bt-guide-table th, .bt-guide-table td { padding: 8px 10px; border: 1px solid var(--lvt-line); text-align: left; vertical-align: top; }
+.bt-guide-table th { background: var(--lvt-surface-muted); color: var(--lvt-navy); }
+.bt-guide-step { display: grid; gap: 8px; }
+.bt-guide-step h4 { margin: 4px 0 0; color: var(--lvt-navy); font-size: 16px; }
 .bt-guide-step img { width: 100%; border: 1px solid var(--lvt-line); border-radius: 8px; }
+.bt-guide-num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--lvt-coral-strong); color: var(--lvt-paper); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+.bt-guide-note { padding: 10px 12px; border-left: 4px solid var(--lvt-teal); border-radius: 8px; background: var(--lvt-success-bg); }
+.bt-guide details { padding: 8px 12px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); }
+.bt-guide summary { color: var(--lvt-navy); font-weight: 700; cursor: pointer; }
+.bt-guide details p { margin-top: 6px; }
+.bt-title-row { display: flex; align-items: center; gap: 10px; }
