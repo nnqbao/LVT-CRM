@@ -263,3 +263,13 @@
 .bt-eval-events li small { color: var(--lvt-muted); font-size: 13px; }
 .bt-eval-events li button { min-height: 32px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; color: var(--lvt-navy); background: var(--lvt-surface); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bt-eval-events li button.bt-danger { color: var(--lvt-danger-text); border-color: var(--lvt-danger-line); }
+
+/* Hướng dẫn Đánh giá bảo mẫu (BoardingEvalGuide, Quản lý only) */
+.bt-guide { display: grid; gap: 14px; max-height: min(70vh, 760px); overflow-y: auto; }
+.bt-guide-video { width: 100%; border-radius: 8px; background: var(--lvt-navy); aspect-ratio: 16 / 9; }
+.bt-guide-chapters { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-guide-chapters button { padding: 6px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 14px; cursor: pointer; }
+.bt-guide-step { display: grid; gap: 6px; }
+.bt-guide-step h4 { margin: 0; font-size: 16px; }
+.bt-guide-step p { margin: 0; color: var(--lvt-ink-soft); font-size: 14px; }
+.bt-guide-step img { width: 100%; border: 1px solid var(--lvt-line); border-radius: 8px; }

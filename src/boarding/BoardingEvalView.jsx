@@ -3,6 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
 import BoardingModal from './BoardingModal.jsx';
+import BoardingEvalGuide from './BoardingEvalGuide.jsx';
 import { formatVnDate, todayVn } from './boardingMealLabels.js';
 import { DECISION_LABELS, buildEvalSheet, groupsOf, styleEvalSheet } from './boardingEvalSheet.js';
 
@@ -33,7 +34,7 @@ export default function BoardingEvalView() {
   const [month, setMonth] = useState('');
   const data = useQuery(anyApi.boardingEval.summary, { ...(schoolYearId ? { schoolYearId } : {}), ...(month ? { month } : {}) });
   const ensureCriteria = useMutation(anyApi.boardingEval.ensureCriteria);
-  const [dialog, setDialog] = useState(null); // { kind: 'add' | 'person' | 'criteria', person? }
+  const [dialog, setDialog] = useState(null); // { kind: 'add' | 'person' | 'criteria' | 'guide', person? }
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
   const seeded = useRef(false);
@@ -83,6 +84,7 @@ export default function BoardingEvalView() {
           <button type="button" className="bt-secondary" disabled={!data.people.length} onClick={() => { void exportEvalExcel(data); }}>Xuất Excel</button>
           {data.canEdit ? (
             <>
+              <button type="button" className="bt-secondary" onClick={() => setDialog({ kind: 'guide' })}>Hướng dẫn</button>
               <button type="button" className="bt-secondary" onClick={() => setDialog({ kind: 'criteria' })}>Tiêu chí</button>
               <button type="button" className="bt-primary" disabled={!data.criteria.length || !data.people.length} onClick={() => setDialog({ kind: 'add' })}>+ Ghi vi phạm</button>
             </>
@@ -135,6 +137,7 @@ export default function BoardingEvalView() {
       {dialog?.kind === 'person' ? (
         <PersonDialog data={data} person={data.people.find((p) => p.userId === dialog.person.userId) || dialog.person} onClose={() => setDialog(null)} onToast={flash} />
       ) : null}
+      {dialog?.kind === 'guide' && data.canEdit ? <BoardingEvalGuide onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'criteria' ? <CriteriaDialog data={data} onClose={() => setDialog(null)} onToast={flash} /> : null}
       {toast ? <div className="bt-toast" role="status">{toast}</div> : null}
     </div>

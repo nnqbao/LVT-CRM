@@ -59,3 +59,13 @@ test('Excel follows the school layout: title, merged group headers, one column p
   assert.match(read('src/boarding/BoardingPage.jsx'), /evalAccess\?\.canView \? \[\['eval', 'Đánh giá'\]\]/);
   assert.match(read('src/boarding/BoardingEvalView.jsx'), /await import\('xlsx-js-style'\)/, 'the styled writer loads only on export');
 });
+
+test('Hướng dẫn Đánh giá bảo mẫu chỉ hiện cho Quản lý (canEdit), không nằm trong trang hướng dẫn chung', () => {
+  const view = readFileSync(new URL('../src/boarding/BoardingEvalView.jsx', import.meta.url), 'utf8');
+  assert.match(view, /data\.canEdit \? \(\s*<>\s*<button[^\n]*kind: 'guide'/);
+  assert.match(view, /dialog\?\.kind === 'guide' && data\.canEdit/);
+  const outline = readFileSync(new URL('../docs/guide/outline.json', import.meta.url), 'utf8');
+  assert.doesNotMatch(outline, /bt-danh-gia/);
+  const guide = readFileSync(new URL('../public/huong-dan-su-dung.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(guide, /bt-danh-gia|Đánh giá bảo mẫu|đánh giá bảo mẫu/);
+});
