@@ -739,5 +739,25 @@
     "Tab Lịch ngày chay: chọn Phật giáo hoặc Công giáo.",
     "Dùng nút chọn nhanh, như mùng một và rằm, hoặc mọi thứ sáu và Mùa Chay. Bấm từng ngày để thêm hoặc bỏ, rồi bấm Lưu lịch.",
     "Cảm ơn thầy cô đã theo dõi. Nhớ luôn kiểm tra lưu ý dị ứng của các em trước giờ ăn."
+  ],
+  "bt-danh-gia": [
+    "Hướng dẫn đánh giá bảo mẫu. Quản lý bán trú chấm điểm theo bảng tiêu chí của trường, viết nhận xét và quyết định tiếp tục hay ngưng hợp tác. Ban Giám hiệu xem và xuất Excel.",
+    "Trong menu Bán trú, bấm tab Đánh giá.",
+    "Mỗi bảo mẫu bắt đầu một trăm điểm, bị trừ theo từng lần vi phạm. Bảng cho biết số lần vi phạm, tổng điểm trừ và điểm thực tế.",
+    "Cột Đánh giá là quyết định của Quản lý bán trú: tiếp tục, ngưng hợp tác, hoặc chưa quyết định. Dòng ngưng hợp tác được tô đỏ.",
+    "Ô này chọn xem cả năm học, hoặc từng tháng.",
+    "Khi bảo mẫu vi phạm, bấm Vi phạm ở dòng của người đó.",
+    "Chọn lỗi vi phạm. Các lỗi được chia theo nhóm, kèm số điểm bị trừ mỗi lần.",
+    "Chọn ngày, số lần, và ghi chú nếu cần để xem lại về sau.",
+    "Nút Ghi cho biết số điểm bị trừ. Bấm Ghi để lưu, bảng điểm cập nhật ngay.",
+    "Bấm Chi tiết để xem từng lần vi phạm của một người.",
+    "Mỗi lần ghi có ngày, lỗi, điểm trừ và người ghi. Nếu ghi nhầm, bấm Xóa, điểm sẽ được cộng lại.",
+    "Quản lý bán trú tự quyết định tiếp tục hay ngưng hợp tác. Điểm dưới tám mươi chỉ hiện chữ đỏ để lưu ý.",
+    "Viết nhận xét chung về bảo mẫu trong năm học, rồi bấm Lưu nhận xét.",
+    "Nút Tiêu chí mở danh sách lỗi và điểm trừ. Quản lý bán trú có thể sửa điểm hoặc thêm lỗi mới khi trường thay đổi quy định.",
+    "Bấm Xuất Excel để tải bảng điểm đúng mẫu của trường, kèm đánh giá và nhận xét.",
+    "Ban Giám hiệu có quyền Xem tối cao ở dòng Bán trú. Thầy cô mở tab Đánh giá để xem bảng điểm và xuất Excel, nhưng không chấm điểm.",
+    "Bảo mẫu không xem được điểm của mình. Danh sách bảo mẫu lấy theo người được phân công phụ trách lớp bán trú.",
+    "Cảm ơn thầy cô đã theo dõi. Bảng điểm cập nhật ngay sau mỗi lần ghi vi phạm."
   ]
 }

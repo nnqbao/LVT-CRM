@@ -249,3 +249,53 @@ export function addDays(date: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+/* ------------------------------ Đánh giá bảo mẫu ------------------------------ */
+
+export const EVAL_BASE_SCORE = 100;
+export const BOARDING_EVAL_FORBIDDEN = "BOARDING_EVAL_FORBIDDEN";
+export const BOARDING_EVAL_INVALID = "BOARDING_EVAL_INVALID";
+export const EVAL_DECISIONS = ["continue", "stop"] as const;
+
+/** The school's sheet (header points). Its row-2+ formulas disagree with the header; the header wins. */
+export const DEFAULT_EVAL_CRITERIA: { group: string; label: string; points: number }[] = [
+  { group: "Chuyên cần", label: "Trễ có phép", points: 1 },
+  { group: "Chuyên cần", label: "Trễ không phép", points: 3 },
+  { group: "Chuyên cần", label: "Vắng có phép", points: 7 },
+  { group: "Chuyên cần", label: "Vắng không phép", points: 10 },
+  { group: "Quản lý học sinh", label: "HS ở dưới sân nhưng không xếp hàng", points: 1 },
+  { group: "Quản lý học sinh", label: "HS ở trên lớp đùa giỡn hoặc tụ tập trốn không xếp hàng", points: 2 },
+  { group: "Quản lý học sinh", label: "Học sinh vào phòng ngủ muộn", points: 2 },
+  { group: "Quản lý học sinh", label: "Mang đồ ăn vào sân trường", points: 1 },
+  { group: "Quản lý học sinh", label: "HS bỏ khay không đúng nơi, không đúng cách", points: 4 },
+  { group: "Phục vụ & phối hợp", label: "Có thái độ gắt gỏng, la mắng học sinh", points: 4 },
+  { group: "Phục vụ & phối hợp", label: "Phối hợp không đồng bộ với GVCN", points: 3 },
+  { group: "Phục vụ & phối hợp", label: "Phối hợp không đồng bộ với bếp ăn - căn tin", points: 2 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Thiếu trang phục (áo, nón, khẩu trang, bao tay)", points: 5 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Vào phòng ngủ sau học sinh", points: 5 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Không dọn dẹp chiếu, gối", points: 2 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Bỏ vị trí trực, phòng ngủ mà không có người thay thế", points: 20 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Lơ là trong công tác QL HS để xảy ra tai nạn, trốn bán trú", points: 50 },
+  { group: "Nghiệp vụ & kỷ luật", label: "Bạo hành vật lý hoặc tinh thần với học sinh; gây mâu thuẫn nội bộ bán trú", points: 50 },
+];
+
+/** Who may read / write Đánh giá: Quản lý bán trú (and admin/mod) write; Xem tối cao (BGH) reads. */
+export function evalAccess(role: string | undefined, boardingAccess: string | undefined) {
+  const manager = boardingRoleFor(role, boardingAccess) === "manager";
+  return { canView: manager || boardingAccess === "view_all", canEdit: manager };
+}
+
+export function cleanCriterion(args: { group: string; label: string; points: number }) {
+  const group = String(args.group || "").replace(/\s+/g, " ").trim();
+  const label = String(args.label || "").replace(/\s+/g, " ").trim();
+  const points = Number(args.points);
+  if (!group || group.length > 60 || !label || label.length > 160) throw new Error(BOARDING_EVAL_INVALID);
+  if (!Number.isInteger(points) || points < 1 || points > 100) throw new Error(BOARDING_EVAL_INVALID);
+  return { group, label, points };
+}
+
+/** Score = 100 − Σ(points × count) of the events in the period (may go below 0, like the sheet). */
+export function evalScore(events: { points: number; count: number }[]) {
+  const deduction = events.reduce((sum, e) => sum + e.points * e.count, 0);
+  return { deduction, score: EVAL_BASE_SCORE - deduction };
+}

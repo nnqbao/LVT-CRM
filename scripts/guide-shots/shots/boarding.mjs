@@ -2,6 +2,51 @@
 // Fixtures: harness/fixtures/boarding.js (fictional students only).
 export default [
   {
+    id: 'bt-danh-gia',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 800,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Đánh giá' }, after: 400 }],
+    callouts: [
+      { n: 1, target: { css: '.bt-toolbar-actions select' }, pos: 'bottom' },
+      { n: 2, target: { css: '.bt-toolbar-actions button', text: 'Xuất Excel' }, pos: 'bottom' },
+      { n: 3, target: { css: '.bt-toolbar-actions button', text: 'Tiêu chí' }, pos: 'bottom' },
+      { n: 4, target: { css: '.bt-toolbar-actions button', text: 'Ghi vi phạm' }, pos: 'bottom' },
+      { n: 5, target: { css: '.bt-table tbody tr', nth: 2 }, pos: 'left' },
+      { n: 6, target: { css: '.bt-row-actions button', text: 'Chi tiết', nth: 0 }, pos: 'left' },
+    ],
+    clip: { target: '.shell-main', pad: 0 },
+    maxHeight: 640,
+  },
+  {
+    id: 'bt-ghi-vi-pham',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 900,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Đánh giá' }, after: 400 }, { click: { css: '.bt-row-actions button', text: 'Vi phạm', nth: 1 }, after: 400 }, { select: { css: '.bt-modal select', nth: 1 }, value: 'ec_1' }],
+    callouts: [
+      { n: 1, target: { css: '.bt-modal .bt-field', nth: 0 }, pos: 'left' },
+      { n: 2, target: { css: '.bt-modal .bt-field', nth: 1 }, pos: 'left' },
+      { n: 3, target: '.bt-modal .bt-inline-row', pos: 'left' },
+      { n: 4, target: '.bt-modal .work-primary-button', pos: 'left' },
+    ],
+    clip: { target: '.bt-modal', pad: 16 },
+  },
+  {
+    id: 'bt-danh-gia-chi-tiet',
+    scenario: 'clerk',
+    path: '/ban-tru',
+    height: 1000,
+    actions: [{ click: { css: '.boarding-page-tabs button', text: 'Đánh giá' }, after: 400 }, { click: { css: '.bt-row-actions button', text: 'Chi tiết', nth: 1 }, after: 400 }],
+    callouts: [
+      { n: 1, target: '.bt-modal .bt-eval-events', pos: 'left' },
+      { n: 2, target: '.bt-modal .bt-radio-row', pos: 'left' },
+      { n: 3, target: '.bt-modal textarea', pos: 'left' },
+      { n: 4, target: '.bt-modal .work-primary-button', pos: 'left' },
+    ],
+    clip: { target: '.bt-modal', pad: 16 },
+  },
+  {
     id: 'bt-lop-ban-tru',
     scenario: 'clerk',
     path: '/ban-tru',

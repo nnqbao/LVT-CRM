@@ -7,6 +7,7 @@ import BoardingClassesView from './BoardingClassesView.jsx';
 import BoardingDayList from './BoardingDayList.jsx';
 import FastingCalendarView from './FastingCalendarView.jsx';
 import BoardingMenuView from './BoardingMenuView.jsx';
+import BoardingEvalView from './BoardingEvalView.jsx';
 import './boarding.css';
 import './boardingMeals.css';
 
@@ -19,14 +20,16 @@ import './boardingMeals.css';
  */
 export default function BoardingPage({ canManage = false }) {
   const role = useQuery(anyApi.boardingMeals.myRole);
+  const evalAccess = useQuery(anyApi.boardingEval.access);
   const [schoolYearId, setSchoolYearId] = useState('');
   const overview = useQuery(anyApi.boardingMeals.overview, role ? (schoolYearId ? { schoolYearId } : {}) : 'skip');
   const [tab, setTab] = useState('');
   const tabRefs = useRef({});
-  if (role === undefined) return <div className="boarding-page"><p className="bt-muted">Đang tải…</p></div>;
+  if (role === undefined || evalAccess === undefined) return <div className="boarding-page"><p className="bt-muted">Đang tải…</p></div>;
   const tabs = [
     ...(role ? [['classes', 'Lớp bán trú'], ['day', 'Báo cơm & bếp'], ['menu', 'Thực đơn']] : []),
     ...(role === 'manager' ? [['fasting', 'Lịch ngày chay']] : []),
+    ...(evalAccess?.canView ? [['eval', 'Đánh giá']] : []),
     ...(canManage ? [['periods', 'Kỳ bán trú']] : []),
     ['participants', 'Giáo viên tham gia'],
   ];
@@ -74,6 +77,7 @@ export default function BoardingPage({ canManage = false }) {
         {active === 'classes' ? <BoardingClassesView schoolYearId={schoolYearId} onSchoolYearChange={setSchoolYearId} /> : null}
         {active === 'day' ? <BoardingDayList /> : null}
         {active === 'menu' ? <BoardingMenuView /> : null}
+        {active === 'eval' ? <BoardingEvalView /> : null}
         {active === 'fasting' ? <FastingCalendarView schoolYearId={yearId} canManage={role === 'manager'} /> : null}
         {active === 'periods' ? <BoardingManagement /> : null}
         {active === 'participants' ? <BoardingReportsView /> : null}

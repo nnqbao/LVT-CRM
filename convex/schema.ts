@@ -241,6 +241,48 @@ export default defineSchema({
     .index("by_student_year", ["studentId", "schoolYearId"])
     .index("by_year_active", ["schoolYearId", "active"])
     .index("by_year_left", ["schoolYearId", "leftAt"]),
+  /**
+   * Đánh giá bảo mẫu (owner 2026-12-11): the violations list Quản lý bán trú scores against.
+   * Seeded from the school's sheet (18 criteria, 4 groups); Quản lý may add / edit / retire rows.
+   */
+  boardingEvalCriteria: defineTable({
+    group: v.string(),
+    label: v.string(),
+    points: v.number(),
+    order: v.number(),
+    active: v.boolean(),
+    updatedBy: v.string(),
+    ...timestamps,
+  }).index("by_active_order", ["active", "order"]),
+  /** One recorded violation (or several of the same kind on one day) of a bảo mẫu. */
+  boardingEvalEvents: defineTable({
+    schoolYearId: v.string(),
+    userId: v.string(),
+    criterionId: v.string(),
+    /** Snapshot at the time it was recorded, so later edits of the list do not rewrite history. */
+    criterionLabel: v.string(),
+    criterionGroup: v.string(),
+    points: v.number(),
+    count: v.number(),
+    date: v.string(),
+    note: v.optional(v.string()),
+    active: v.boolean(),
+    createdBy: v.string(),
+    removedBy: v.optional(v.string()),
+    ...timestamps,
+  })
+    .index("by_year_user", ["schoolYearId", "userId", "active"])
+    .index("by_year_active", ["schoolYearId", "active"]),
+  /** Quản lý bán trú's comment and decision (tiếp tục / ngưng hợp tác) for one bảo mẫu and year. */
+  boardingEvalReviews: defineTable({
+    schoolYearId: v.string(),
+    userId: v.string(),
+    /** "continue" | "stop" | undefined (chưa quyết định) — decided by hand, no automatic threshold. */
+    decision: v.optional(v.string()),
+    comment: v.optional(v.string()),
+    updatedBy: v.string(),
+    ...timestamps,
+  }).index("by_year_user", ["schoolYearId", "userId"]),
   /** Thực đơn of one day for the whole school: three menus (owner 2026-12-11) + tráng miệng. */
   boardingMenus: defineTable({
     date: v.string(),

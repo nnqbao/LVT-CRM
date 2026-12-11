@@ -186,6 +186,10 @@ async function schoolYearUsage(ctx: any, schoolYearId: string): Promise<string[]
       ctx.db.query("boardingClasses").withIndex("by_year_active", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
     boardingMembers: () =>
       ctx.db.query("boardingMembers").withIndex("by_year_active", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
+    boardingEvalEvents: () =>
+      ctx.db.query("boardingEvalEvents").withIndex("by_year_active", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
+    boardingEvalReviews: () =>
+      ctx.db.query("boardingEvalReviews").withIndex("by_year_user", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
     boardingClassDays: () =>
       ctx.db.query("boardingClassDays").withIndex("by_year_date", (q: any) => q.eq("schoolYearId", schoolYearId)).first(),
     boardingFastingCalendars: () =>

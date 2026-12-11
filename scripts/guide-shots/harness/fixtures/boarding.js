@@ -2,6 +2,7 @@
 // Mirrors convex/boarding.ts (listAdmin, report). ALL DATA IS FICTIONAL.
 import { DAY, T0, USERS, departmentById, menuAccessFor, positionById, userById } from './personas.js';
 import { STUDENTS } from './homeroom.js';
+import { DEFAULT_EVAL_CRITERIA } from '../../../../convex/boardingPolicy.ts';
 
 const PERIODS = [
   { _id: 'bp_2627_1', semester: 1, schoolYear: '2026-2027', participantUserIds: ['u_teacher', 'u_t5', 'u_gvcn', 'u_t6', 'u_t7', 'u_leader', 'u_t8'] },
@@ -191,10 +192,45 @@ function studentPicker() {
   }));
 }
 
+// ------------------------------------------------------------------ đánh giá bảo mẫu (boardingEval)
+const EVAL_CRITERIA = DEFAULT_EVAL_CRITERIA.map((c, i) => ({ _id: `ec_${i}`, ...c }));
+const EVAL_PEOPLE = [
+  { userId: 'u_teacher', classes: ['Cô Lan'], counts: { ec_0: 2, ec_6: 1 }, decision: 'continue', comment: 'Đi làm đều, quản lý phòng ngủ tốt.' },
+  { userId: 'u_t5', classes: ['Thầy Minh'], counts: { ec_1: 2, ec_8: 1, ec_14: 2, ec_12: 1 }, decision: '', comment: '' },
+  { userId: 'u_t6', classes: ['Cô Hạnh'], counts: { ec_3: 1, ec_15: 1 }, decision: 'stop', comment: 'Bỏ vị trí trực phòng ngủ, đã nhắc nhở nhiều lần.' },
+  { userId: 'u_t7', classes: ['Cô Hạnh'], counts: {}, decision: 'continue', comment: '' },
+];
+function evalSummary(args, { persona }) {
+  const canEdit = btRole(persona) === 'manager';
+  return {
+    canEdit,
+    baseScore: 100,
+    schoolYear: YEAR,
+    schoolYears: [{ _id: YEAR._id, name: YEAR.name }],
+    month: args.month || '',
+    criteria: EVAL_CRITERIA,
+    retired: [],
+    people: EVAL_PEOPLE.map((p) => {
+      const deduction = Object.entries(p.counts).reduce((sum, [id, n]) => sum + EVAL_CRITERIA.find((c) => c._id === id).points * n, 0);
+      return { ...p, name: userById(p.userId)?.name || '', active: true, events: Object.keys(p.counts).length, deduction, score: 100 - deduction };
+    }),
+  };
+}
+function evalEvents(args) {
+  const p = EVAL_PEOPLE.find((x) => x.userId === args.userId) || EVAL_PEOPLE[0];
+  return Object.entries(p.counts).map(([id, n], i) => {
+    const c = EVAL_CRITERIA.find((x) => x._id === id);
+    return { _id: `ev_${i}`, date: `2026-1${i % 2}-${String(10 + i * 3).padStart(2, '0')}`, group: c.group, label: c.label, points: c.points, count: n, note: i === 0 ? 'Phòng BT1, giờ ngủ trưa' : '', createdByName: 'Đỗ Thị G' };
+  });
+}
+
 export const queries = {
   'boarding:listAdmin': listAdmin,
   'boarding:report': report,
   'boardingMeals:myRole': (_args, { persona }) => btRole(persona),
+  'boardingEval:access': (_args, { persona }) => ({ canView: btRole(persona) === 'manager' || menuAccessFor(persona).boarding === 'view_all', canEdit: btRole(persona) === 'manager' }),
+  'boardingEval:summary': evalSummary,
+  'boardingEval:personEvents': evalEvents,
   'boardingMeals:overview': overview,
   'boardingMeals:classDetail': classDetail,
   'boardingMeals:dayList': dayList,

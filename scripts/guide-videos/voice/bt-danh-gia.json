@@ -1,0 +1,79 @@
+{
+  "id": "bt-danh-gia",
+  "source": "ElevenLabs eleven_v4 · voice xjyQliDr4k3i3iSr1wSb",
+  "aligned": "per-segment TTS",
+  "segments": [
+    {
+      "start": 0,
+      "end": 11.078
+    },
+    {
+      "start": 11.428,
+      "end": 14.687
+    },
+    {
+      "start": 15.037,
+      "end": 24.125
+    },
+    {
+      "start": 24.475,
+      "end": 33.663
+    },
+    {
+      "start": 34.013,
+      "end": 37.639
+    },
+    {
+      "start": 37.989,
+      "end": 42.099
+    },
+    {
+      "start": 42.449,
+      "end": 48.37
+    },
+    {
+      "start": 48.72,
+      "end": 53.448
+    },
+    {
+      "start": 53.798,
+      "end": 60.116
+    },
+    {
+      "start": 60.466,
+      "end": 63.826
+    },
+    {
+      "start": 64.176,
+      "end": 71.802
+    },
+    {
+      "start": 72.152,
+      "end": 79.413
+    },
+    {
+      "start": 79.763,
+      "end": 84.357
+    },
+    {
+      "start": 84.707,
+      "end": 92.989
+    },
+    {
+      "start": 93.339,
+      "end": 98.492
+    },
+    {
+      "start": 98.842,
+      "end": 108.446
+    },
+    {
+      "start": 108.796,
+      "end": 115.336
+    },
+    {
+      "start": 115.686,
+      "end": 120.412
+    }
+  ]
+}

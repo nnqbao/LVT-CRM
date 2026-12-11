@@ -16,6 +16,7 @@ import type * as attendanceImportSheet from "../attendanceImportSheet.js";
 import type * as attendanceImportValidate from "../attendanceImportValidate.js";
 import type * as auth from "../auth.js";
 import type * as boarding from "../boarding.js";
+import type * as boardingEval from "../boardingEval.js";
 import type * as boardingMeals from "../boardingMeals.js";
 import type * as boardingPolicy from "../boardingPolicy.js";
 import type * as chatAudience from "../chatAudience.js";
@@ -136,6 +137,7 @@ declare const fullApi: ApiFromModules<{
   attendanceImportValidate: typeof attendanceImportValidate;
   auth: typeof auth;
   boarding: typeof boarding;
+  boardingEval: typeof boardingEval;
   boardingMeals: typeof boardingMeals;
   boardingPolicy: typeof boardingPolicy;
   chatAudience: typeof chatAudience;
