@@ -118,7 +118,7 @@ export default function BoardingEvalGuide({ onClose }) {
           </section>
 
           <p className="bt-guide-note">
-            Danh sách bảo mẫu lấy theo người được <b>Phân công</b> phụ trách lớp bán trú. Sửa điểm trừ của một tiêu chí chỉ áp dụng cho các lần ghi sau; các lần đã ghi giữ nguyên điểm lúc ghi.
+            Danh sách gồm mọi tài khoản có vai trò <b>Bảo mẫu</b> (giáo viên phụ trách bán trú không nằm trong danh sách này); cột lớp lấy theo <b>Phân công</b>. Sửa điểm trừ của một tiêu chí chỉ áp dụng cho các lần ghi sau; các lần đã ghi giữ nguyên điểm lúc ghi.
           </p>
 
           <section className="bt-guide-step">

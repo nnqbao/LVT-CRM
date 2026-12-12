@@ -10,6 +10,7 @@ import {
   getBooleanSystemSetting,
   isOperationalManagerRole,
   isSameDepartmentSubordinate,
+  isStaffDirectoryUser,
   resolveUserMenuAccess,
   canOperateMenu,
   type MenuAccess,
@@ -203,7 +204,7 @@ async function scheduleDutyPush(
     unitUserIds?: string[];
   },
 ) {
-  const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active");
+  const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active" && isStaffDirectoryUser(row));
   const userIds = dutyPushRecipientIds({
     departmentIds: args.departmentIds,
     participantUserIds: args.participantUserIds,
@@ -298,7 +299,7 @@ export const formOptions = query({
     ]);
     const assignableUsers = users
       .filter((u) => {
-        if (u.status !== "active") return false;
+        if (u.status !== "active" || !isStaffDirectoryUser(u)) return false;
         if (actor.isOps) return true;
         return isSameDepartmentSubordinate(actor.user, u, actor.positions);
       })
@@ -934,7 +935,7 @@ export const reviewerEditContext = query({
         .sort((a, b) => a.name.localeCompare(b.name, "vi"))
         .map((u) => ({ _id: u._id, name: u.name, code: u.code })),
       users: users
-        .filter((u) => u.status === "active")
+        .filter((u) => u.status === "active" && isStaffDirectoryUser(u))
         .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "vi"))
         .map((u) => ({ _id: u._id, name: u.name, email: u.email, departmentId: u.departmentId })),
     };

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { adminOrThrow, type DbCtx } from "./lib";
+import { adminOrThrow, isStaffDirectoryUser, NANNY_NOT_ALLOWED, type DbCtx } from "./lib";
 import { writeAudit } from "./homeroomContext";
 import { assertClassNotArchived } from "./homeroomPolicy";
 import { assertSchoolYearEditable } from "./homeroomCatalog";
@@ -78,6 +78,7 @@ export const classTimetable = query({
     const inherited = new Map(previousProfiles.map((row) => [row.userId, row.subjectIds]));
     const activeSubjects = new Set(subjects.filter((row) => row.active).map((row) => String(row._id)));
     const teachers = users
+      .filter(isStaffDirectoryUser)
       .map((user) => {
         const id = String(user._id);
         const subjectIds = (own.get(id) || inherited.get(id) || []).filter((sid) => activeSubjects.has(sid));
@@ -179,6 +180,7 @@ export const applyChanges = mutation({
         const teacherDocId = ctx.db.normalizeId("users", change.teacherId);
         const teacher = teacherDocId ? await ctx.db.get(teacherDocId as Id<"users">) : null;
         if (!teacher || teacher.status !== "active") throw new Error("USER_NOT_FOUND");
+        if (!isStaffDirectoryUser(teacher)) throw new Error(NANNY_NOT_ALLOWED);
         let info = teacherCache.get(change.teacherId);
         if (!info) {
           info = {

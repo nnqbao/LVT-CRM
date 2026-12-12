@@ -80,6 +80,7 @@ export const queries = {
       { key: 'admin', name: 'Administrator' },
       { key: 'moderator', name: 'Moderator' },
       { key: 'user', name: 'User' },
+      { key: 'nanny', name: 'Bảo mẫu' },
     ],
   }),
   'departments:list': () => ({ departments: DEPARTMENTS, users: slimUsers('departmentId') }),

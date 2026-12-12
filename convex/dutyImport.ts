@@ -7,7 +7,7 @@ import {
   internalQuery,
   mutation,
 } from "./_generated/server";
-import { authUserIdOrThrow } from "./lib";
+import { authUserIdOrThrow, isStaffDirectoryUser } from "./lib";
 import { assertImportUploadUsable } from "./userImportPolicy";
 import { insertCreatedDuty, requireDutyWrite } from "./duties";
 import { cleanDutyInput, evaluateDutyRefs } from "./dutyWritePolicy";
@@ -84,7 +84,8 @@ export const listValidationContext = internalQuery({
         code: row.code,
         active: row.active,
       })),
-      users: users.map((row) => ({
+      // Bảo mẫu are not staff: an import naming one reads as an unknown participant.
+      users: users.filter(isStaffDirectoryUser).map((row) => ({
         _id: String(row._id),
         name: row.name,
         email: row.email,

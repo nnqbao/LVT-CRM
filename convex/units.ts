@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { assertEntityCode } from "./entityCodes";
-import { adminPermissionOrThrow, hasActiveNameConflict } from "./lib";
+import { adminPermissionOrThrow, hasActiveNameConflict, isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import { syncDutiesForUnit } from "./unitRoster";
 
 /**
@@ -42,7 +42,8 @@ export const list = query({
       units: units
         .sort((a, b) => a.name.localeCompare(b.name, "vi"))
         .map((unit) => ({ ...unit, memberUserIds: memberIdsByUnit.get(String(unit._id)) || [] })),
-      users: users.map((u) => ({
+      // Bảo mẫu never belong to a Phòng ban: not offered for member-add.
+      users: users.filter(isStaffDirectoryUser).map((u) => ({
         _id: u._id,
         name: u.name,
         email: u.email,
@@ -144,6 +145,7 @@ export const addMember = mutation({
     const user = await ctx.db.get(args.userId);
     if (!user) throw new Error("USER_NOT_FOUND");
     if (user.status !== "active") throw new Error("USER_NOT_ACTIVE");
+    if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
     const existing = await ctx.db
       .query("unitMembers")
       .withIndex("by_unit_user", (q) => q.eq("unitId", args.unitId).eq("userId", args.userId))

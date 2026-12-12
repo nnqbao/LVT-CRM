@@ -23,6 +23,8 @@ import {
   BOARDING_FORBIDDEN,
   BOARDING_MANAGER_REQUIRED,
   BOARDING_STAFF_INVALID,
+  BOARDING_STAFF_REQUIRED,
+  boardingStaffKind,
   BOARDING_STUDENT_ALREADY,
   BOARDING_STUDENT_INVALID,
   BOARDING_YEAR_NOT_FOUND,
@@ -165,6 +167,17 @@ async function mainClassNames(ctx: DbCtx, schoolYearId: string, studentIds: stri
   return out;
 }
 
+/** Name and Phân công slot (giáo viên phụ trách / bảo mẫu) of each assigned person. */
+async function staffPeople(ctx: DbCtx, userIds: string[]) {
+  const out = new Map<string, { name: string; kind: "nanny" | "teacher" }>();
+  for (const userId of new Set(userIds)) {
+    const id = ctx.db.normalizeId("users", userId);
+    const user = id ? await ctx.db.get(id) : null;
+    if (user) out.set(userId, { name: user.name || user.email || "", kind: boardingStaffKind(user.role) });
+  }
+  return out;
+}
+
 async function userNames(ctx: DbCtx, userIds: string[]) {
   const out = new Map<string, string>();
   for (const userId of new Set(userIds)) {
@@ -175,7 +188,10 @@ async function userNames(ctx: DbCtx, userIds: string[]) {
   return out;
 }
 
-/** Users who may be assigned to a lớp bán trú: active, with Nghiệp vụ or Quản lý bán trú (or admin/mod). */
+/**
+ * Users who may be assigned to a lớp bán trú: active, with Nghiệp vụ or Quản lý bán trú (or admin/mod) as
+ * giáo viên phụ trách bán trú, and every active Bảo mẫu account (fixed Nghiệp vụ bán trú) as bảo mẫu.
+ */
 async function staffCandidates(ctx: DbCtx) {
   const [users, groups] = await Promise.all([
     ctx.db.query("users").withIndex("by_status", (q) => q.eq("status", "active")).collect(),
@@ -188,11 +204,12 @@ async function staffCandidates(ctx: DbCtx) {
   );
   return users
     .filter((user) => {
-      if (user.role === "admin" || user.role === "moderator") return true;
+      if (user.role === "admin" || user.role === "moderator" || user.role === "nanny") return true;
+      if (user.role !== "user") return false;
       const level = user.permissionGroupId ? boardingLevel.get(String(user.permissionGroupId)) : undefined;
       return level === "boarding_staff" || level === "boarding_manager";
     })
-    .map((user) => ({ _id: String(user._id), name: user.name || user.email || "", email: user.email || "" }))
+    .map((user) => ({ _id: String(user._id), name: user.name || user.email || "", email: user.email || "", kind: boardingStaffKind(user.role) }))
     .sort((a, b) => a.name.localeCompare(b.name, "vi"));
 }
 
@@ -229,7 +246,7 @@ export const overview = query({
         ),
       )
     ).flat();
-    const names = await userNames(ctx, staffRows.map((row) => String(row.userId)));
+    const people = await staffPeople(ctx, staffRows.map((row) => String(row.userId)));
     const members =
       actor.role === "manager"
         ? await ctx.db
@@ -275,7 +292,11 @@ export const overview = query({
           counts: counts.get(String(row._id)) || { total: 0, chay: 0, allergy: 0 },
           staff: staffRows
             .filter((staff) => String(staff.classId) === String(row._id))
-            .map((staff) => ({ userId: String(staff.userId), name: names.get(String(staff.userId)) || "" })),
+            .map((staff) => ({
+              userId: String(staff.userId),
+              name: people.get(String(staff.userId))?.name || "",
+              kind: people.get(String(staff.userId))?.kind || "teacher",
+            })),
         }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true })),
       staffCandidates: actor.role === "manager" ? await staffCandidates(ctx) : [],
@@ -615,7 +636,7 @@ export const removeClass = mutation({
   },
 });
 
-/** Replace the Nghiệp vụ bán trú users assigned to a lớp. */
+/** Replace the people assigned to a lớp (giáo viên phụ trách and/or bảo mẫu, at least one). */
 export const setClassStaff = mutation({
   args: { classId: v.string(), userIds: v.array(v.string()) },
   handler: async (ctx, args) => {
@@ -623,6 +644,7 @@ export const setClassStaff = mutation({
     assertManager(actor);
     const row = await classOrThrow(ctx, args.classId);
     const wanted = [...new Set(args.userIds.map((id) => id.trim()).filter(Boolean))];
+    if (!wanted.length) throw new Error(BOARDING_STAFF_REQUIRED);
     if (wanted.length > 10) throw new Error(BOARDING_STAFF_INVALID);
     const allowed = new Set((await staffCandidates(ctx)).map((user) => user._id));
     if (wanted.some((id) => !allowed.has(id))) throw new Error(BOARDING_STAFF_INVALID);

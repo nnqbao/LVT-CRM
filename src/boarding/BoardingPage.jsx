@@ -18,7 +18,7 @@ import './boardingMeals.css';
  * - admin/mod also keep Kỳ bán trú (teacher periods); everyone with the menu keeps Giáo viên tham gia.
  * convex/boardingMeals.ts and convex/boarding.ts enforce all of it.
  */
-export default function BoardingPage({ canManage = false }) {
+export default function BoardingPage({ canManage = false, isNanny = false }) {
   const role = useQuery(anyApi.boardingMeals.myRole);
   const evalAccess = useQuery(anyApi.boardingEval.access);
   const [schoolYearId, setSchoolYearId] = useState('');
@@ -31,7 +31,8 @@ export default function BoardingPage({ canManage = false }) {
     ...(role === 'manager' ? [['fasting', 'Lịch ngày chay']] : []),
     ...(evalAccess?.canView ? [['eval', 'Đánh giá']] : []),
     ...(canManage ? [['periods', 'Kỳ bán trú']] : []),
-    ['participants', 'Giáo viên tham gia'],
+    // Bảo mẫu only work on their lớp bán trú; the Kỳ bán trú teacher list is not theirs.
+    ...(isNanny ? [] : [['participants', 'Giáo viên tham gia']]),
   ];
   const active = tabs.some(([id]) => id === tab) ? tab : tabs[0][0];
 

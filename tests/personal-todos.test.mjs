@@ -142,7 +142,7 @@ test('việc của tôi: backend chỉ dùng người dùng hiện tại, không
   assert.match(schema, /personalTodos: defineTable/);
   assert.match(schema, /by_user_active_due/);
   const routes = readFileSync(new URL('../src/navigationRoutes.js', import.meta.url), 'utf8');
-  assert.match(routes, /menuId === 'chat' \|\| menuId === 'work'/);
+  assert.match(routes, /if \(menuId === 'work'\) return !isNanny;/, 'Công việc shows to every staff member except Bảo mẫu');
   const hub = readFileSync(new URL('../src/work/WorkHub.jsx', import.meta.url), 'utf8');
   assert.match(hub, /Việc của tôi/);
   assert.match(hub, /workHidden \? null/);

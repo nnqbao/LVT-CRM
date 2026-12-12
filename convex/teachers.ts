@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { adminOrThrow, isOperationalManagerRole } from "./lib";
+import { adminOrThrow, isOperationalManagerRole, isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import { homeroomActorOrThrow, loadAssignments, writeAudit } from "./homeroomContext";
 import { assertClassNotArchived, assignmentCovers, isHomeroomTeacherClassAssignment } from "./homeroomPolicy";
 import { assignmentsForClass, classesForYear, getClassById } from "./homeroomData";
@@ -65,7 +65,8 @@ export const listForYear = query({
       sortClassesNatural([...ids].map((id) => classById.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row)))
         .map((row) => ({ _id: String(row._id), name: row.name, gradeLevel: row.gradeLevel }));
 
-    const teachers = users.map((user) => {
+    // Bảo mẫu are not teachers: never listed here.
+    const teachers = users.filter(isStaffDirectoryUser).map((user) => {
       const userId = String(user._id);
       const own = profileByUser.get(userId);
       const previous = previousByUser.get(userId);
@@ -120,6 +121,7 @@ export const setSubjects = mutation({
     const userId = ctx.db.normalizeId("users", args.userId);
     const user = userId ? await ctx.db.get(userId) : null;
     if (!user || user.status !== "active") throw new Error("USER_NOT_FOUND");
+    if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
     const subjects = await listSubjectRows(ctx);
     const active = new Set(subjects.filter((row) => row.active).map((row) => String(row._id)));
     const subjectIds = [...new Set(args.subjectIds)];
@@ -157,6 +159,7 @@ async function activeTeacherOrThrow(ctx: any, userId: string) {
   const id = ctx.db.normalizeId("users", userId);
   const user = id ? await ctx.db.get(id) : null;
   if (!user || user.status !== "active") throw new Error("USER_NOT_FOUND");
+  if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
   return user;
 }
 

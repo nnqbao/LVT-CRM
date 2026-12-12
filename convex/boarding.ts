@@ -3,6 +3,8 @@ import { mutation, query } from "./_generated/server";
 import {
   currentUserOrThrow,
   isOperationalManagerRole,
+  isStaffDirectoryUser,
+  NANNY_NOT_ALLOWED,
   operationalManagerPermissionOrThrow,
   resolveUserMenuAccess,
 } from "./lib";
@@ -39,6 +41,8 @@ async function assertParticipants(ctx: { db: any }, userIds: string[]) {
     if (!user || user.status !== "active") {
       throw new Error("INVALID_BOARDING_TEACHER");
     }
+    // Kỳ bán trú lists giáo viên tham gia; Bảo mẫu accounts never take part (owner 2026-12-11).
+    if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
   }
 }
 
@@ -81,7 +85,7 @@ export const listAdmin = query({
       positions.map((position) => [String(position._id), position.name]),
     );
     const activeUsers = users
-      .filter((user) => user.status === "active")
+      .filter((user) => user.status === "active" && isStaffDirectoryUser(user))
       .map((user) => ({
         _id: user._id,
         name: user.name || user.email || "Chưa đặt tên",
@@ -274,6 +278,7 @@ export const report = query({
     const visibleUsers = users.filter(
       (user) =>
         user.status === "active" &&
+        isStaffDirectoryUser(user) &&
         (canViewAll || (actor.departmentId && user.departmentId === actor.departmentId)),
     );
     const visiblePeriodRows = activePeriods.filter((period) =>

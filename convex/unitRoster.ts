@@ -6,6 +6,8 @@
  * check stays a simple id lookup; membership changes resync open duties.
  */
 
+import { isStaffDirectoryUser } from "./lib";
+
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 function todayInVietnam(now = Date.now()) {
@@ -18,7 +20,7 @@ function sameIds(a: string[] | undefined, b: string[]) {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-/** Member user ids of the given units (deduplicated, any account status). */
+/** Member user ids of the given units (deduplicated, any account status, never Bảo mẫu). */
 export async function loadUnitMemberIds(ctx: { db: any }, unitIds: Iterable<string>): Promise<string[]> {
   const ids = new Set<string>();
   for (const unitId of new Set([...unitIds].map(String).filter(Boolean))) {
@@ -28,7 +30,12 @@ export async function loadUnitMemberIds(ctx: { db: any }, unitIds: Iterable<stri
       .query("unitMembers")
       .withIndex("by_unit", (q: any) => q.eq("unitId", unit))
       .collect();
-    for (const row of rows) ids.add(String(row.userId));
+    for (const row of rows) {
+      // Bảo mẫu never belong to a Phòng ban roster (defensive: units reject them).
+      const member = await ctx.db.get(row.userId);
+      if (member && !isStaffDirectoryUser(member)) continue;
+      ids.add(String(row.userId));
+    }
   }
   return [...ids];
 }

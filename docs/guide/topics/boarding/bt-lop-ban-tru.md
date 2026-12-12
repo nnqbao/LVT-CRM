@@ -15,7 +15,7 @@ Quản lý học sinh ăn và ngủ trưa bán trú: lớp bán trú, chế đ�
 | **Nghiệp vụ bán trú** | Chỉ lớp được phân công: phần ăn, báo cơm (trước giờ chốt), điểm danh cuối buổi; xem thực đơn |
 
 #### Lớp bán trú (Quản lý)
-Tab **Lớp bán trú** [[1]]: **Nhập Excel** [[2]] đúng file danh sách của trường (mỗi sheet một lớp; có bước xem trước, chỉ thêm học sinh đã có trong hệ thống) hoặc **+ Tạo lớp bán trú** [[3]]. Bấm một lớp [[4]] để mở, **Phân công** [[5]] để chọn giáo viên bán trú / bảo mẫu phụ trách.
+Tab **Lớp bán trú** [[1]]: **Nhập Excel** [[2]] đúng file danh sách của trường (mỗi sheet một lớp; có bước xem trước, chỉ thêm học sinh đã có trong hệ thống) hoặc **+ Tạo lớp bán trú** [[3]]. Bấm một lớp [[4]] để mở, **Phân công** [[5]] để chọn **giáo viên phụ trách bán trú** và/hoặc **bảo mẫu bán trú** (ít nhất một người).
 
 ![Lớp bán trú: 1 tab, 2 Nhập Excel, 3 Tạo lớp, 4 một lớp, 5 Phân công](bt-lop-ban-tru)
 

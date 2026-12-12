@@ -216,3 +216,24 @@ export function planOperatorMenuAccessChange(
   const menuAccess = cleanPermissionGroupMenuAccess(requested);
   return { menuAccess, changed: !menuAccessEntriesEqual(menuAccess, current), before };
 }
+
+/**
+ * Bảo mẫu (users.role "nanny", owner 2026-12-11): fixed Nghiệp vụ bán trú; every other menu at the
+ * no-group default (Thông báo only). Never read from a permission group.
+ */
+export const NANNY_ROLE = "nanny";
+
+export function isNannyRole(role: string | undefined): boolean {
+  return role === NANNY_ROLE;
+}
+
+/** Staff of the school directory (pickers, rosters, statistics): every account except Bảo mẫu. */
+export function isStaffDirectoryUser(user: { role?: string } | null | undefined): boolean {
+  return Boolean(user) && !isNannyRole(user?.role);
+}
+
+export function nannyMenuAccess(): Record<string, MenuAccess> {
+  const access: Record<string, MenuAccess> = Object.fromEntries(SYSTEM_MENU_DEFS.map((m) => [m.id, defaultAccessForMenu(m.id)]));
+  access[BOARDING_MENU_ID] = "boarding_staff";
+  return access;
+}

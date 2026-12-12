@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
 import { dutyPushRecipientIds } from "./assignmentPolicy";
+import { isStaffDirectoryUser } from "./lib";
 import {
   approvalPatchForDuty,
   assertWeekStart,
@@ -129,7 +130,7 @@ export const approve = mutation({
     });
     await audit(ctx, String(user._id), "duty_week.approve", { weekStart, published: published.length, removed }, now);
 
-    const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active");
+    const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active" && isStaffDirectoryUser(row));
     for (const row of published) {
       const userIds = dutyPushRecipientIds({
         departmentIds: row.departmentIds,

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { leaveBoardingOnWithdraw } from "./boardingMeals";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import {
   assertSingleActiveEnrollment,
   assertSchoolYearEditable,
@@ -186,7 +187,7 @@ export const listAssignmentCandidates = query({
     await homeroomCatalogWriterOrThrow(ctx);
     const users = await ctx.db.query("users").collect();
     return users
-      .filter((row) => isActiveAssignmentCandidate(row))
+      .filter((row) => isActiveAssignmentCandidate(row) && isStaffDirectoryUser(row))
       .map((row) => toAssignmentCandidate(row))
       .sort((a, b) => a.name.localeCompare(b.name, "vi") || a._id.localeCompare(b._id));
   },
@@ -331,6 +332,8 @@ export const assignUser = mutation({
     const targetId = ctx.db.normalizeId("users", args.userId);
     const target = targetId ? await ctx.db.get(targetId) : null;
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    // Bảo mẫu is never a GVCN.
+    if (!isStaffDirectoryUser(target)) throw new Error(NANNY_NOT_ALLOWED);
     assertHomeroomTeacherAssignmentInput({
       assignmentType: args.assignmentType,
       scopeKind: args.scopeKind,

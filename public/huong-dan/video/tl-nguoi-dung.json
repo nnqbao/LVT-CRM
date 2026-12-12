@@ -1,23 +1,23 @@
 {
   "id": "tl-nguoi-dung",
   "title": "Thiết lập người dùng",
-  "duration": 307,
+  "duration": 361,
   "chapters": [
     {
       "title": "Tổng quan",
-      "start": 11
+      "start": 12.8
     },
     {
       "title": "Tạo tài khoản",
-      "start": 41.7
+      "start": 45.1
     },
     {
       "title": "Sửa, mật khẩu và khóa",
-      "start": 119.6
+      "start": 161.6
     },
     {
       "title": "Import và xuất Excel",
-      "start": 225.4
+      "start": 275
     }
   ]
 }

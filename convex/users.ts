@@ -24,6 +24,7 @@ import {
   adminPermissionOrThrow,
   authUserIdOrThrow,
   currentUserOrThrow,
+  isNannyRole,
   isOperationalManagerRole,
   isSystemRole,
   normalizeEmail,
@@ -31,6 +32,7 @@ import {
   SYSTEM_ROLES,
 } from "./lib";
 import { publicSessionUser } from "./userAvatarPolicy";
+import { syncDutiesForUnit } from "./unitRoster";
 
 const userArgs = {
   email: v.string(),
@@ -52,8 +54,9 @@ function cleanUserInput(args: {
   const name = args.name.trim();
   const email = normalizeEmail(args.email);
   const role = args.role.trim();
-  const departmentId = args.departmentId?.trim() || undefined;
-  const positionId = args.positionId?.trim() || undefined;
+  // Bảo mẫu: no Tổ chuyên môn, chức vụ or nhóm quyền (fixed Nghiệp vụ bán trú access, lib.resolveUserMenuAccess).
+  const departmentId = isNannyRole(role) ? undefined : args.departmentId?.trim() || undefined;
+  const positionId = isNannyRole(role) ? undefined : args.positionId?.trim() || undefined;
   if (!name || name.length > 120) throw new Error("INVALID_NAME");
   if (!isSystemRole(role)) throw new Error("INVALID_ROLE");
   const permissionGroupId =
@@ -417,7 +420,20 @@ export const patchById = internalMutation({
       }
     }
 
-    await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: Date.now() });
+    const current = await ctx.db.get(id);
+    const now = Date.now();
+    if (isNannyRole((patch.role as string | undefined) ?? current?.role)) {
+      // A Bảo mẫu never keeps a Tổ chuyên môn, chức vụ, nhóm quyền or Phòng ban.
+      patch.departmentId = undefined;
+      patch.positionId = undefined;
+      patch.permissionGroupId = undefined;
+      const memberships = await ctx.db.query("unitMembers").withIndex("by_user", (q) => q.eq("userId", id)).collect();
+      for (const row of memberships) await ctx.db.delete(row._id);
+      await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: now });
+      for (const unitId of new Set(memberships.map((row) => String(row.unitId)))) await syncDutiesForUnit(ctx, unitId, now);
+      return;
+    }
+    await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: now });
   },
 });
 

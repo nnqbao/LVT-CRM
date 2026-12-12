@@ -13,6 +13,8 @@ import {
   defaultAccessForMenu,
   defaultMenuAccess,
   effectiveMenuAccessLevel,
+  isNannyRole,
+  nannyMenuAccess,
   normalizeMenuAccess,
   SYSTEM_MENU_DEFS,
   type LegacyMenuAccess,
@@ -31,6 +33,8 @@ export {
   defaultAccessForMenu,
   defaultMenuAccess,
   effectiveMenuAccessLevel,
+  isNannyRole,
+  nannyMenuAccess,
   normalizeMenuAccess,
   SYSTEM_MENU_DEFS,
 };
@@ -69,17 +73,28 @@ export const LOGIN_ATTEMPT_WINDOW_MINUTES_SETTING_KEY = "login.attemptWindowMinu
 export const LOGIN_MAX_FAILED_ATTEMPTS_DEFAULT = 5;
 export const LOGIN_ATTEMPT_WINDOW_MINUTES_DEFAULT = 15;
 
-export type SystemRole = "admin" | "moderator" | "user";
+export type SystemRole = "admin" | "moderator" | "user" | "nanny";
+
+/**
+ * "nanny" = Bảo mẫu (owner 2026-12-11): seasonal Bán trú staff. Fixed access Nghiệp vụ bán trú only
+ * (resolveUserMenuAccess), no Tổ chuyên môn / chức vụ / Phòng ban / nhóm quyền, and hidden from every
+ * staff list of the school except Thiết lập người dùng and Bán trú (isStaffDirectoryUser).
+ */
+export { NANNY_ROLE, isStaffDirectoryUser } from "./menuAccess";
 
 export const SYSTEM_ROLES: { key: SystemRole; name: string }[] = [
   { key: "admin", name: "Administrator" },
   { key: "moderator", name: "Moderator" },
   { key: "user", name: "User" },
+  { key: "nanny", name: "Bảo mẫu" },
 ];
 
 export function isSystemRole(role: string): role is SystemRole {
-  return role === "admin" || role === "moderator" || role === "user";
+  return role === "admin" || role === "moderator" || role === "user" || role === "nanny";
 }
+
+/** Thrown when a Bảo mẫu account is used where only school staff is allowed. */
+export const NANNY_NOT_ALLOWED = "NANNY_NOT_ALLOWED";
 
 export function isOperationalManagerRole(role: string): role is "admin" | "moderator" {
   return role === "admin" || role === "moderator";
@@ -322,6 +337,9 @@ export async function resolveUserMenuAccess(
 ): Promise<Record<string, MenuAccess>> {
   const full = Object.fromEntries(SYSTEM_MENU_DEFS.map((m) => [m.id, "view_all" as MenuAccess]));
   if (isOperationalManagerRole(user.role)) return full;
+
+  // Bảo mẫu: fixed Nghiệp vụ bán trú; never read from a permission group.
+  if (isNannyRole(user.role)) return nannyMenuAccess();
 
   const empty = Object.fromEntries(
     SYSTEM_MENU_DEFS.map((m) => [m.id, defaultAccessForMenu(m.id)]),

@@ -163,7 +163,18 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
                   </span>
                 ) : null}
                 <span className="bt-class-staff">
-                  {item.staff.length ? `Phụ trách: ${item.staff.map((s) => s.name).join(', ')}` : 'Chưa phân công người phụ trách'}
+                  {item.staff.length
+                    ? [
+                        ['teacher', 'GV phụ trách'],
+                        ['nanny', 'Bảo mẫu'],
+                      ]
+                        .map(([kind, label]) => {
+                          const names = item.staff.filter((s) => (s.kind || 'teacher') === kind).map((s) => s.name);
+                          return names.length ? `${label}: ${names.join(', ')}` : '';
+                        })
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Chưa phân công người phụ trách'}
                 </span>
               </button>
               {canManage ? (
@@ -232,36 +243,46 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
       {dialog?.kind === 'staff' ? (
         <BoardingModal
           title="Phân công phụ trách"
-          subtitle={`${dialog.item.name} — người có quyền Nghiệp vụ bán trú được chọn sẽ thấy lớp này, điểm danh và cập nhật phần ăn.`}
+          subtitle={`${dialog.item.name} — người được chọn sẽ thấy lớp này, điểm danh và cập nhật phần ăn. Cần ít nhất một người.`}
           busy={busy}
           error={error}
           onClose={() => setDialog(null)}
           submitLabel="Lưu phân công"
           onSubmit={() => run(() => setClassStaff({ classId: dialog.item._id, userIds: staffIds }), 'Đã lưu phân công.')}
         >
-          {data.staffCandidates.length === 0 ? (
-            <p className="bt-muted">
-              Chưa có tài khoản nào có quyền Nghiệp vụ / Quản lý bán trú. Vào Thiết lập nhóm quyền, menu Bán trú, chọn mức “Nghiệp vụ bán trú” cho nhóm của các thầy cô.
-            </p>
-          ) : (
-            <ul className="bt-check-list">
-              {data.staffCandidates.map((user) => (
-                <li key={user._id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={staffIds.includes(user._id)}
-                      onChange={(e) =>
-                        setStaffIds((ids) => (e.target.checked ? [...ids, user._id] : ids.filter((id) => id !== user._id)))
-                      }
-                    />
-                    <span>{user.name}</span>
-                    <small>{user.email}</small>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
+          {[
+            ['teacher', 'Giáo viên phụ trách bán trú', 'Chưa có thầy cô nào có quyền Nghiệp vụ / Quản lý bán trú (Thiết lập nhóm quyền, dòng Bán trú).'],
+            ['nanny', 'Bảo mẫu bán trú', 'Chưa có tài khoản Bảo mẫu. Tạo ở Thiết lập người dùng, vai trò “Bảo mẫu”.'],
+          ].map(([kind, label, empty]) => {
+            const list = data.staffCandidates.filter((user) => (user.kind || 'teacher') === kind);
+            return (
+              <fieldset key={kind} className="bt-field">
+                <legend>{label}</legend>
+                {list.length === 0 ? (
+                  <p className="bt-muted">{empty}</p>
+                ) : (
+                  <ul className="bt-check-list">
+                    {list.map((user) => (
+                      <li key={user._id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={staffIds.includes(user._id)}
+                            onChange={(e) =>
+                              setStaffIds((ids) => (e.target.checked ? [...ids, user._id] : ids.filter((id) => id !== user._id)))
+                            }
+                          />
+                          <span>{user.name}</span>
+                          <small>{user.email}</small>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </fieldset>
+            );
+          })}
+          {staffIds.length === 0 ? <p className="bt-muted">Chọn ít nhất một người: giáo viên phụ trách hoặc bảo mẫu.</p> : null}
         </BoardingModal>
       ) : null}
 

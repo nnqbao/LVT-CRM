@@ -104,7 +104,7 @@ export function evaluateDutyRefs(
   catalogs: {
     departments: { _id: string; active?: boolean }[];
     units?: { _id: string; active?: boolean }[];
-    users: { _id: string; status?: string; departmentId?: string; positionId?: string }[];
+    users: { _id: string; status?: string; role?: string; departmentId?: string; positionId?: string }[];
   },
 ): string | null {
   if (!actor.isOps && input.departmentIds.length) {
@@ -125,6 +125,8 @@ export function evaluateDutyRefs(
   for (const id of input.participantUserIds) {
     const user = catalogs.users.find((row) => String(row._id) === String(id));
     if (!user || user.status !== "active") return "INVALID_PARTICIPANT";
+    // Bảo mẫu (lib NANNY_ROLE) is never a Thành phần of Lịch công tác.
+    if (user.role === "nanny") return "NANNY_NOT_ALLOWED";
     if (!actor.isOps && !isSameDepartmentSubordinate(actor.user, user, actor.positions)) {
       return "NOT_A_SUBORDINATE";
     }

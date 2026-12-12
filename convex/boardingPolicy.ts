@@ -22,6 +22,13 @@ export const BOARDING_CLASS_DUPLICATE = "BOARDING_CLASS_DUPLICATE";
 export const BOARDING_STUDENT_ALREADY = "BOARDING_STUDENT_ALREADY";
 export const BOARDING_STUDENT_INVALID = "BOARDING_STUDENT_INVALID";
 export const BOARDING_STAFF_INVALID = "BOARDING_STAFF_INVALID";
+/** A lớp bán trú needs at least one giáo viên phụ trách bán trú or bảo mẫu (owner 2026-12-11). */
+export const BOARDING_STAFF_REQUIRED = "BOARDING_STAFF_REQUIRED";
+
+/** Phân công slot of a person: Bảo mẫu accounts (role "nanny") vs giáo viên phụ trách bán trú. */
+export function boardingStaffKind(role: string | undefined): "nanny" | "teacher" {
+  return role === "nanny" ? "nanny" : "teacher";
+}
 export const BOARDING_DIET_INVALID = "BOARDING_DIET_INVALID";
 export const BOARDING_NOTE_TOO_LONG = "BOARDING_NOTE_TOO_LONG";
 export const BOARDING_DATE_INVALID = "BOARDING_DATE_INVALID";

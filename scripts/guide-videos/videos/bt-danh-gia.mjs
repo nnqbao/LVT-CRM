@@ -39,7 +39,7 @@ export default {
       waitFor: '.boarding-page-tabs',
       steps: [
         { chapter: 'Ban Giám hiệu xem', step: 'Ban Giám hiệu', caption: 'Ban Giám hiệu có quyền Xem tối cao ở dòng Bán trú: mở tab Đánh giá để xem bảng điểm và xuất Excel, nhưng không chấm điểm.', click: tab('Đánh giá'), waitFor: '.bt-table', hold: 1 },
-        { clear: true, step: 'Lưu ý', caption: 'Bảo mẫu không xem được điểm của mình. Danh sách bảo mẫu lấy theo người được phân công phụ trách lớp bán trú.' },
+        { clear: true, step: 'Lưu ý', caption: 'Bảo mẫu không xem được điểm của mình. Danh sách gồm các tài khoản có vai trò Bảo mẫu; giáo viên phụ trách bán trú không bị chấm điểm ở đây.' },
       ],
     },
   ],

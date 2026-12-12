@@ -8,7 +8,7 @@ import StarRating from '../lib/StarRating.jsx';
 import AvatarCropModal from './AvatarCropModal.jsx';
 import { useOwnAvatarContext } from './useOwnAvatar.jsx';
 
-const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User' };
+const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User', nanny: 'Bảo mẫu' };
 
 function FieldGlyph({ children }) {
   return (

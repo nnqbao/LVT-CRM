@@ -64,15 +64,17 @@ const SUPREME_SETTINGS = Object.freeze([
 
 /**
  * Sidebar visibility (UX only; every Convex query re-checks on the server).
- * - Trao đổi and Công việc ("Việc của tôi") are open to every active account.
+ * - Trao đổi is open to every active account; Công việc ("Việc của tôi") to every one except Bảo mẫu.
  * - Bán trú has its own matrix row (`boarding`); groups saved before it existed
  *   inherit their Báo cáo level on the server (convex/lib.ts resolveUserMenuAccess).
  * @param {string} menuId
- * @param {{ canManageOperations?: boolean, menuAccess?: Record<string, string> | null }} [options]
+ * @param {{ canManageOperations?: boolean, menuAccess?: Record<string, string> | null, isNanny?: boolean }} [options]
  */
-export function isPrimaryMenuVisible(menuId, { canManageOperations = false, menuAccess = {} } = {}) {
+export function isPrimaryMenuVisible(menuId, { canManageOperations = false, menuAccess = {}, isNanny = false } = {}) {
   if (canManageOperations) return true;
-  if (menuId === 'chat' || menuId === 'work') return true;
+  if (menuId === 'chat') return true;
+  // Công việc (at least Việc của tôi) shows to every staff member; Bảo mẫu only use Bán trú (owner 2026-12-11).
+  if (menuId === 'work') return !isNanny;
   const level = menuAccess?.[menuId];
   return Boolean(level) && level !== 'hidden';
 }

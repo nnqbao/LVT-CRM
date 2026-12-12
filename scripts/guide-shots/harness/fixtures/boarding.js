@@ -123,10 +123,10 @@ function overview(_args, { persona }) {
         gender: c.gender,
         note: '',
         counts: { total: list.length, chay: list.filter((m) => m.diet !== 'none').length, allergy: list.filter((m) => m.allergyNote).length },
-        staff: c.staff.map((id) => ({ userId: id, name: userById(id)?.name || '' })),
+        staff: c.staff.map((id) => ({ userId: id, name: userById(id)?.name || '', kind: NANNY_IDS.has(id) ? 'nanny' : 'teacher' })),
       };
     }),
-    staffCandidates: role === 'manager' ? USERS.filter((u) => u.status === 'active').slice(0, 6).map((u) => ({ _id: u._id, name: u.name, email: u.email })) : [],
+    staffCandidates: role === 'manager' ? [...USERS.filter((u) => u.status === 'active' && !NANNY_IDS.has(u._id)).slice(0, 5), ...USERS.filter((u) => NANNY_IDS.has(u._id))].map((u) => ({ _id: u._id, name: u.name, email: u.email, kind: NANNY_IDS.has(u._id) ? 'nanny' : 'teacher' })) : [],
   };
 }
 function classDetail(args, { persona }) {
@@ -192,6 +192,9 @@ function studentPicker() {
   }));
 }
 
+// Bảo mẫu accounts (role nanny) of the fixtures: the people scored in Đánh giá bảo mẫu.
+const NANNY_IDS = new Set(['u_t5', 'u_t6', 'u_t7']);
+
 // ------------------------------------------------------------------ đánh giá bảo mẫu (boardingEval)
 const EVAL_CRITERIA = DEFAULT_EVAL_CRITERIA.map((c, i) => ({ _id: `ec_${i}`, ...c }));
 const EVAL_PEOPLE = [
@@ -212,7 +215,7 @@ function evalSummary(args, { persona }) {
     retired: [],
     people: EVAL_PEOPLE.map((p) => {
       const deduction = Object.entries(p.counts).reduce((sum, [id, n]) => sum + EVAL_CRITERIA.find((c) => c._id === id).points * n, 0);
-      return { ...p, name: userById(p.userId)?.name || '', active: true, events: Object.keys(p.counts).length, deduction, score: 100 - deduction };
+      return { ...p, name: userById(p.userId)?.name || '', active: true, isNanny: true, events: Object.keys(p.counts).length, deduction, score: 100 - deduction };
     }),
   };
 }

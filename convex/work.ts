@@ -5,7 +5,10 @@ import {
   currentUserOrThrow,
   getWorkAssignerMode,
   getWorkVisibilityMode,
+  isNannyRole,
   isOperationalManagerRole,
+  isStaffDirectoryUser,
+  NANNY_NOT_ALLOWED,
   resolveUserMenuAccess,
   WORK_ASSIGNER_MODE_ADMIN_MOD,
   WORK_ASSIGNER_MODE_SUPERVISOR,
@@ -243,7 +246,9 @@ async function validateDocumentWorkflow(
           unitMembers
             .filter((row: any) => String(row.unitId) === unitId)
             .map((row: any) => String(row.userId))
-            .filter((id: string) => activeUsers.some((user: any) => String(user._id) === id))
+            .filter((id: string) => activeUsers.some((user: any) =>
+              String(user._id) === id && isStaffDirectoryUser(user),
+            ))
             .filter((id: string) => !approverInputIds.has(id)),
         ),
       ];
@@ -262,9 +267,10 @@ async function validateDocumentWorkflow(
     ];
     if (!userIds.length) throw new Error("WORK_ASSIGNEES_REQUIRED");
     for (const userId of userIds) {
-      if (!activeUsers.some((user: any) => String(user._id) === userId)) {
-        throw new Error("INVALID_WORK_ASSIGNEE");
-      }
+      const target = activeUsers.find((user: any) => String(user._id) === userId);
+      if (!target) throw new Error("INVALID_WORK_ASSIGNEE");
+      // Bảo mẫu (level 0) is "lower" than everyone: block it explicitly.
+      if (!isStaffDirectoryUser(target)) throw new Error(NANNY_NOT_ALLOWED);
     }
     const firstUser = activeUsers.find((user: any) => String(user._id) === userIds[0]);
     return {
@@ -337,6 +343,7 @@ async function planDocumentWorkItems(
     departmentRosterIds: (departmentId: string) => users
       .filter((user: any) =>
         String(user.departmentId || "") === String(departmentId)
+        && isStaffDirectoryUser(user)
         && !isOperationalManagerRole(user.role)
         && !approvers.has(String(user._id)),
       )
@@ -834,6 +841,7 @@ function departmentRosterMembers(
 ) {
   return catalogData.activeUsers.filter((user: any) => {
     if (String(user.departmentId || "") !== String(item.departmentId || "")) return false;
+    if (!isStaffDirectoryUser(user)) return false;
     if (isOperationalManagerRole(user.role)) return false;
     if ((document.approverUserIds || []).some((id: string) => String(id) === String(user._id))) {
       return false;
@@ -1295,7 +1303,10 @@ export const formOptions = query({
   handler: async (ctx) => {
     const actor = await requireWorkWrite(ctx);
     const visibilityMode = await getWorkVisibilityMode(ctx);
-    const { activeUsers, departments, positions, units } = await catalog(ctx);
+    const catalogData = await catalog(ctx);
+    const { departments, positions, units } = catalogData;
+    // Bảo mẫu never appear in the assignee / Phòng ban / approver pickers.
+    const activeUsers = catalogData.activeUsers.filter(isStaffDirectoryUser);
     const opsTarget = (user: any) => ({
       _id: String(user._id),
       role: user.role,
@@ -2076,6 +2087,7 @@ export const createPersonalTask = mutation({
     const positions = await ctx.db.query("positions").collect();
     for (const userId of selectedIds) {
       const target = users.find((user: any) => String(user._id) === userId && user.status === "active");
+      if (target && isNannyRole(target.role)) throw new Error(NANNY_NOT_ALLOWED);
       if (
         !target ||
         String(target.departmentId || "") !== String(access.user.departmentId || "") ||
@@ -2771,6 +2783,7 @@ export const listMine = query({
           ? catalogData.activeUsers
               .filter(
                 (user: any) =>
+                  isStaffDirectoryUser(user) &&
                   String(user.departmentId || "") === String(access.user.departmentId || "") &&
                   activePositionLevel(user, catalogData.positions) < access.level,
               )

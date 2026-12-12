@@ -10,6 +10,7 @@ import {
   getWorkAssignerMode,
   isOperationalManagerRole,
   isSameDepartmentSubordinate,
+  isStaffDirectoryUser,
   resolveUserMenuAccess,
   WORK_ASSIGNER_MODE_ADMIN_MOD,
 } from "./lib";
@@ -129,11 +130,13 @@ function bumpKpi(
   else kpi.incomplete += 1;
 }
 
+/** Active school staff (Bảo mẫu never appear in report statistics). */
 async function loadActiveUsers(ctx: { db: any }) {
-  return ctx.db
+  const rows = await ctx.db
     .query("users")
     .withIndex("by_status", (q: any) => q.eq("status", "active"))
     .collect();
+  return rows.filter(isStaffDirectoryUser);
 }
 
 async function loadActiveDepartmentUsers(ctx: { db: any }, departmentId?: string) {
@@ -142,7 +145,9 @@ async function loadActiveDepartmentUsers(ctx: { db: any }, departmentId?: string
     .query("users")
     .withIndex("by_department", (q: any) => q.eq("departmentId", String(departmentId)))
     .collect();
-  return rows.filter((user: { status?: string }) => user.status === "active");
+  return rows.filter((user: { status?: string; role?: string }) =>
+    user.status === "active" && isStaffDirectoryUser(user),
+  );
 }
 
 async function loadAttendancesForDuties(ctx: { db: any }, dutyIds: string[]) {
@@ -571,7 +576,7 @@ export const workCalendar = query({
       ctx.db.query("departments").collect(),
       ctx.db.query("positions").collect(),
     ]);
-    const activeUsers = users.filter((user) => user.status === "active");
+    const activeUsers = users.filter((user) => user.status === "active" && isStaffDirectoryUser(user));
     const activeDocuments = documents.filter((document) => document.active);
     const activeWorkItems = workItems.filter((item) => item.active);
     const activeTasks = personalTasks.filter((task) => task.active);

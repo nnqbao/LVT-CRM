@@ -4,6 +4,8 @@ import {
   currentUserOrThrow,
   isOperationalManagerRole,
   isSameDepartmentSubordinate,
+  isStaffDirectoryUser,
+  NANNY_NOT_ALLOWED,
   resolveUserMenuAccess,
   WORK_ASSIGNER_MODE_ADMIN_MOD,
   getWorkAssignerMode,
@@ -211,12 +213,18 @@ function departmentNameOf(user: any, departments: any[]) {
   return row?.name || "Chưa xác định tổ chuyên môn";
 }
 
+/** Bảo mẫu are not school staff: never evaluated, never faulted (level 0 would otherwise pass). */
+function assertStaffTarget(target: any) {
+  if (!isStaffDirectoryUser(target)) throw new Error(NANNY_NOT_ALLOWED);
+}
+
 function targetLevelOf(target: any, positions: any[], isOpsTarget: boolean) {
   if (isOpsTarget) return 0;
   return activePositionLevel(target, positions);
 }
 
 function canRecordFault(actor: ActorCtx, target: any) {
+  if (!isStaffDirectoryUser(target)) return false;
   const targetIsOps = isOperationalManagerRole(target.role);
   const targetLevel = targetLevelOf(target, actor.positions, targetIsOps);
 
@@ -254,6 +262,7 @@ function canRecordFault(actor: ActorCtx, target: any) {
 }
 
 function canUploadEvaluationFile(actor: ActorCtx, target: any) {
+  if (!isStaffDirectoryUser(target)) return false;
   const targetIsOps = isOperationalManagerRole(target.role);
   const targetLevel = targetLevelOf(target, actor.positions, targetIsOps);
   const isSelf = String(actor.user._id) === String(target._id);
@@ -281,6 +290,7 @@ function canUploadEvaluationFile(actor: ActorCtx, target: any) {
 }
 
 function canWriteEvaluationText(actor: ActorCtx, target: any) {
+  if (!isStaffDirectoryUser(target)) return false;
   const targetIsOps = isOperationalManagerRole(target.role);
   return canWriteEvaluationTextRule({
     actorUserId: String(actor.user._id),
@@ -294,6 +304,7 @@ function canWriteEvaluationText(actor: ActorCtx, target: any) {
 }
 
 function canViewTarget(actor: ActorCtx, target: any) {
+  if (!isStaffDirectoryUser(target)) return false;
   if (String(actor.user._id) === String(target._id)) return true;
   if (actor.isOps) return opsReaches(actor, target);
   if (actor.level === 4 || actor.level === 5) return true;
@@ -324,6 +335,7 @@ function departmentRosterMembers(
   excludedIndividuals: Set<string>,
 ) {
   return activeUsers.filter((user: any) => {
+    if (!isStaffDirectoryUser(user)) return false;
     if (isOperationalManagerRole(user.role)) return false;
     if ((document.approverUserIds || []).some((id: string) => String(id) === String(user._id))) {
       return false;
@@ -701,7 +713,7 @@ export const overview = query({
       ctx.db.query("departments").collect(),
       ctx.db.query("positions").collect(),
     ]);
-    const activeUsers = users.filter((user: any) => user.status === "active");
+    const activeUsers = users.filter((user: any) => user.status === "active" && isStaffDirectoryUser(user));
     const self = {
       _id: access.user._id,
       name: personLabel(access.user),
@@ -1021,6 +1033,7 @@ export const recordFault = mutation({
     if (!canAddStaffFault(access)) throw new Error("PEOPLE_REVIEW_FAULT_FORBIDDEN");
     const target = await ctx.db.get(args.targetUserId);
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    assertStaffTarget(target);
     if (!canRecordFault(access, target)) throw new Error("PEOPLE_REVIEW_FAULT_FORBIDDEN");
     const meta = assertFileMeta(args);
     const violationDate = assertDate(args.violationDate);
@@ -1093,6 +1106,7 @@ export const upsertEvaluationFile = mutation({
     if (!EVAL_KINDS.has(args.kind)) throw new Error("INVALID_EVALUATION_KIND");
     const target = await ctx.db.get(args.targetUserId);
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    assertStaffTarget(target);
     if (!canUploadEvaluationFile(access, target)) throw new Error("PEOPLE_REVIEW_UPLOAD_FORBIDDEN");
 
     if (args.kind === "boarding") {
@@ -1329,6 +1343,7 @@ export const submitEvaluationText = mutation({
     if (!file?.active) throw new Error("EVALUATION_FILE_NOT_FOUND");
     const target = await ctx.db.get(file.targetUserId as Id<"users">);
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    assertStaffTarget(target);
     if (!canWriteEvaluationText(access, target)) throw new Error("PEOPLE_REVIEW_TEXT_FORBIDDEN");
     const content = assertText(args.content);
     const now = Date.now();
@@ -1382,6 +1397,7 @@ export const saveEvaluationBatch = mutation({
     if (priorRequest) return { cleanupJobIds: priorRequest.cleanupJobIds };
     const target = await ctx.db.get(args.targetUserId);
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    assertStaffTarget(target);
     if (!args.sections.length || args.sections.length > 3) throw new Error("INVALID_EVALUATION_BATCH");
     const boardingOptions = await boardingParticipationKeys(ctx, String(target._id));
     const prepared: any[] = [];

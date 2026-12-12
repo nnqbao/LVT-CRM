@@ -83,7 +83,7 @@ export function buildUserExportRows({
         'Mã chức vụ': position?.code || '',
         'Tên chức vụ': position?.name || '',
         'Mã nhóm quyền': isOpsManager ? '' : group?.code || '',
-        'Tên nhóm quyền': isOpsManager ? 'Quản trị viên' : group?.name || '',
+        'Tên nhóm quyền': isOpsManager ? 'Quản trị viên' : user.role === 'nanny' ? 'Bảo mẫu (Nghiệp vụ bán trú)' : group?.name || '',
       };
     });
 }

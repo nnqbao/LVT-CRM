@@ -104,7 +104,7 @@ const convex = publicConvexUrl ? new ConvexReactClient(publicConvexUrl) : null;
 const SYSTEM_MANAGEMENT_MENUS = [];
 /** Menus stored in permission groups (Trao đổi has no matrix key; the backend list wins once loaded). */
 const MATRIX_MENUS = PRIMARY_MENUS.filter(([id]) => id !== 'chat');
-const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User' };
+const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User', nanny: 'Bảo mẫu' };
 const ACCESS_LABELS = {
   hidden: 'Ẩn',
   view: 'Xem',
@@ -198,8 +198,8 @@ function AppShell({ session }) {
     canUseNotifications ? {} : 'skip',
   );
   const visiblePrimaryMenus = useMemo(
-    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess })),
-    [canManageOperations, menuAccess],
+    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny' })),
+    [canManageOperations, menuAccess, user.role],
   );
   const canUseChat = visiblePrimaryMenus.some(([id]) => id === 'chat');
   const canSeeBoarding = visiblePrimaryMenus.some(([id]) => id === 'boarding');
@@ -507,7 +507,9 @@ function AppShell({ session }) {
               ? 'Toàn quyền hệ thống, bao gồm Thiết lập tối cao và quản lý tài khoản.'
               : isModerator
                 ? 'Toàn quyền nghiệp vụ và Quản trị hệ thống; không truy cập Thiết lập tối cao.'
-                : 'Quyền chức năng phụ thuộc nhóm quyền. Quên mật khẩu: liên hệ Administrator.'}
+                : user.role === 'nanny'
+                  ? 'Nghiệp vụ bán trú ở lớp được phân công. Quên mật khẩu: liên hệ Administrator.'
+                  : 'Quyền chức năng phụ thuộc nhóm quyền. Quên mật khẩu: liên hệ Administrator.'}
           </span>
         </div>
       </aside>
@@ -634,7 +636,7 @@ function AppShell({ session }) {
         ) : active === 'reports' ? (
           reportSection === 'boarding' && canSeeBoarding ? <BoardingReportsView /> : <WorkReportsView />
         ) : active === 'boarding' ? (
-          <BoardingPage canManage={canManageOperations} />
+          <BoardingPage canManage={canManageOperations} isNanny={user.role === 'nanny'} />
         ) : active === 'homeroom' ? (
           <HomeroomRouter session={session} />
         ) : active === 'attendance' ? (
@@ -1308,6 +1310,8 @@ const NO_DEPARTMENT_FILTER = '__none__';
 function UserFormFields({ form, setForm, editing, departments, positions, groups, systemRoles }) {
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
   const usesPermissionGroup = form.role === 'user';
+  // Bảo mẫu (owner 2026-12-11): thời vụ, chỉ Bán trú — không Tổ chuyên môn / Chức vụ / nhóm quyền (server cũng xóa).
+  const isNanny = form.role === 'nanny';
   return (
     <>
       <label>
@@ -1328,8 +1332,9 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
             setForm((prev) => ({
               ...prev,
               role,
-              // Nhóm quyền chỉ áp dụng cho User.
+              // Nhóm quyền chỉ áp dụng cho User; Bảo mẫu không có Tổ chuyên môn / Chức vụ.
               permissionGroupId: role === 'user' ? prev.permissionGroupId : '',
+              ...(role === 'nanny' ? { departmentId: '', positionId: '' } : {}),
             }));
           }}
         >
@@ -1339,12 +1344,16 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
             </option>
           ))}
         </select>
-        <small>Administrator và Moderator không dùng nhóm quyền. User phụ thuộc nhóm quyền được gán.</small>
+        <small>
+          {isNanny
+            ? 'Bảo mẫu làm thời vụ: chỉ dùng menu Bán trú (lớp được phân công) và có tên trong Đánh giá bảo mẫu; không hiện ở các danh sách nhân sự khác.'
+            : 'Administrator và Moderator không dùng nhóm quyền. User phụ thuộc nhóm quyền được gán. Bảo mẫu chỉ dùng Bán trú.'}
+        </small>
       </label>
-      <label>
+      <label className={isNanny ? 'field-disabled' : undefined}>
         Tổ chuyên môn
-        <select value={form.departmentId} onChange={(e) => setField('departmentId', e.target.value)}>
-          <option value="">Chưa gán</option>
+        <select value={isNanny ? '' : form.departmentId} onChange={(e) => setField('departmentId', e.target.value)} disabled={isNanny}>
+          <option value="">{isNanny ? 'Không áp dụng (Bảo mẫu)' : 'Chưa gán'}</option>
           {departments.map((d) => (
             <option key={d._id} value={d._id}>
               {d.name}
@@ -1357,10 +1366,10 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
           </small>
         ) : null}
       </label>
-      <label>
+      <label className={isNanny ? 'field-disabled' : undefined}>
         Chức vụ
-        <select value={form.positionId} onChange={(e) => setField('positionId', e.target.value)}>
-          <option value="">Chưa gán</option>
+        <select value={isNanny ? '' : form.positionId} onChange={(e) => setField('positionId', e.target.value)} disabled={isNanny}>
+          <option value="">{isNanny ? 'Không áp dụng (Bảo mẫu)' : 'Chưa gán'}</option>
           {positions.map((p) => (
             <option key={p._id} value={p._id}>
               {p.name} ({p.level}★)
@@ -1375,7 +1384,7 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
           onChange={(e) => setField('permissionGroupId', e.target.value)}
           disabled={!usesPermissionGroup}
         >
-          <option value="">{usesPermissionGroup ? 'Chưa gán' : `Không áp dụng (${ROLE_LABELS[form.role]})`}</option>
+          <option value="">{usesPermissionGroup ? 'Chưa gán' : isNanny ? 'Nghiệp vụ bán trú (cố định)' : `Không áp dụng (${ROLE_LABELS[form.role]})`}</option>
           {usesPermissionGroup &&
             groups.map((g) => (
               <option key={g._id} value={g._id}>
@@ -1386,7 +1395,9 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
         <small>
           {usesPermissionGroup
             ? 'Chỉ áp dụng cho User. Quyết định menu Ẩn / Xem / Xem tối cao / Giám thị (Giám thị chỉ dành cho menu Điểm danh).'
-            : `${ROLE_LABELS[form.role]} có toàn quyền chức năng — không cần gán nhóm quyền.`}
+            : isNanny
+              ? 'Bảo mẫu luôn có quyền Nghiệp vụ bán trú, không đổi được.'
+              : `${ROLE_LABELS[form.role]} có toàn quyền chức năng — không cần gán nhóm quyền.`}
         </small>
       </label>
       {!editing && (
@@ -1491,10 +1502,10 @@ function UserManagement() {
     name: values.name,
     email: values.email,
     role: values.role,
-    departmentId: values.departmentId || undefined,
-    // Administrator and Moderator have full feature access and ignore permission groups.
+    departmentId: values.role === 'nanny' ? undefined : values.departmentId || undefined,
+    // Administrator and Moderator have full feature access and ignore permission groups; Bảo mẫu is fixed.
     permissionGroupId: values.role === 'user' ? values.permissionGroupId || undefined : undefined,
-    positionId: values.positionId || undefined,
+    positionId: values.role === 'nanny' ? undefined : values.positionId || undefined,
   });
 
   const submitCreate = async (event) => {
