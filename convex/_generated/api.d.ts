@@ -49,6 +49,8 @@ import type * as dutyWeekStore from "../dutyWeekStore.js";
 import type * as dutyWeeks from "../dutyWeeks.js";
 import type * as dutyWritePolicy from "../dutyWritePolicy.js";
 import type * as entityCodes from "../entityCodes.js";
+import type * as feedback from "../feedback.js";
+import type * as feedbackPolicy from "../feedbackPolicy.js";
 import type * as fileHttp from "../fileHttp.js";
 import type * as fileObjects from "../fileObjects.js";
 import type * as gradebook from "../gradebook.js";
@@ -170,6 +172,8 @@ declare const fullApi: ApiFromModules<{
   dutyWeeks: typeof dutyWeeks;
   dutyWritePolicy: typeof dutyWritePolicy;
   entityCodes: typeof entityCodes;
+  feedback: typeof feedback;
+  feedbackPolicy: typeof feedbackPolicy;
   fileHttp: typeof fileHttp;
   fileObjects: typeof fileObjects;
   gradebook: typeof gradebook;
