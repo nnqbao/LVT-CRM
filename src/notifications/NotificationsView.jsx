@@ -116,6 +116,8 @@ export default function NotificationsView({ data, onOpenItem }) {
   const groupItems = data.items.filter((item) => item.kind === 'group');
   // Ghi nhận lỗi + Đánh giá nhân sự (BGH approval of văn thư comments).
   const peopleItems = data.items.filter((item) => item.kind === 'people');
+  // Góp ý (web-only, feedback:bell, Ban giám hiệu): new anonymous entries; never on the phone.
+  const feedbackItems = data.items.filter((item) => item.kind === 'feedback');
   const unreadKeys = data.items.filter((item) => !item.read).map((item) => item.key);
 
   const openOne = async (item) => {
@@ -184,6 +186,18 @@ export default function NotificationsView({ data, onOpenItem }) {
             onOpen={openOne}
             onDismiss={dismissOne}
             canDelete={data.canDelete}
+            pending={pending}
+          />
+        ) : null}
+        {feedbackItems.length ? (
+          <NotificationSection
+            kind="feedback"
+            title="Góp ý mới"
+            subtitle="Góp ý ẩn danh từ giáo viên và phụ huynh, chưa được đánh dấu đã xem."
+            items={feedbackItems}
+            onOpen={openOne}
+            onDismiss={dismissOne}
+            canDelete={false}
             pending={pending}
           />
         ) : null}

@@ -39,6 +39,9 @@ import {
 } from './navigationRoutes';
 import PageHelpButton from './help/PageHelpButton.jsx';
 import BoardingPage from './boarding/BoardingPage.jsx';
+import FeedbackPage from './feedback/FeedbackPage.jsx';
+import FeedbackPublicPage from './feedback/FeedbackPublicPage.jsx';
+import { isPublicFeedbackPath } from './feedback/feedbackRoute.js';
 import BoardingReportsView from './boarding/BoardingReportsView.jsx';
 import { parseDutyPath } from './duties/dutyRoutes';
 import AccountDeletionPage from './privacy/AccountDeletionPage';
@@ -193,13 +196,23 @@ function AppShell({ session }) {
   const workBadge = useQuery(anyApi.work.badge, canManageOperations || menuAccess?.work !== 'hidden' ? {} : 'skip');
   const chatUnread = useQuery(anyApi.chatHub.unreadTotal, {});
   const canUseNotifications = canManageOperations || menuAccess?.notifications !== 'hidden';
-  const notificationFeed = useQuery(
+  const baseNotificationFeed = useQuery(
     anyApi.notifications.feed,
     canUseNotifications ? {} : 'skip',
   );
+  // Góp ý bell items come from their own web-only query (never notifications:feed, which the Android
+  // app turns into phone notifications): Ban giám hiệu only, chuông only (owner 2026-12-12).
+  const feedbackBell = useQuery(anyApi.feedback.bell, session.canReadFeedback ? {} : 'skip');
+  const notificationFeed = useMemo(() => {
+    if (!baseNotificationFeed || !feedbackBell?.items?.length) return baseNotificationFeed;
+    const items = [...feedbackBell.items, ...baseNotificationFeed.items].sort(
+      (a, b) => Number(Boolean(a.read)) - Number(Boolean(b.read)) || (b.availableAt || 0) - (a.availableAt || 0),
+    );
+    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + feedbackBell.unreadCount };
+  }, [baseNotificationFeed, feedbackBell]);
   const visiblePrimaryMenus = useMemo(
-    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny' })),
-    [canManageOperations, menuAccess, user.role],
+    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback) })),
+    [canManageOperations, menuAccess, user.role, session.canSeeFeedback],
   );
   const canUseChat = visiblePrimaryMenus.some(([id]) => id === 'chat');
   const canSeeBoarding = visiblePrimaryMenus.some(([id]) => id === 'boarding');
@@ -469,7 +482,7 @@ function AppShell({ session }) {
                 <NavButton
                   id={id}
                   label={label}
-                  badge={id === 'work' ? workBadge?.count : id === 'chat' ? chatUnread?.count : 0}
+                  badge={id === 'work' ? workBadge?.count : id === 'chat' ? chatUnread?.count : id === 'feedback' ? feedbackBell?.newCount : 0}
                   active={active}
                   onClick={choose}
                 />
@@ -635,6 +648,8 @@ function AppShell({ session }) {
           <StaffFaultsView focusTarget={activeFocusTarget} />
         ) : active === 'reports' ? (
           reportSection === 'boarding' && canSeeBoarding ? <BoardingReportsView /> : <WorkReportsView />
+        ) : active === 'feedback' && session.canSeeFeedback ? (
+          <FeedbackPage />
         ) : active === 'boarding' ? (
           <BoardingPage canManage={canManageOperations} isNanny={user.role === 'nanny'} />
         ) : active === 'homeroom' ? (
@@ -2857,6 +2872,10 @@ function MissingKeyView() {
 function Root() {
   if (isPublicIntroductionPath(window.location.pathname)) {
     return <IntroductionPage />;
+  }
+  // Public Góp ý form: plain ConvexProvider inside, never the auth provider (anonymous, no session token).
+  if (isPublicFeedbackPath(window.location.pathname)) {
+    return <FeedbackPublicPage client={convex} />;
   }
   if (isPublicPrivacyPath(window.location.pathname)) {
     return <PrivacyPolicyPage />;

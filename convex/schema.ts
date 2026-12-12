@@ -1343,4 +1343,46 @@ export default defineSchema({
   })
     .index("by_student", ["studentId"])
     .index("by_class_subject", ["classId", "subjectId"]),
+  /**
+   * Góp ý (owner 2026-12-12, convex/feedbackPolicy.ts): one public link per audience. The token is kept
+   * so Ban giám hiệu / admin can copy it again; "Tạo link mới" replaces it (the old one stops working).
+   */
+  feedbackLinks: defineTable({
+    audience: v.string(),
+    token: v.string(),
+    paused: v.boolean(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedBy: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_audience", ["audience"])
+    .index("by_token", ["token"]),
+  /** Anonymous entries: no submitter identity of any kind. Ban giám hiệu set status / hide. */
+  feedbackEntries: defineTable({
+    audience: v.string(),
+    rating: v.number(),
+    text: v.string(),
+    createdAt: v.number(),
+    status: v.string(),
+    statusBy: v.optional(v.string()),
+    statusAt: v.optional(v.number()),
+    hidden: v.optional(v.boolean()),
+    hiddenBy: v.optional(v.string()),
+    hiddenAt: v.optional(v.number()),
+  })
+    .index("by_audience_created", ["audience", "createdAt"])
+    .index("by_status_created", ["status", "createdAt"]),
+  /**
+   * Submit counters, kept apart from the entries so they cannot identify a submitter:
+   * `key` = "b:<sha256 of the browser key>:<audience>" per Vietnam day, or "l:<audience>" per hour (`period`).
+   */
+  feedbackRate: defineTable({
+    key: v.string(),
+    period: v.string(),
+    count: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_key_period", ["key", "period"])
+    .index("by_created", ["createdAt"]),
 });

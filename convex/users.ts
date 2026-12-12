@@ -33,6 +33,7 @@ import {
 } from "./lib";
 import { publicSessionUser } from "./userAvatarPolicy";
 import { syncDutiesForUnit } from "./unitRoster";
+import { canReadFeedback, canSeeFeedbackMenu } from "./feedbackPolicy";
 
 const userArgs = {
   email: v.string(),
@@ -174,6 +175,9 @@ export const sessionContext = query({
       // UX hints only; duties mutations re-check both on the server.
       canCreateDuties: canCreateAssignments(user.role, activePositionLevel(user, positions)),
       isDutyReviewer: isDutyWeekReviewer(user, activePositionLevel(user, positions)),
+      // Góp ý (convex/feedback.ts re-checks): menu for BGH 4–5★ + admin, content for BGH only.
+      canSeeFeedback: canSeeFeedbackMenu({ ...user, level: activePositionLevel(user, positions) }),
+      canReadFeedback: canReadFeedback({ ...user, level: activePositionLevel(user, positions) }),
     };
   },
 });

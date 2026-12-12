@@ -1,0 +1,79 @@
+{
+  "id": "gy-gop-y",
+  "source": "ElevenLabs eleven_v4 · voice xjyQliDr4k3i3iSr1wSb",
+  "aligned": "per-segment TTS",
+  "segments": [
+    {
+      "start": 0,
+      "end": 9.57
+    },
+    {
+      "start": 9.92,
+      "end": 18.723
+    },
+    {
+      "start": 19.073,
+      "end": 26.993
+    },
+    {
+      "start": 27.344,
+      "end": 34.777
+    },
+    {
+      "start": 35.127,
+      "end": 41.124
+    },
+    {
+      "start": 41.474,
+      "end": 47.948
+    },
+    {
+      "start": 48.298,
+      "end": 58.592
+    },
+    {
+      "start": 58.942,
+      "end": 65.484
+    },
+    {
+      "start": 65.834,
+      "end": 71.767
+    },
+    {
+      "start": 72.117,
+      "end": 75.693
+    },
+    {
+      "start": 76.043,
+      "end": 81.77
+    },
+    {
+      "start": 82.12,
+      "end": 88.599
+    },
+    {
+      "start": 88.949,
+      "end": 98.438
+    },
+    {
+      "start": 98.788,
+      "end": 105.073
+    },
+    {
+      "start": 105.423,
+      "end": 111.255
+    },
+    {
+      "start": 111.605,
+      "end": 121.846
+    },
+    {
+      "start": 122.196,
+      "end": 130.849
+    },
+    {
+      "start": 131.199,
+      "end": 137.519
+    }
+  ]
+}

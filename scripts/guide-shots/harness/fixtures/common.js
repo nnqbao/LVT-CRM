@@ -34,6 +34,9 @@ function sessionContext(_args, { scenario, persona }) {
     // Mirrors convex/assignmentPolicy.ts (levels 2–3) and dutyApproval.ts (reviewer ≥ 4, never admin/mod).
     canCreateDuties: isAdmin || isModerator || level === 2 || level === 3,
     isDutyReviewer: !isAdmin && !isModerator && level >= 4,
+    // Mirrors convex/feedbackPolicy.ts: Góp ý menu for BGH 4–5★ + admin, content for BGH only.
+    canSeeFeedback: isAdmin || (persona.role === 'user' && level >= 4),
+    canReadFeedback: persona.role === 'user' && level >= 4,
   };
 }
 

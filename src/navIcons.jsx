@@ -73,6 +73,12 @@ const NAV_ICONS = {
       <path d="M12 16.6h.01" />
     </NavGlyph>
   ),
+  feedback: () => (
+    <NavGlyph>
+      <path d="M5 6.5h14v9H10l-4 3.5v-3.5H5z" />
+      <path d="m12 8.6.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" />
+    </NavGlyph>
+  ),
   profile: () => (
     <NavGlyph>
       <circle cx="12" cy="8" r="3.2" />

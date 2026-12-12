@@ -762,5 +762,25 @@
     "Ban Giám hiệu có quyền Xem tối cao ở dòng Bán trú. Thầy cô mở tab Đánh giá để xem bảng điểm và xuất Excel, nhưng không chấm điểm.",
     "Bảo mẫu không xem được điểm của mình. Danh sách gồm các tài khoản có vai trò Bảo mẫu. Giáo viên phụ trách bán trú không bị chấm điểm ở đây.",
     "Cảm ơn thầy cô đã theo dõi. Bảng điểm cập nhật ngay sau mỗi lần ghi vi phạm."
+  ],
+  "gy-gop-y": [
+    "Hướng dẫn menu Góp ý. Ban Giám hiệu nhận góp ý ẩn danh của giáo viên và phụ huynh qua hai link công khai, chấm từ một đến năm sao kèm ý kiến.",
+    "Ở cột menu bên trái, bấm Góp ý. Menu này chỉ Ban Giám hiệu bốn, năm sao và Administrator nhìn thấy.",
+    "Có hai tab: Góp ý từ giáo viên, và Góp ý từ phụ huynh. Số màu đỏ là góp ý mới chưa xem.",
+    "Mỗi tab có một link riêng. Bấm Sao chép, rồi gửi link qua nhóm Zalo của giáo viên hoặc phụ huynh.",
+    "Hoặc bấm Tải mã QR để in ra, dán ở bảng tin hay phòng họp phụ huynh.",
+    "Muốn ngừng nhận góp ý một thời gian, bấm Tạm dừng nhận góp ý, rồi bấm Mở lại khi cần.",
+    "Nếu link bị lộ ra ngoài hoặc bị spam, bấm Tạo link mới. Link và mã QR cũ ngừng hoạt động ngay, còn các góp ý đã nhận vẫn giữ nguyên.",
+    "Phụ huynh mở link trên điện thoại. Không cần đăng nhập, không ghi tên, góp ý hoàn toàn ẩn danh.",
+    "Chọn số sao, từ một sao là rất không hài lòng, đến năm sao là rất hài lòng.",
+    "Ghi thêm ý kiến nếu muốn, tối đa hai nghìn ký tự.",
+    "Bấm Gửi góp ý. Mỗi trình duyệt chỉ gửi được vài góp ý mỗi ngày để tránh spam.",
+    "Góp ý mới hiện ở chuông thông báo, không gửi lên điện thoại. Mở tab Góp ý từ phụ huynh.",
+    "Phần thống kê cho biết số góp ý, điểm trung bình, số góp ý chưa xem và số lượng theo từng mức sao. Bấm vào một dòng sao để lọc.",
+    "Có thể lọc theo tháng, số sao và trạng thái. Bấm Xuất Excel để tải danh sách đang lọc.",
+    "Đọc xong thì bấm Đã xem. Khi nhà trường đã giải quyết, bấm Đã xử lý.",
+    "Góp ý rác hoặc không phù hợp thì bấm Ẩn. Góp ý không bị xóa, không tính vào thống kê, và xem lại được ở ô Góp ý đã ẩn.",
+    "Administrator thấy menu để chia sẻ, tạm dừng hoặc đổi link, nhưng không đọc được nội dung góp ý. Chỉ Ban Giám hiệu được đọc.",
+    "Cảm ơn thầy cô đã theo dõi. Mọi góp ý đều ẩn danh, giúp nhà trường ngày càng hoàn thiện hơn."
   ]
 }
