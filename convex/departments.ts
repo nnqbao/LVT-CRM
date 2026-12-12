@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { assertEntityCode } from "./entityCodes";
-import { adminPermissionOrThrow, hasActiveNameConflict } from "./lib";
+import { adminPermissionOrThrow, hasActiveNameConflict, isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 
 function cleanDepartment(args: { name: string; code: string }) {
   const name = args.name.trim();
@@ -27,7 +27,8 @@ export const list = query({
     ]);
     return {
       departments: departments.sort((a, b) => a.name.localeCompare(b.name, "vi")),
-      users: users.map((u) => ({
+      // Bảo mẫu have no Tổ chuyên môn: never listed or offered for member-add.
+      users: users.filter(isStaffDirectoryUser).map((u) => ({
         _id: u._id,
         name: u.name,
         email: u.email,
@@ -150,6 +151,7 @@ export const assignUser = mutation({
     const user = await ctx.db.get(args.userId);
     if (!user) throw new Error("USER_NOT_FOUND");
     if (user.status !== "active") throw new Error("USER_NOT_ACTIVE");
+    if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
     const now = Date.now();
     await ctx.db.patch(args.userId, {
       departmentId: args.departmentId,

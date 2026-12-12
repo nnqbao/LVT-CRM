@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { dutyListTitle } from "./assignmentPolicy";
-import { getWorkVisibilityMode } from "./lib";
+import { getWorkVisibilityMode, isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import { listDutyChatRecipientIds, listWorkChatRecipientIds, loadWorkChatRecords } from "./chatAudience";
 import {
   activeGroupMembers,
@@ -62,6 +62,13 @@ async function loadActiveUsersById(ctx: any, ids: string[]) {
     }
   }
   return map;
+}
+
+/** Group members are school staff: a Bảo mẫu account can never be added. */
+function assertNoNannyMembers(people: Map<string, any>) {
+  for (const person of people.values()) {
+    if (!isStaffDirectoryUser(person)) throw new Error(NANNY_NOT_ALLOWED);
+  }
 }
 
 async function insertMember(ctx: any, args: {
@@ -352,7 +359,11 @@ export const directory = query({
     ]);
     const departmentName = new Map(departments.map((row: any) => [String(row._id), String(row.name || "")]));
     const people = users
-      .filter((row: any) => row.status === "active" && String(row._id) !== String(user._id))
+      .filter((row: any) =>
+        row.status === "active"
+        && isStaffDirectoryUser(row)
+        && String(row._id) !== String(user._id),
+      )
       .map((row: any) => ({
         userId: String(row._id),
         name: chatDisplayName(row),
@@ -420,6 +431,7 @@ export const createGroup = mutation({
     if (memberIds.length + 1 > CHAT_GROUP_MEMBER_LIMIT) throw new Error("GROUP_TOO_MANY_MEMBERS");
     const people = await loadActiveUsersById(ctx, memberIds);
     if (people.size !== memberIds.length) throw new Error("GROUP_MEMBER_INVALID");
+    assertNoNannyMembers(people);
     const now = Date.now();
     const groupId = await ctx.db.insert("chatGroups", {
       name: nameCheck.name,
@@ -493,6 +505,7 @@ export const addMembers = mutation({
     if (activeIds.size + adding.length > CHAT_GROUP_MEMBER_LIMIT) throw new Error("GROUP_TOO_MANY_MEMBERS");
     const people = await loadActiveUsersById(ctx, adding);
     if (people.size !== adding.length) throw new Error("GROUP_MEMBER_INVALID");
+    assertNoNannyMembers(people);
     const now = Date.now();
     for (const userId of adding) {
       await insertMember(ctx, { groupId: String(group._id), userId, role: "member", now });
