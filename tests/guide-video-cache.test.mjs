@@ -168,7 +168,7 @@ test('only guide media of this origin are intercepted', () => {
 test('the guide registers the worker for /huong-dan only, and the redirect is not cached', () => {
   const guide = read('docs/guide/guide.js');
   assert.match(guide, /navigator\.serviceWorker\.register\('\/huong-dan-sw\.js', \{ scope: '\/huong-dan' \}\)/);
-  assert.ok(read('public/huong-dan-su-dung.html').includes("register('/huong-dan-sw.js', { scope: '/huong-dan' })"), 'guide rebuilt');
+  assert.ok(read('public/huong-dan/bai/guide.js').includes("register('/huong-dan-sw.js', { scope: '/huong-dan' })"), 'guide rebuilt');
   assert.match(guide, /video\.src = video\.getAttribute\('src'\)\.replace\(\/\\\.mp4\(\?=#\|\$\)\/, '\.mp4\?direct=1'\);/, 'a playback error retries without the worker');
   const worker = read('public/huong-dan-sw.js');
   assert.match(worker, /const TTL_MS = 24 \* 60 \* 60 \* 1000;/);

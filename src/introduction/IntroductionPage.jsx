@@ -260,7 +260,6 @@ export default function IntroductionPage() {
         <nav className="intro-nav" aria-label="Các phần của trang">
           {NAV.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
         </nav>
-        <a className="intro-top-cta" href="/huong-dan-su-dung.html">Hướng dẫn sử dụng</a>
       </header>
 
       <main id="dau-trang">
@@ -274,7 +273,6 @@ export default function IntroductionPage() {
             </p>
             <div className="intro-hero-actions">
               <a className="intro-button" href="#phan-he">Xem các phân hệ</a>
-              <a className="intro-button is-ghost" href="/huong-dan-su-dung.html">Xem hướng dẫn và video</a>
             </div>
             <ul className="intro-platforms" aria-label="Dùng được trên">
               <li>Trình duyệt máy tính</li>
@@ -413,11 +411,6 @@ export default function IntroductionPage() {
           </div>
         </section>
 
-        <section className="intro-closing intro-reveal">
-          <h2>Muốn xem kỹ từng thao tác?</h2>
-          <p>Bộ hướng dẫn sử dụng có hơn 60 bài viết và video ngắn cho từng vai trò.</p>
-          <a className="intro-button" href="/huong-dan-su-dung.html">Mở hướng dẫn sử dụng</a>
-        </section>
       </main>
 
       <footer className="intro-footer">

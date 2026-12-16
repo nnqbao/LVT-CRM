@@ -73,6 +73,18 @@ const NAV_ICONS = {
       <path d="M12 16.6h.01" />
     </NavGlyph>
   ),
+  records: () => (
+    <NavGlyph>
+      <circle cx="12" cy="9.5" r="4.2" />
+      <path d="m9.6 13 -1.4 6.5 3.8-2 3.8 2-1.4-6.5" />
+    </NavGlyph>
+  ),
+  register: () => (
+    <NavGlyph>
+      <path d="M6 4.5h10.5L19 7v12.5H6z" />
+      <path d="M9 9.5h7M9 12.5h7M9 15.5h4.5" />
+    </NavGlyph>
+  ),
   feedback: () => (
     <NavGlyph>
       <path d="M5 6.5h14v9H10l-4 3.5v-3.5H5z" />

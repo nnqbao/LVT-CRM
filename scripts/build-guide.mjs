@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Build public/huong-dan-su-dung.html from docs/guide/ (plain Node, no dependencies).
+// Build the help pages public/huong-dan/bai/<topic>.html from docs/guide/ (plain Node, no dependencies):
+// one page per topic a "?" button opens (GUIDE_ANCHORS) plus the topics they link to. The combined guide
+// page was retired (owner 2026-12-16).
 //
-//   npm run guide:build            # writes public/huong-dan-su-dung.html, copies diagrams
+//   npm run guide:build            # writes public/huong-dan/bai/*.html + guide.css/js, copies diagrams
 //   npm run guide:build -- --check # fail if the committed HTML is out of date
 //
 // Source layout:
@@ -30,15 +32,17 @@
 //   ::: tip|warn|danger|note [Tiêu đề]  ...  :::      boxes
 //   ### Câu hỏi thường gặp, then "??? Question" + answer lines (until a blank line)
 //   | a | b | tables, - bullets, `code`, [link](#topic-id)
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GUIDE_TOPIC_IDS } from '../src/navigationRoutes.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const guideDir = join(repoRoot, 'docs/guide');
 const imageDir = join(repoRoot, 'public/huong-dan');
-const outFile = join(repoRoot, 'public/huong-dan-su-dung.html');
-const IMAGE_URL = 'huong-dan';
+/** One page per topic (owner 2026-12-16: the combined guide page is retired; "?" opens the menu's topic). */
+const outDir = join(repoRoot, 'public/huong-dan/bai');
+const IMAGE_URL = '/huong-dan';
 const videoDir = join(imageDir, 'video');
 
 const problems = [];
@@ -384,72 +388,69 @@ function build() {
     parts.push({ id: 'chua-xep', title: 'Chưa xếp mục', intro: 'Các chủ đề chưa được đưa vào outline.json.', topics: orphans });
   }
 
-  const ctx = { figureCount: { n: 0 }, usedImages: new Set(), usedVideos: new Set(), videoTopics: new Map(), links: [], topicId: '' };
-  const toc = [];
-  const sections = [];
-  parts.forEach((part, index) => {
-    const partTopics = part.topics.filter((id) => topics.has(id)).map((id) => topics.get(id));
-    const rendered = partTopics.map((topic) => renderTopic(topic, ctx)).join('\n');
-    const number = index + 1;
-    toc.push(`<li class="toc-part" data-part="${part.id}"><a href="#${part.id}"><span class="toc-num">${number}</span>${escapeHtml(part.title)}</a><ol>${partTopics
-      .map((topic) => `<li data-topic="${topic.id}"><a href="#${topic.id}">${escapeHtml(topic.title)}</a></li>`)
-      .join('')}</ol></li>`);
-    sections.push(`<section class="part" id="${part.id}" aria-labelledby="${part.id}-title">
-<header class="part-head"><p class="part-kicker">Phần ${number}${part.kicker ? ` · ${escapeHtml(part.kicker)}` : ''}</p><h2 id="${part.id}-title">${escapeHtml(part.title)}</h2>${part.intro ? `<p>${inline(part.intro, ctx)}</p>` : ''}</header>
-${rendered}
-</section>`);
-  });
-
-  const videoRows = [...ctx.videoTopics.entries()].map(([, row]) => `<tr><td><a href="#${row.topicId}">${escapeHtml(row.title)}</a></td><td>${clock(row.duration)}</td><td>${row.chapters > 1 ? `${row.chapters} phần` : '—'}</td></tr>`);
-  const videoIndex = `<div class="table-wrap"><table><thead><tr><th scope="col">Video</th><th scope="col">Thời lượng</th><th scope="col">Chia phần</th></tr></thead><tbody>${videoRows.join('')}</tbody></table></div>`;
-  for (let k = 0; k < sections.length; k += 1) sections[k] = sections[k].replace(VIDEO_INDEX_MARK, () => videoIndex);
-
-  const allIds = new Set([...topics.keys(), ...parts.map((part) => part.id)]);
-  for (const link of ctx.links) {
-    if (!allIds.has(link) && !link.startsWith('hinh-') && link !== 'top') warn(`liên kết hỏng: #${link}`);
+  // Pages: every topic a "?" opens, plus the topics those pages link to.
+  const pageIds = new Set();
+  const queue = [...GUIDE_TOPIC_IDS];
+  const rendered = new Map();
+  const usedImages = new Set();
+  const usedVideos = new Set();
+  let figureTotal = 0;
+  while (queue.length) {
+    const id = queue.shift();
+    if (pageIds.has(id)) continue;
+    if (!topics.has(id)) {
+      warn(`GUIDE_ANCHORS: chủ đề "${id}" không có file`);
+      continue;
+    }
+    pageIds.add(id);
+    const ctx = { figureCount: { n: 0 }, usedImages, usedVideos, videoTopics: new Map(), links: [], topicId: '' };
+    rendered.set(id, renderTopic(topics.get(id), ctx).replace(VIDEO_INDEX_MARK, ''));
+    figureTotal += ctx.figureCount.n;
+    for (const link of ctx.links) {
+      if (topics.has(link)) queue.push(link);
+      else if (!link.startsWith('hinh-') && link !== 'top') warn(`liên kết hỏng trong ${id}: #${link}`);
+    }
   }
 
-  const roleCards = (outline.roles || [])
-    .map((role) => `<a class="role-card" href="#${role.part}"><span class="role-icon" aria-hidden="true">${role.icon}</span><strong>${escapeHtml(role.title)}</strong><small>${escapeHtml(role.text)}</small></a>`)
-    .join('');
-
   const template = readFileSync(join(guideDir, 'template.html'), 'utf8');
-  // Comments stay in the sources only: the guide HTML is size-budgeted (tests/account-menu.test.mjs).
-  const css = readFileSync(join(guideDir, 'guide.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const js = readFileSync(join(guideDir, 'guide.js'), 'utf8')
-    .split('\n')
-    .filter((line) => !/^\s*\/\//.test(line))
-    .join('\n');
-  const html = template
-    .replace('/*{{CSS}}*/', () => css.trim())
-    .replace('/*{{JS}}*/', () => js.trim())
-    .replace('{{UPDATED}}', () => escapeHtml(outline.updated || ''))
-    .replace('{{ROLE_CARDS}}', () => roleCards)
-    .replace('{{TOC}}', () => toc.join('\n'))
-    .replace('{{CONTENT}}', () => sections.join('\n'))
-    .replace('{{TOPIC_COUNT}}', () => String([...used].filter((id) => topics.has(id)).length + orphans.length))
-    .replace('{{FIGURE_COUNT}}', () => String(ctx.figureCount.n));
+  const files = new Map();
+  for (const [id, article] of rendered) {
+    // Links to another topic open that topic's page.
+    const body = article.replace(/href="#([a-z0-9-]+)"/g, (whole, target) => (target !== id && pageIds.has(target) ? `href="/huong-dan/bai/${target}.html"` : whole));
+    files.set(`${id}.html`, template.replace('{{TITLE}}', () => escapeHtml(topics.get(id).title)).replace('{{CONTENT}}', () => body));
+  }
+  // Shared, cacheable assets; comments stay in the sources only.
+  files.set(
+    'guide.css',
+    readFileSync(join(guideDir, 'guide.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\(huong-dan\//g, 'url(/huong-dan/').trim() + '\n',
+  );
+  files.set(
+    'guide.js',
+    readFileSync(join(guideDir, 'guide.js'), 'utf8').split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n').trim() + '\n',
+  );
 
-  const unusedImages = readdirSync(imageDir).filter((name) => /\.(webp|svg|png)$/.test(name) && !ctx.usedImages.has(name));
+  const unusedImages = readdirSync(imageDir).filter((name) => /\.(webp|svg|png)$/.test(name) && !usedImages.has(name));
   const videos = existsSync(videoDir) ? readdirSync(videoDir).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)) : [];
-  for (const id of videos) if (!ctx.usedVideos.has(id)) warn(`video không được dùng: ${id}`);
-  return { html, figureCount: ctx.figureCount.n, topicCount: topics.size, unusedImages, videoCount: ctx.usedVideos.size };
+  for (const id of videos) if (!usedVideos.has(id)) warn(`video không được dùng: ${id}`);
+  return { files, figureCount: figureTotal, topicCount: pageIds.size, unusedImages, videoCount: usedVideos.size };
 }
 
 const check = process.argv.includes('--check');
 const result = build();
 for (const message of problems) console.warn(`! ${message}`);
 if (result.unusedImages.length) console.warn(`! ảnh không được dùng: ${result.unusedImages.join(', ')}`);
+const stale = existsSync(outDir) ? readdirSync(outDir).filter((name) => !result.files.has(name)) : [];
 if (check) {
-  const current = existsSync(outFile) ? readFileSync(outFile, 'utf8') : '';
-  if (current !== result.html) {
-    console.error('public/huong-dan-su-dung.html chưa cập nhật. Chạy: npm run guide:build');
+  const outdated = [...result.files].filter(([name, text]) => !existsSync(join(outDir, name)) || readFileSync(join(outDir, name), 'utf8') !== text);
+  if (outdated.length || stale.length) {
+    console.error(`public/huong-dan/bai chưa cập nhật (${[...outdated.map(([name]) => name), ...stale].join(', ')}). Chạy: npm run guide:build`);
     process.exit(1);
   }
   console.log('Hướng dẫn đã cập nhật.');
 } else {
-  writeFileSync(outFile, result.html);
-  const imageBytes = readdirSync(imageDir).filter((name) => /\.(webp|svg|png)$/.test(name)).reduce((sum, name) => sum + statSync(join(imageDir, name)).size, 0);
-  const videoBytes = existsSync(videoDir) ? readdirSync(videoDir).filter((name) => name.endsWith('.mp4')).reduce((sum, name) => sum + statSync(join(videoDir, name)).size, 0) : 0;
-  console.log(`Đã ghi public/huong-dan-su-dung.html: ${result.topicCount} chủ đề, ${result.figureCount} hình, ${result.videoCount} video, ${(Buffer.byteLength(result.html) / 1024).toFixed(0)} KB HTML, ảnh ${(imageBytes / 1024 / 1024).toFixed(2)} MB, video ${(videoBytes / 1024 / 1024).toFixed(2)} MB.`);
+  mkdirSync(outDir, { recursive: true });
+  for (const name of stale) rmSync(join(outDir, name));
+  for (const [name, text] of result.files) writeFileSync(join(outDir, name), text);
+  const pageBytes = [...result.files.values()].reduce((max, text) => Math.max(max, Buffer.byteLength(text)), 0);
+  console.log(`Đã ghi public/huong-dan/bai: ${result.topicCount} trang, ${result.figureCount} hình, ${result.videoCount} video, trang lớn nhất ${(pageBytes / 1024).toFixed(0)} KB.`);
 }

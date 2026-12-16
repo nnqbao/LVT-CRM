@@ -34,6 +34,8 @@ import {
 import { publicSessionUser } from "./userAvatarPolicy";
 import { syncDutiesForUnit } from "./unitRoster";
 import { canReadFeedback, canSeeFeedbackMenu } from "./feedbackPolicy";
+import { canReadRegister, canWriteRegister } from "./officeRegisterPolicy";
+import { canReadRecords, canWriteRecords } from "./publicRecordsPolicy";
 
 const userArgs = {
   email: v.string(),
@@ -178,6 +180,12 @@ export const sessionContext = query({
       // Góp ý (convex/feedback.ts re-checks): menu for BGH 4–5★ + admin, content for BGH only.
       canSeeFeedback: canSeeFeedbackMenu({ ...user, level: activePositionLevel(user, positions) }),
       canReadFeedback: canReadFeedback({ ...user, level: activePositionLevel(user, positions) }),
+      // Sổ văn bản (convex/officeRegister.ts re-checks): văn thư write, BGH read.
+      canReadRegister: canReadRegister({ ...user, level: activePositionLevel(user, positions) }),
+      canWriteRegister: canWriteRegister({ ...user, level: activePositionLevel(user, positions) }),
+      // Hồ sơ công khai (convex/publicRecords.ts re-checks): văn thư write, every staff member reads.
+      canReadRecords: canReadRecords(user),
+      canWriteRecords: canWriteRecords(user),
     };
   },
 });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DEFAULT_EVAL_CRITERIA, cleanCriterion, evalAccess, evalScore } from '../convex/boardingPolicy.ts';
 
@@ -66,6 +66,10 @@ test('Hướng dẫn Đánh giá bảo mẫu chỉ hiện cho Quản lý (canEdi
   assert.match(view, /dialog\?\.kind === 'guide' && data\.canEdit/);
   const outline = readFileSync(new URL('../docs/guide/outline.json', import.meta.url), 'utf8');
   assert.doesNotMatch(outline, /bt-danh-gia/);
-  const guide = readFileSync(new URL('../public/huong-dan-su-dung.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(guide, /bt-danh-gia|Đánh giá bảo mẫu|đánh giá bảo mẫu/);
+  // No public help page carries the evaluation guide (it lives in the in-app panel for Quản lý only).
+  const pages = readdirSync(new URL('../public/huong-dan/bai/', import.meta.url)).filter((name) => name.endsWith('.html'));
+  for (const name of pages) {
+    const page = readFileSync(new URL(`../public/huong-dan/bai/${name}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(page, /bt-danh-gia|Đánh giá bảo mẫu|đánh giá bảo mẫu/, name);
+  }
 });

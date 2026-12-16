@@ -123,6 +123,9 @@ export async function act(action) {
     }
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (action.js) {
+    // Harness-only setup code (e.g. stub a gateway endpoint the screenshot needs).
+    await new Function(action.js)();
   } else if (action.focus) {
     mustResolve(action.focus).focus();
   } else if (action.remove) {

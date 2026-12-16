@@ -37,6 +37,11 @@ function sessionContext(_args, { scenario, persona }) {
     // Mirrors convex/feedbackPolicy.ts: Góp ý menu for BGH 4–5★ + admin, content for BGH only.
     canSeeFeedback: isAdmin || (persona.role === 'user' && level >= 4),
     canReadFeedback: persona.role === 'user' && level >= 4,
+    // Mirrors convex/officeRegisterPolicy.ts and publicRecordsPolicy.ts.
+    canReadRegister: isAdmin || isModerator || (persona.role === 'user' && level >= 4),
+    canWriteRegister: isAdmin || isModerator,
+    canReadRecords: persona.role !== 'nanny',
+    canWriteRecords: isAdmin || isModerator,
   };
 }
 

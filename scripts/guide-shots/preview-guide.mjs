@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Screenshot the BUILT guide (public/huong-dan-su-dung.html) for visual review.
+// Screenshot BUILT help pages (public/huong-dan/bai/*.html) for visual review.
 //
 //   node scripts/guide-shots/preview-guide.mjs --out <dir outside the repo> [--anchor topic-id ...]
 //        [--widths 1280,390] [--search "điểm danh"] [--print]
@@ -32,7 +32,7 @@ mkdirSync(args.out, { recursive: true });
 
 const server = createServer((req, res) => {
   const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
-  const file = normalize(join(publicDir, pathname === '/' ? 'huong-dan-su-dung.html' : pathname));
+  const file = normalize(join(publicDir, pathname === '/' ? 'huong-dan/bai/menu-bao-cao.html' : pathname));
   if (!file.startsWith(publicDir) || !existsSync(file)) {
     res.statusCode = 404;
     res.end('not found');
@@ -42,7 +42,7 @@ const server = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/huong-dan-su-dung.html`;
+const base = `http://127.0.0.1:${server.address().port}/huong-dan/bai/menu-bao-cao.html`;
 
 const chrome = await launchChrome();
 const page = await chrome.newPage();

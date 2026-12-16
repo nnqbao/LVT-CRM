@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('header account menu is Facebook-style and lists account actions', () => {
@@ -24,37 +24,27 @@ test('header account menu is Facebook-style and lists account actions', () => {
   assert.match(css, /\.account-menu-logout/);
 });
 
-test('guide is a safe new-tab link after devices and before logout', () => {
+test('the account menu no longer links to a combined guide (each page has its own "?" help)', () => {
   const menu = readFileSync(new URL('../src/profile/AccountMenu.jsx', import.meta.url), 'utf8');
-  const link = menu.match(/<a\s[^>]*href="\/huong-dan-su-dung\.html"[^>]*>[\s\S]*?<\/a>/)?.[0];
-  assert.ok(link, 'native guide anchor must exist');
-  assert.match(link, /role="menuitem"/);
-  assert.match(link, /target="_blank"/);
-  assert.match(link, /rel="noopener noreferrer"/);
-  assert.match(link, /onClick=\{\(\) => setOpen\(false\)\}/);
-  assert.match(link, /Hướng dẫn sử dụng/);
-  assert.ok(menu.indexOf('Quản lý thiết bị đăng nhập') < menu.indexOf(link));
-  assert.ok(menu.indexOf(link) < menu.indexOf('className="account-menu-row account-menu-logout"'));
-  const guide = readFileSync(new URL('../public/huong-dan-su-dung.html', import.meta.url), 'utf8');
-  assert.match(guide, /<title>Cẩm nang CRM · THCS Lê Văn Tám/);
+  assert.doesNotMatch(menu, /huong-dan-su-dung|Hướng dẫn sử dụng/);
+  assert.ok(!existsSync(new URL('../public/huong-dan-su-dung.html', import.meta.url)), 'the combined guide page is retired');
 });
 
-test('guide is built from docs/guide with external, captioned images', () => {
-  const guide = readFileSync(new URL('../public/huong-dan-su-dung.html', import.meta.url), 'utf8');
+test('help pages are built from docs/guide with external, captioned images', () => {
   const outline = JSON.parse(readFileSync(new URL('../docs/guide/outline.json', import.meta.url), 'utf8'));
-  const topicIds = outline.parts.flatMap((part) => part.topics);
-  assert.equal((guide.match(/<article class="topic"/g) || []).length, topicIds.length);
-  for (const id of topicIds) assert.match(guide, new RegExp(`<article class="topic" id="${id}"`));
-  for (const part of outline.parts) assert.match(guide, new RegExp(`<section class="part" id="${part.id}"`));
-  assert.doesNotMatch(guide, /data:image\//, 'images must be separate files, not base64');
-  assert.doesNotMatch(guide, /Chưa xếp mục|is-missing/, 'every topic is in the outline and every image exists');
-  // 380 KB since 2026-12-11 (owner-approved bump for Bán trú: lớp bán trú, báo cơm, thực đơn); images stay external.
-  assert.ok(Buffer.byteLength(guide) < 380 * 1024, 'guide HTML stays under 380 KB');
-  const images = [...guide.matchAll(/<img src="(huong-dan\/[^"]+)"[^>]*alt="([^"]*)"/g)];
-  assert.ok(images.length > 0);
-  for (const [, src, alt] of images) {
-    assert.ok(existsSync(new URL(`../public/${src}`, import.meta.url)), `${src} exists`);
-    assert.match(alt, /^Hình \d+\. \S/, `${src} has a numbered Vietnamese alt text`);
+  const known = new Set(outline.parts.flatMap((part) => part.topics));
+  const dir = new URL('../public/huong-dan/bai/', import.meta.url);
+  const pages = readdirSync(dir).filter((name) => name.endsWith('.html'));
+  assert.ok(pages.length >= 50);
+  for (const name of pages) {
+    const page = readFileSync(new URL(name, dir), 'utf8');
+    assert.ok(known.has(name.slice(0, -5)), `${name} is a topic of the outline`);
+    assert.doesNotMatch(page, /data:image\//, 'images must be separate files, not base64');
+    assert.doesNotMatch(page, /is-missing/, 'every image exists');
+    for (const [, src, alt] of page.matchAll(/<img src="\/(huong-dan\/[^"]+)"[^>]*alt="([^"]*)"/g)) {
+      assert.ok(existsSync(new URL(`../public/${src}`, import.meta.url)), `${src} exists`);
+      assert.match(alt, /^Hình \d+\. \S/, `${src} has a numbered Vietnamese alt text`);
+    }
   }
 });
 

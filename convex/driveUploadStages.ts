@@ -1,5 +1,8 @@
 import { storageIdFromObjectKey, storedObjectRegistrable } from "./fileObjects";
 
+/** Modules that stage private uploads through the gateway; each authorizes its own stages. */
+export type UploadPurpose = "work" | "people-review" | "register" | "records";
+
 const STAGED = "staged";
 const COMMITTED = "committed";
 const CLEANUP_CLAIMED = "cleanup_claimed";
@@ -15,7 +18,7 @@ export async function registerDriveUploadStage(
   ctx: any,
   args: { cleanupToken: string; driveFileId: string },
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(args.cleanupToken)) throw new Error("INVALID_UPLOAD");
   if (!/^[a-zA-Z0-9_-]+$/.test(args.driveFileId)) throw new Error("INVALID_UPLOAD");
@@ -47,7 +50,7 @@ export async function commitDriveUploadStage(
   ctx: any,
   args: { cleanupToken: string; driveFileId: string },
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   const stage = await stageByToken(ctx, args.cleanupToken);
   if (!stage) throw new Error("UPLOAD_NOT_FOUND");
@@ -63,7 +66,7 @@ export async function claimDriveUploadCleanup(
   ctx: any,
   args: { cleanupToken: string; claimId: string },
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   const stage = await stageByToken(ctx, args.cleanupToken);
   if (!stage) throw new Error("UPLOAD_NOT_FOUND");
@@ -85,7 +88,7 @@ export async function finalizeDriveUploadStage(
   ctx: any,
   cleanupToken: string,
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   const stage = await stageByToken(ctx, cleanupToken);
   if (!stage) throw new Error("UPLOAD_NOT_FOUND");
@@ -97,7 +100,7 @@ export async function completeDriveUploadCleanup(
   ctx: any,
   args: { cleanupToken: string; claimId: string },
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   const stage = await stageByToken(ctx, args.cleanupToken);
   if (!stage) return;
@@ -121,7 +124,7 @@ export async function releaseDriveUploadCleanup(
   ctx: any,
   args: { cleanupToken: string; claimId: string },
   userId: string,
-  purpose: "work" | "people-review",
+  purpose: UploadPurpose,
 ) {
   const stage = await stageByToken(ctx, args.cleanupToken);
   if (!stage) return;

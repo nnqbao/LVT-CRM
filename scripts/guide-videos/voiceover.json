@@ -782,5 +782,32 @@
     "Góp ý rác hoặc không phù hợp thì bấm Ẩn. Góp ý không bị xóa, không tính vào thống kê, và xem lại được ở ô Góp ý đã ẩn.",
     "Administrator thấy menu để chia sẻ, tạm dừng hoặc đổi link, nhưng không đọc được nội dung góp ý. Chỉ Ban Giám hiệu được đọc.",
     "Cảm ơn thầy cô đã theo dõi. Mọi góp ý đều ẩn danh, giúp nhà trường ngày càng hoàn thiện hơn."
+  ],
+  "vb-so-van-ban": [
+    "Hướng dẫn Sổ văn bản. Văn thư vào sổ văn bản đến và văn bản đi theo mẫu Nghị định ba mươi. Hệ thống tự đọc số, ngày, cơ quan ban hành, trích yếu và người ký từ tệp văn bản.",
+    "Ở cột menu bên trái, bấm Sổ văn bản. Chỉ Văn thư và Ban Giám hiệu nhìn thấy menu này.",
+    "Có hai sổ: Văn bản đến và Văn bản đi. Mỗi năm một sổ, số trong sổ tự tăng.",
+    "Chọn năm, tháng, hoặc gõ để tìm theo số, trích yếu hay cơ quan ban hành.",
+    "Khi có văn bản mới đến, bấm Vào sổ văn bản đến.",
+    "Bấm Chọn tệp văn bản, rồi chọn tệp PDF, tệp Word hoặc ảnh chụp văn bản.",
+    "Hệ thống tự đọc văn bản. Các ô tô xanh là ô được điền tự động. Số trong sổ được cấp khi lưu.",
+    "Lưu ý: bản scan từ văn bản giấy có thể nhận dạng chữ không chính xác bằng PDF điện tử. Hãy kiểm tra kỹ từng ô.",
+    "Điền thêm người nhận để xử lý nếu cần, rồi bấm Vào sổ.",
+    "Văn bản do trường ban hành thì vào sổ Văn bản đi. Số tiếp theo hiện ở đầu sổ để ghi lên văn bản.",
+    "Bấm Xuất Excel để tải sổ đúng mẫu Nghị định ba mươi.",
+    "Văn bản nào cần mọi người cùng xem, ví dụ kế hoạch hội nghị, thì bấm Công khai. Văn bản sẽ hiện ở menu Hồ sơ công khai.",
+    "Cảm ơn thầy cô đã theo dõi. Văn bản nào cần mọi người xem, hãy bấm Công khai."
+  ],
+  "hs-ho-so-cong-khai": [
+    "Hướng dẫn Hồ sơ công khai, nơi lưu thành tích, biên bản tập thể, hội nghị viên chức và người lao động, và các công văn công khai của trường.",
+    "Ở cột menu bên trái, bấm Hồ sơ công khai. Mọi giáo viên, nhân viên đều xem được.",
+    "Có bốn nhóm hồ sơ: Thành tích, Biên bản tập thể, Hội nghị viên chức và người lao động, và Công văn công khai.",
+    "Chọn năm học, hoặc gõ để tìm hồ sơ.",
+    "Bấm Xem minh chứng để mở ảnh bằng khen, giấy khen.",
+    "Tab Công văn công khai gồm các văn bản Văn thư đã bấm Công khai trong Sổ văn bản.",
+    "Văn thư chọn nhóm hồ sơ, rồi bấm Thêm hồ sơ.",
+    "Chọn ảnh chụp bằng khen hoặc giấy khen làm minh chứng. Hệ thống tự điền số quyết định, ngày và người ký nếu đọc được.",
+    "Ghi nội dung khen thưởng, khen cho tập thể hay cá nhân, cấp khen, rồi bấm Thêm.",
+    "Cảm ơn thầy cô đã theo dõi."
   ]
 }

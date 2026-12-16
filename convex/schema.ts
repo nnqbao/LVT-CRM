@@ -1385,4 +1385,68 @@ export default defineSchema({
   })
     .index("by_key_period", ["key", "period"])
     .index("by_created", ["createdAt"]),
+  /**
+   * Sổ văn bản đến / đi (owner 2026-12-16, convex/officeRegisterPolicy.ts). `seq` = số trong sổ, one
+   * sequence per direction and year, never reused. File: private Convex object (`cvx_` key) staged through
+   * the gateway (purpose "register"). `isPublic` shows the entry in Hồ sơ công khai.
+   */
+  registerEntries: defineTable({
+    direction: v.string(),
+    year: v.number(),
+    seq: v.number(),
+    registerDate: v.string(),
+    numberCode: v.string(),
+    issuedDate: v.string(),
+    issuer: v.string(),
+    docTypeName: v.string(),
+    summary: v.string(),
+    signer: v.string(),
+    signerTitle: v.optional(v.string()),
+    recipient: v.string(),
+    copies: v.optional(v.number()),
+    note: v.string(),
+    driveFileId: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
+    driveChecksum: v.optional(v.string()),
+    extractedBy: v.optional(v.string()),
+    isPublic: v.boolean(),
+    publicBy: v.optional(v.string()),
+    publicAt: v.optional(v.number()),
+    active: v.boolean(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedBy: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_direction_year_seq", ["direction", "year", "seq"])
+    .index("by_public", ["isPublic", "active"])
+    .index("by_drive_file", ["driveFileId"]),
+  /**
+   * Hồ sơ công khai (owner 2026-12-16, convex/publicRecordsPolicy.ts): Thành tích, Biên bản tập thể,
+   * Hội nghị viên chức và người lao động. Văn thư write, every staff member (not Bảo mẫu) reads.
+   * Minh chứng: private Convex object (`cvx_`) staged through the gateway (purpose "records").
+   */
+  publicRecords: defineTable({
+    category: v.string(),
+    schoolYear: v.string(),
+    title: v.string(),
+    decisionNumber: v.string(),
+    decisionDate: v.string(),
+    signer: v.string(),
+    awardLevel: v.string(),
+    recipient: v.string(),
+    note: v.string(),
+    driveFileId: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
+    driveChecksum: v.optional(v.string()),
+    active: v.boolean(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedBy: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_category_year", ["category", "schoolYear", "active"])
+    .index("by_drive_file", ["driveFileId"]),
 });

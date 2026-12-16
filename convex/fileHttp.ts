@@ -41,12 +41,14 @@ export const storedObject = internalQuery({
 
 /**
  * POST /lvt-files/upload — body: the raw file; headers: X-File-Name (URI-encoded),
- * X-LVT-Upload-Purpose (work | people-review), optional X-LVT-Checksum (hex SHA-256).
+ * X-LVT-Upload-Purpose (work | people-review | register | records), optional X-LVT-Checksum (hex SHA-256).
  * Stores the object and registers its staged-upload row for the caller in one request.
  */
 export const uploadPrivateFile = httpAction(async (ctx, request) => {
-  const purpose = request.headers.get("X-LVT-Upload-Purpose") === "people-review" ? "people-review" : "work";
-  const moduleApi: any = purpose === "work" ? api.work : api.peopleReview;
+  const header = request.headers.get("X-LVT-Upload-Purpose");
+  const purpose = header === "people-review" || header === "register" || header === "records" ? header : "work";
+  const moduleApi: any =
+    purpose === "register" ? api.officeRegister : purpose === "records" ? api.publicRecords : purpose === "work" ? api.work : api.peopleReview;
   const fileName = acceptedUploadFileName(request.headers.get("X-File-Name"));
   if (!fileName) return json(400, { error: "INVALID_FILE" });
   if (Number(request.headers.get("Content-Length") || 0) > MAX_PRIVATE_FILE_BYTES) {
@@ -90,6 +92,7 @@ export const uploadPrivateFile = httpAction(async (ctx, request) => {
 
 /**
  * GET /lvt-files/object?purpose=work&documentId=… | ?purpose=people-review&kind=fault|evaluation&fileId=…
+ *   | ?purpose=register&entryId=… | ?purpose=records&recordId=…
  * Re-authorizes the caller for that record, then streams its Convex Storage object.
  */
 export const downloadPrivateFile = httpAction(async (ctx, request) => {
@@ -108,6 +111,10 @@ export const downloadPrivateFile = httpAction(async (ctx, request) => {
         kind,
         fileId: String(params.get("fileId") || ""),
       });
+    } else if (purpose === "register") {
+      file = await ctx.runQuery(api.officeRegister.authorizeFileDownload, { entryId: String(params.get("entryId") || "") });
+    } else if (purpose === "records") {
+      file = await ctx.runQuery(api.publicRecords.authorizeFileDownload, { recordId: String(params.get("recordId") || "") });
     } else {
       return json(400, { error: "INVALID_FILE" });
     }

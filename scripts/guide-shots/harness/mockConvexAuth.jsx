@@ -18,7 +18,8 @@ export function useConvexAuth() {
   return {
     isLoading: false,
     isAuthenticated: !guide().signedOut,
-    fetchAccessToken: async () => null,
+    // A placeholder bearer so gateway calls reach the guide's fetch stubs (never a real token).
+    fetchAccessToken: async () => (guide().signedOut ? null : 'guide-demo-token'),
   };
 }
 

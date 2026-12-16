@@ -49,14 +49,16 @@ test('the static server answers MP4 with ranges and revalidation', () => {
 
 test('every tutorial video ships with a poster and chapter metadata, and the guide embeds it', () => {
   const files = new Set(readdirSync(VIDEO_DIR));
-  const html = read('public/huong-dan-su-dung.html');
+  // One help page per topic (public/huong-dan/bai): read them all.
+  const pageDir = new URL('../public/huong-dan/bai/', import.meta.url);
+  const html = readdirSync(pageDir).filter((name) => name.endsWith('.html')).map((name) => readFileSync(new URL(name, pageDir), 'utf8')).join('\n');
   for (const id of VIDEOS) {
     assert.ok(files.has(`${id}.json`), `${id}.json`);
     const meta = JSON.parse(readFileSync(new URL(`${id}.json`, VIDEO_DIR), 'utf8'));
     assert.equal(meta.id, id);
     assert.ok(meta.duration > 30 && meta.duration < 420, `${id}: ${meta.duration}s`);
     for (const chapter of meta.chapters) assert.ok(chapter.start >= 0 && chapter.start < meta.duration);
-    assert.ok(html.includes(`src="huong-dan/video/${id}.mp4`), `${id} embedded`);
+    assert.ok(html.includes(`src="/huong-dan/video/${id}.mp4`), `${id} embedded`);
   }
   assert.doesNotMatch(html, /Video “[^”]+” chưa được tạo/);
   assert.match(html, /lh-lop-hoc\.mp4#t=\d/, 'tab topics start the Lớp học video at their chapter');

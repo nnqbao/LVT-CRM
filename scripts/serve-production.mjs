@@ -36,6 +36,8 @@ import {
   settleClaimedUpload,
 } from './lib/staged-upload-cleanup.mjs';
 import { authorizeUpload, uploadApiForPurpose } from './lib/upload-authorization.mjs';
+import { EXTRACT_EXTENSIONS, extractDocumentText } from './lib/document-extract.mjs';
+import { parseDocumentFields } from './lib/document-fields.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distRoot = path.join(projectRoot, 'dist');
@@ -266,9 +268,8 @@ async function uploadPrivateFile(request, response) {
   }
 
   const client = await authorizedClient(request);
-  const purpose = String(request.headers['x-lvt-upload-purpose'] || '').trim() === 'people-review'
-    ? 'people-review'
-    : 'work';
+  const requestedPurpose = String(request.headers['x-lvt-upload-purpose'] || '').trim();
+  const purpose = ['people-review', 'register', 'records'].includes(requestedPurpose) ? requestedPurpose : 'work';
   const actor = await authorizeUpload(client, purpose);
 
   const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'lvt-file-upload-'));
@@ -427,6 +428,61 @@ async function downloadPeopleReviewFile(request, response, kind, fileId) {
     kind,
     fileId,
   });
+}
+
+/** Sổ văn bản: file of a register entry (văn thư, BGH; everyone else only while it is Công khai). */
+async function downloadRegisterFile(request, response, entryId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.officeRegister.authorizeFileDownload, { entryId });
+  await serveAuthorizedDriveFile(request, response, file, `register:${entryId}`, {
+    purpose: 'register',
+    entryId,
+  });
+}
+
+/** Hồ sơ công khai: minh chứng of a record (every staff member except Bảo mẫu). */
+async function downloadRecordFile(request, response, recordId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.publicRecords.authorizeFileDownload, { recordId });
+  await serveAuthorizedDriveFile(request, response, file, `records:${recordId}`, {
+    purpose: 'records',
+    recordId,
+  });
+}
+
+/**
+ * POST /api/register/extract — văn thư only. Reads the document's fields on this server (pdftotext /
+ * Tesseract, scripts/lib/document-extract.mjs) and returns suggestions; nothing is stored and the bytes
+ * stay in memory.
+ */
+async function extractRegisterFields(request, response) {
+  const fileName = safeFileName(request);
+  const extension = String(fileName || '').toLowerCase().split('.').pop();
+  if (!fileName || !EXTRACT_EXTENSIONS.has(extension)) throw new FileHttpError(400, 'EXTRACT_UNSUPPORTED');
+  if (Number(request.headers['content-length'] || 0) > maxFileSize) throw new FileHttpError(413, 'FILE_TOO_LARGE');
+  const client = await authorizedClient(request);
+  try {
+    await client.query(anyApi.officeRegister.authorizeFileUpload, {});
+  } catch (error) {
+    throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+  }
+  const chunks = [];
+  let received = 0;
+  for await (const chunk of request) {
+    received += chunk.length;
+    if (received > maxFileSize) throw new FileHttpError(413, 'FILE_TOO_LARGE');
+    chunks.push(chunk);
+  }
+  if (!received) throw new FileHttpError(400, 'INVALID_FILE');
+  let extracted;
+  try {
+    extracted = await extractDocumentText(Buffer.concat(chunks), fileName);
+  } catch (error) {
+    throw new FileHttpError(422, 'EXTRACT_FAILED', error);
+  }
+  const fields = parseDocumentFields(extracted.text);
+  response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(`${JSON.stringify({ method: extracted.method, fields })}\n`);
 }
 
 async function workFileMetadata(request, response, documentId) {
@@ -618,6 +674,25 @@ const server = createServer(async (request, response) => {
     }
     if (driveMutation?.kind === 'cleanup-job') {
       await handleCleanupJob(request, response, driveMutation.id, driveMutation.purpose);
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/register/extract') {
+      await extractRegisterFields(request, response);
+      return;
+    }
+    const registerDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/register\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (registerDownload) {
+      await downloadRegisterFile(request, response, registerDownload[1]);
+      return;
+    }
+    const recordDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/records\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (recordDownload) {
+      await downloadRecordFile(request, response, recordDownload[1]);
       return;
     }
 

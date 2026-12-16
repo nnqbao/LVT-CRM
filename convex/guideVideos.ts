@@ -1,5 +1,5 @@
 /**
- * Tutorial videos of the public user guide (/huong-dan-su-dung.html) live in Convex File Storage,
+ * Tutorial videos of the public user guide (help pages /huong-dan/bai/*.html) live in Convex File Storage,
  * not in git. They show fictional data only, so they are PUBLIC content: unlike private work /
  * people-review files, their storage URL may reach the browser (the gateway redirects
  * /huong-dan/video/<id>.mp4|webp to it).

@@ -1,5 +1,5 @@
 // Service worker of the user guide (registered by docs/guide/guide.js with scope /huong-dan, so it
-// controls /huong-dan-su-dung.html — also inside the "?" help panel iframe — and never the app).
+// controls the help pages /huong-dan/bai/* — shown in the "?" help panel iframe — and never the app).
 //
 // It keeps every tutorial video and poster on this device for 24 hours, so replaying a video or
 // jumping between chapters does not download it from Convex again. Guide media are public,

@@ -40,6 +40,8 @@ import {
 import PageHelpButton from './help/PageHelpButton.jsx';
 import BoardingPage from './boarding/BoardingPage.jsx';
 import FeedbackPage from './feedback/FeedbackPage.jsx';
+import RegisterPage from './register/RegisterPage.jsx';
+import RecordsPage from './register/RecordsPage.jsx';
 import FeedbackPublicPage from './feedback/FeedbackPublicPage.jsx';
 import { isPublicFeedbackPath } from './feedback/feedbackRoute.js';
 import BoardingReportsView from './boarding/BoardingReportsView.jsx';
@@ -211,8 +213,8 @@ function AppShell({ session }) {
     return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + feedbackBell.unreadCount };
   }, [baseNotificationFeed, feedbackBell]);
   const visiblePrimaryMenus = useMemo(
-    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback) })),
-    [canManageOperations, menuAccess, user.role, session.canSeeFeedback],
+    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), canReadRecords: Boolean(session.canReadRecords) })),
+    [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.canReadRecords],
   );
   const canUseChat = visiblePrimaryMenus.some(([id]) => id === 'chat');
   const canSeeBoarding = visiblePrimaryMenus.some(([id]) => id === 'boarding');
@@ -648,6 +650,10 @@ function AppShell({ session }) {
           <StaffFaultsView focusTarget={activeFocusTarget} />
         ) : active === 'reports' ? (
           reportSection === 'boarding' && canSeeBoarding ? <BoardingReportsView /> : <WorkReportsView />
+        ) : active === 'register' && session.canReadRegister ? (
+          <RegisterPage />
+        ) : active === 'records' && session.canReadRecords ? (
+          <RecordsPage />
         ) : active === 'feedback' && session.canSeeFeedback ? (
           <FeedbackPage />
         ) : active === 'boarding' ? (
