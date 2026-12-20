@@ -15,7 +15,7 @@ Menu **Lớp học** (trước đây là *Lớp chủ nhiệm*) gom mọi việc
 | Tab | Có gì | Hướng dẫn |
 |---|---|---|
 | **Tổng quan** | Tiết dạy hôm nay (lớp nào, tiết mấy, đã ghi sổ chưa) và số học sinh vắng hôm nay của lớp chủ nhiệm | [Tổng quan](#lh-tong-quan) |
-| **Lớp chủ nhiệm** | Sĩ số, điểm danh, vắng có phép / không phép, Sổ đầu bài, thông tin cha mẹ học sinh | [Lớp chủ nhiệm](#cn-tong-quan-lop), [Sổ đầu bài của lớp](#cn-so-dau-bai) |
+| **Lớp chủ nhiệm** | Sĩ số, điểm danh, vắng có phép / không phép, Sổ đầu bài, thông tin cha mẹ học sinh. Văn thư / BGH: **Bảng điểm danh toàn trường**, chọn **Khối**, lọc **Chưa điểm danh**, tìm lớp | [Lớp chủ nhiệm](#cn-tong-quan-lop), [Sổ đầu bài của lớp](#cn-so-dau-bai) |
 | **Lớp giảng dạy** | Lớp mình dạy, lớp sắp tới giờ nhất ở trên; ghi Sổ đầu bài | [Ghi Sổ đầu bài](#lh-lop-giang-day) |
 | **Lịch dạy** | Lịch dạy cả năm: Danh sách, Tuần, Tháng, Quý, Năm | [Lịch dạy](#lh-lich-day) |
 | **Học bạ** | Điểm của học sinh qua các khối 6–9, ĐTB môn, học kỳ, cả năm | [Học bạ](#lh-hoc-ba) |

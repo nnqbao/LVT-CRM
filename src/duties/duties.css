@@ -1382,3 +1382,12 @@
   font-weight: 600;
   line-height: 1.45;
 }
+
+/* Lịch riêng của tôi (PersonalScheduleSection): private items, owner only. */
+.duty-private-schedule { margin: 0 0 18px; border: 1px solid var(--lvt-line); border-radius: 14px; background: var(--lvt-paper); }
+.duty-private-schedule > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; cursor: pointer; list-style-position: inside; }
+.duty-private-schedule > summary strong { color: var(--lvt-navy); font-size: 17px; }
+.duty-private-schedule > summary span { color: var(--lvt-muted); font-size: 14px; }
+.duty-private-schedule[open] > summary { border-bottom: 1px solid var(--lvt-line); }
+.duty-private-schedule .personal-todos-view { padding: 14px 18px 18px; }
+.duty-private-schedule .todo-intro { margin: 0 0 12px; color: var(--lvt-ink-soft); font-size: 14px; }

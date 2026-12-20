@@ -1194,3 +1194,39 @@
   font-size: 13px;
   font-weight: 650;
 }
+
+/* Toàn màn hình + danh sách nhân sự dài thu gọn (Tổ IT report 2026-12). */
+.report-workspace.is-fullscreen {
+  position: fixed;
+  z-index: 19;
+  inset: 0;
+  overflow: auto;
+  padding: 16px;
+  background: var(--lvt-page);
+}
+.report-workspace.is-fullscreen .report-calendar-panel { min-height: calc(100vh - 32px); }
+.report-fullscreen-toggle {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--lvt-line);
+  border-radius: 9px;
+  background: var(--lvt-surface);
+  color: var(--lvt-navy);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.report-fullscreen-toggle[aria-pressed="true"] { border-color: var(--lvt-navy); background: var(--lvt-navy); color: var(--lvt-paper); }
+.report-people-more {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--lvt-line);
+  border-radius: 999px;
+  background: var(--lvt-surface);
+  color: var(--lvt-blue);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}

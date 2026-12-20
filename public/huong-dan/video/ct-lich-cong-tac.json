@@ -1,23 +1,23 @@
 {
   "id": "ct-lich-cong-tac",
   "title": "Lịch công tác: xem lịch và xác nhận tham gia",
-  "duration": 198,
+  "duration": 212,
   "chapters": [
     {
       "title": "Lịch công tác cá nhân",
-      "start": 10.5
+      "start": 11
     },
     {
       "title": "Xác nhận tham gia",
-      "start": 61.6
+      "start": 63.8
     },
     {
-      "title": "Xem dạng List",
-      "start": 111.4
+      "title": "Xem dạng Danh sách",
+      "start": 117.3
     },
     {
       "title": "Lịch công tác chung · Tải PDF",
-      "start": 137.8
+      "start": 145.6
     }
   ]
 }

@@ -11,6 +11,7 @@ import DutyReportsView from './reports/DutyReportsView';
 import SharedDutyScheduleView from './duties/SharedDutyScheduleView';
 import { isDutyWeekNotification } from './duties/dutyWeekApproval.js';
 import DutyWorkspaceTabs from './duties/DutyWorkspaceTabs';
+import PersonalScheduleSection from './duties/PersonalScheduleSection';
 import WorkHub from './work/WorkHub';
 import DocumentTypeSettings from './settings/DocumentTypeSettings';
 import SchoolYearSettings from './settings/SchoolYearSettings';
@@ -523,8 +524,8 @@ function AppShell({ session }) {
               : isModerator
                 ? 'Toàn quyền nghiệp vụ và Quản trị hệ thống; không truy cập Thiết lập tối cao.'
                 : user.role === 'nanny'
-                  ? 'Nghiệp vụ bán trú ở lớp được phân công. Quên mật khẩu: liên hệ Administrator.'
-                  : 'Quyền chức năng phụ thuộc nhóm quyền. Quên mật khẩu: liên hệ Administrator.'}
+                  ? 'Nghiệp vụ bán trú ở lớp được phân công. Quên mật khẩu: bấm “Quên mật khẩu?” ở màn hình đăng nhập.'
+                  : 'Quyền chức năng phụ thuộc nhóm quyền. Quên mật khẩu: bấm “Quên mật khẩu?” ở màn hình đăng nhập.'}
           </span>
         </div>
       </aside>
@@ -925,13 +926,18 @@ function DutiesAdminView({
           </button>
         </div>
       ) : (
-        <DutyWorkspaceTabs
-          view="personal"
-          onChoose={onDutyNavigate}
-          canCreate={allowManage && canCreate}
-          onCreate={openCreateEditor}
-          onImport={openImportPanel}
-        />
+        <>
+          <DutyWorkspaceTabs
+            view="personal"
+            onChoose={onDutyNavigate}
+            canCreate={allowManage && canCreate}
+            onCreate={openCreateEditor}
+            onImport={openImportPanel}
+            createLabel="Tạo lịch công tác chung"
+            createHint="Lịch chung của trường: gửi Ban Giám hiệu duyệt rồi hiện cho mọi người. Việc riêng của bạn: dùng Lịch riêng của tôi."
+          />
+          <PersonalScheduleSection />
+        </>
       )}
       {feedback.text && !editorOpen ? (
         <div className={`work-feedback ${feedback.type}`} role="status" aria-live="polite">
@@ -1188,13 +1194,18 @@ function DutiesUserView({
           </button>
         </div>
       ) : (
-        <DutyWorkspaceTabs
-          view="personal"
-          onChoose={onDutyNavigate}
-          canCreate={canCreateHint}
-          onCreate={openCreateEditor}
-          onImport={openImportPanel}
-        />
+        <>
+          <DutyWorkspaceTabs
+            view="personal"
+            onChoose={onDutyNavigate}
+            canCreate={canCreateHint}
+            onCreate={openCreateEditor}
+            onImport={openImportPanel}
+            createLabel="Tạo lịch cho tổ"
+            createHint="Lịch của tổ: hiện ngay cho thành viên trong tổ, không lên lịch chung. Việc riêng của bạn: dùng Lịch riêng của tôi."
+          />
+          <PersonalScheduleSection />
+        </>
       )}
 
       {importOpen && !editorOpen ? (

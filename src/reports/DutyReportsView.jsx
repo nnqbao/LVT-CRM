@@ -40,7 +40,7 @@ import { useNotificationChatModal } from '../lib/chatAutoOpen';
 import './dutyCalendar.css';
 
 const VIEW_OPTIONS = [
-  ['list', 'List'],
+  ['list', 'Danh sách'],
   ['week', 'Tuần'],
   ['month', 'Tháng'],
   ['year', 'Năm'],
@@ -199,6 +199,38 @@ function PersonAvatar({ name }) {
   return <span className="report-person-avatar">{initials || '?'}</span>;
 }
 
+/** Long rosters (e.g. the whole Hội đồng sư phạm) show the first names and expand on demand (Tổ IT report). */
+const PARTICIPANTS_SHOWN = 8;
+
+function VisibleParticipants({ participants, showAttendance }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? participants : participants.slice(0, PARTICIPANTS_SHOWN);
+  const hidden = participants.length - shown.length;
+  return (
+    <div className="report-detail-people">
+      <strong>Nhân sự tham gia ({participants.length})</strong>
+      <ul>
+        {shown.map((participant) => (
+          <li key={participant._id}>
+            <span>
+              {participant.name}
+              {participant.departmentName ? <small> · {participant.departmentName}</small> : null}
+            </span>
+            {showAttendance ? (
+              <span className={`attendance-pill ${participant.status}`}>{statusLabel(participant.status)}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {participants.length > PARTICIPANTS_SHOWN ? (
+        <button type="button" className="report-people-more" onClick={() => setAll((value) => !value)} aria-expanded={all}>
+          {all ? 'Thu gọn' : `Xem thêm ${hidden} người`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function EventDetail({
   event,
   personName,
@@ -309,22 +341,7 @@ function EventDetail({
         </div>
       ) : null}
       {event.visibleParticipants?.length ? (
-        <div className="report-detail-people">
-          <strong>Nhân sự tham gia</strong>
-          <ul>
-            {event.visibleParticipants.map((participant) => (
-              <li key={participant._id}>
-                <span>
-                  {participant.name}
-                  {participant.departmentName ? <small> · {participant.departmentName}</small> : null}
-                </span>
-                {showAttendance ? (
-                  <span className={`attendance-pill ${participant.status}`}>{statusLabel(participant.status)}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <VisibleParticipants participants={event.visibleParticipants} showAttendance={showAttendance} />
       ) : null}
       <div className="report-detail-actions">
         <DutyChatButton dutyId={event._id} title={event.title || event.content} />
@@ -375,6 +392,8 @@ function DutyReportsViewBody({
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [peopleCollapsed, setPeopleCollapsed] = useState(false);
+  // Toàn màn hình (Tổ IT report): the calendar panel covers the page; Esc or the button leaves it.
+  const [fullscreen, setFullscreen] = useState(false);
   const [pending, setPending] = useState('');
   const [listTab, setListTab] = useState(DUTY_LIST_TAB_UPCOMING);
   const [search, setSearch] = useState(() => emptyDutySearch());
@@ -413,6 +432,15 @@ function DutyReportsViewBody({
     anyApi.personalReminders.listMine,
     !reminderFailed && data?.isSelectedSelf ? { kind: 'duty' } : 'skip',
   );
+
+  useEffect(() => {
+    if (!fullscreen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !document.querySelector('.report-event-detail, .work-modal-backdrop')) setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
 
   useEffect(() => {
     if (data?.selectedUserId && !selectedUserId) {
@@ -539,7 +567,7 @@ function DutyReportsViewBody({
           <p>Đang dựng lịch công tác…</p>
         </div>
       ) : (
-        <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}`}>
+        <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}${fullscreen ? ' is-fullscreen' : ''}`}>
           <aside className="report-people-panel">
             <div className="report-panel-heading">
               <span>Nhân sự</span>
@@ -609,6 +637,15 @@ function DutyReportsViewBody({
                     <button type="button" onClick={() => movePeriod(1)} aria-label="Kỳ sau">›</button>
                   </div>
                 ) : null}
+                <button
+                  type="button"
+                  className="report-fullscreen-toggle"
+                  onClick={() => setFullscreen((value) => !value)}
+                  aria-pressed={fullscreen}
+                  title={fullscreen ? 'Thoát toàn màn hình (Esc)' : 'Xem toàn màn hình'}
+                >
+                  {fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+                </button>
                 <div className="report-mode-switch">
                   {VIEW_OPTIONS.map(([id, label]) => (
                     <button type="button" className={mode === id ? 'active' : ''} key={id} onClick={() => setMode(id)}>

@@ -1,7 +1,7 @@
 ---
 id: ct-tao-cong-tac
 title: Tạo công tác mới
-menu: Lịch công tác → + Tạo công tác
+menu: Lịch công tác → + Tạo lịch cho tổ / + Tạo lịch công tác chung
 roles: Tổ trưởng, Tổ phó, Văn thư
 keywords: tao cong tac, them lich, len lich, hop to, dia diem
 ---
@@ -9,11 +9,11 @@ Lên lịch một buổi họp, dự giờ, sự kiện cho tổ hoặc cho toà
 
 @video(ct-tao-va-duyet)
 
-Ai được phép tạo lịch sẽ thấy hai nút ở **góc trên bên phải** trang Lịch công tác: **Import Excel** [[1]] và **+ Tạo công tác** [[2]].
+Ai được phép tạo lịch sẽ thấy hai nút ở **góc trên bên phải** trang Lịch công tác: **Import Excel** [[1]] và nút tạo lịch [[2]]: **+ Tạo lịch cho tổ** (tổ trưởng, hiện ngay cho tổ) hoặc **+ Tạo lịch công tác chung** (Văn thư, chờ Ban Giám hiệu duyệt). Việc riêng của bạn thì dùng **Lịch riêng của tôi**.
 
-![Hai nút ở góc phải trang Lịch công tác: 1 Import Excel, 2 + Tạo công tác](ct-nut-goc-phai)
+![Hai nút ở góc phải trang Lịch công tác: 1 Import Excel, 2 nút tạo lịch](ct-nut-goc-phai)
 
-1. Bấm **+ Tạo công tác**.
+1. Bấm nút tạo lịch [[2]].
 2. Nhập **Tên công tác** [[1]] và **Nội dung công tác** [[2]].
 3. Chọn **Từ ngày** – **Đến ngày** kèm giờ [[3]]; tích **Cả ngày** nếu kéo dài cả ngày.
 4. Gõ **Địa điểm** [[4]], ví dụ “Phòng họp Hội đồng” hoặc “UBND phường”. Ô này gõ tự do (tối đa 200 ký tự), không cần chọn từ danh sách có sẵn.

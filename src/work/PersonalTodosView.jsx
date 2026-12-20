@@ -305,13 +305,17 @@ function TodoList({ focusTarget }) {
 }
 
 /** "Việc của tôi": private to-dos, visible only to their owner. */
-export default function PersonalTodosView({ focusTarget = null }) {
+export default function PersonalTodosView({ focusTarget = null, title = 'Việc của tôi', intro = 'Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy, không cần duyệt và không liên quan đến công văn.', hideHead = false }) {
   return (
     <section className="work-user-view personal-todos-view">
-      <header className="todo-head">
-        <h2>Việc của tôi</h2>
-        <p>Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy, không cần duyệt và không liên quan đến công văn.</p>
-      </header>
+      {hideHead ? (
+        <p className="todo-intro">{intro}</p>
+      ) : (
+        <header className="todo-head">
+          <h2>{title}</h2>
+          <p>{intro}</p>
+        </header>
+      )}
       <TodoQueryBoundary>
         <TodoList focusTarget={focusTarget} />
       </TodoQueryBoundary>

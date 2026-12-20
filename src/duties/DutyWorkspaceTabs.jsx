@@ -11,7 +11,7 @@ import './sharedDutySchedule.css';
  * (Import Excel, + Tạo công tác) on the right. Actions are not part of any tab.
  * `canCreate` is a UX hint only; duties.create / dutyImport re-check on the server.
  */
-export default function DutyWorkspaceTabs({ view, onChoose, canCreate = false, onCreate = null, onImport = null }) {
+export default function DutyWorkspaceTabs({ view, onChoose, canCreate = false, onCreate = null, onImport = null, createLabel = 'Tạo công tác', createHint = '' }) {
   const showActions = Boolean(canCreate && (onCreate || onImport));
   return (
     <div className={`duty-workspace-head${showActions ? ' has-actions' : ''}`}>
@@ -24,8 +24,8 @@ export default function DutyWorkspaceTabs({ view, onChoose, canCreate = false, o
             </button>
           ) : null}
           {onCreate ? (
-            <button type="button" className="work-primary-button" onClick={onCreate}>
-              <span aria-hidden="true">+</span> Tạo công tác
+            <button type="button" className="work-primary-button" onClick={onCreate} title={createHint || undefined}>
+              <span aria-hidden="true">+</span> {createLabel}
             </button>
           ) : null}
         </div>

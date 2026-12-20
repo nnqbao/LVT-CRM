@@ -47,16 +47,19 @@ function ClassesOverview({ yearId, date, setDate, today, roles, nav }) {
   const overview = useQuery(anyApi.homeroomReports.overview, { schoolYearId: yearId, date });
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  // Chọn khối (Tổ IT report): a whole-school list is long; one khối at a time is easier to scan.
+  const [grade, setGrade] = useState(0);
 
   const classes = useMemo(() => sortClassesNatural(overview?.classes), [overview?.classes]);
   const visible = useMemo(() => {
     const needle = foldSearch(search);
     return classes.filter((row) => {
       if (filter === 'missing' && row.saved) return false;
+      if (grade && row.gradeLevel !== grade) return false;
       if (!needle) return true;
       return foldSearch(`${row.code} ${row.name} ${row.teacherName}`).includes(needle);
     });
-  }, [classes, filter, search]);
+  }, [classes, filter, search, grade]);
 
   if (overview === undefined) {
     return (
@@ -132,6 +135,13 @@ function ClassesOverview({ yearId, date, setDate, today, roles, nav }) {
                 ].map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
                     {label}
+                  </button>
+                ))}
+              </div>
+              <div className="hr-segment" role="group" aria-label="Chọn khối">
+                {[0, ...[...new Set(classes.map((row) => row.gradeLevel))].sort((a, b) => a - b)].map((value) => (
+                  <button key={value} type="button" aria-pressed={grade === value} onClick={() => setGrade(value)}>
+                    {value ? `Khối ${value}` : 'Mọi khối'}
                   </button>
                 ))}
               </div>

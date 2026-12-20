@@ -1,119 +1,119 @@
 {
   "id": "ct-lich-cong-tac",
-  "source": "Google AI Studio TTS",
-  "aligned": "faster-whisper small",
+  "source": "ElevenLabs eleven_v4 · voice xjyQliDr4k3i3iSr1wSb",
+  "aligned": "per-segment TTS",
   "segments": [
     {
-      "start": 0.243542,
-      "end": 10.178
+      "start": 0,
+      "end": 10.436
     },
     {
-      "start": 10.178,
-      "end": 13.139
+      "start": 10.786,
+      "end": 13.988
     },
     {
-      "start": 13.139,
-      "end": 18.362
+      "start": 14.338,
+      "end": 20.614
     },
     {
-      "start": 18.362,
-      "end": 26.078
+      "start": 20.964,
+      "end": 28.813
     },
     {
-      "start": 26.078,
-      "end": 32.378
+      "start": 29.163,
+      "end": 35.85
     },
     {
-      "start": 32.378,
-      "end": 38.097
+      "start": 36.2,
+      "end": 42.733
     },
     {
-      "start": 38.097,
-      "end": 43.344
+      "start": 43.083,
+      "end": 48.647
     },
     {
-      "start": 43.344,
-      "end": 50.377
+      "start": 48.997,
+      "end": 57.16
     },
     {
-      "start": 50.377,
-      "end": 56.404
+      "start": 57.51,
+      "end": 64.009
     },
     {
-      "start": 56.404,
-      "end": 65.334
+      "start": 64.359,
+      "end": 75.181
     },
     {
-      "start": 65.334,
-      "end": 68.841
+      "start": 75.531,
+      "end": 78.898
     },
     {
-      "start": 68.841,
-      "end": 76.107
+      "start": 79.248,
+      "end": 87.34
     },
     {
-      "start": 76.107,
-      "end": 78.81
+      "start": 87.69,
+      "end": 90.348
     },
     {
-      "start": 78.81,
-      "end": 83.583
+      "start": 90.698,
+      "end": 96.41
     },
     {
-      "start": 83.583,
-      "end": 91.028
+      "start": 96.76,
+      "end": 105.742
     },
     {
-      "start": 91.028,
-      "end": 94.343
+      "start": 106.092,
+      "end": 109.857
     },
     {
-      "start": 94.343,
-      "end": 99.433
+      "start": 110.207,
+      "end": 116.013
     },
     {
-      "start": 99.433,
-      "end": 105.305
+      "start": 116.363,
+      "end": 123.682
     },
     {
-      "start": 105.305,
-      "end": 111.71
+      "start": 124.032,
+      "end": 131.807
     },
     {
-      "start": 111.71,
-      "end": 114.901
+      "start": 132.157,
+      "end": 135.65
     },
     {
-      "start": 114.901,
-      "end": 121.007
+      "start": 136,
+      "end": 143.265
     },
     {
-      "start": 121.007,
-      "end": 126.611
+      "start": 143.615,
+      "end": 150.416
     },
     {
-      "start": 126.611,
-      "end": 131.188
+      "start": 150.766,
+      "end": 155.849
     },
     {
-      "start": 131.188,
-      "end": 135.362
+      "start": 156.199,
+      "end": 160.842
     },
     {
-      "start": 135.362,
-      "end": 140.555
+      "start": 161.192,
+      "end": 167.12
     },
     {
-      "start": 140.555,
-      "end": 143.017
+      "start": 167.47,
+      "end": 169.909
     },
     {
-      "start": 143.017,
-      "end": 150.324
+      "start": 170.259,
+      "end": 179.468
     },
     {
-      "start": 150.324,
-      "end": 157.804958
+      "start": 179.818,
+      "end": 189.29
     }
   ]
 }

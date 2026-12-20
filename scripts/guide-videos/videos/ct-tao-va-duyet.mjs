@@ -34,8 +34,8 @@ export default {
       steps: [
         { chapter: 'Tổ trưởng tạo công tác cho tổ', step: 'Mở trang', caption: 'Ở cột menu bên trái, bấm “Lịch công tác”.', click: { css: '.shell-nav-button', text: 'Lịch công tác' }, waitFor: '.duty-workspace-actions', hold: 1.2 },
         { top: true },
-        { step: 'Tổng quan', caption: 'Tổ trưởng, tổ phó và Văn thư thấy hai nút ở góc phải: “Import Excel” và “+ Tạo công tác”.', highlight: '.duty-workspace-actions', hold: 5 },
-        { clear: true, step: 'Bước 1', caption: 'Bấm “+ Tạo công tác”.', click: headAction('Tạo công tác'), waitFor: form, hold: 1.5 },
+        { step: 'Tổng quan', caption: 'Tổ trưởng, tổ phó và Văn thư thấy hai nút ở góc phải: “Import Excel” và nút tạo lịch (“+ Tạo lịch cho tổ” hoặc “+ Tạo lịch công tác chung”).', highlight: '.duty-workspace-actions', hold: 5 },
+        { clear: true, step: 'Bước 1', caption: 'Bấm “+ Tạo lịch cho tổ”.', click: headAction('Tạo lịch'), waitFor: form, hold: 1.5 },
         { caption: 'Nhập “Tên công tác” và “Nội dung công tác”.', type: textInput(0), text: 'Họp tổ Toán – Tin tháng 11' },
         { type: textArea(0), text: 'Phân công ra đề kiểm tra giữa kỳ I' },
         { step: 'Bước 2', caption: 'Chọn “Từ ngày” và “Đến ngày” kèm giờ. Công tác cả ngày thì tích “Cả ngày”.', fill: when(0), value: '2026-10-27T14:00' },

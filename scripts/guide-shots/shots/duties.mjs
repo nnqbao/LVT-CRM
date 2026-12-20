@@ -46,11 +46,11 @@ export default [
     width: 390,
     height: 844,
     actions: [
-      { click: { css: '.report-mode-switch button', text: 'List', exact: true }, after: 500 },
+      { click: { css: '.report-mode-switch button', text: 'Danh sách', exact: true }, after: 500 },
       { scrollTo: '.report-mode-switch', offset: -90 },
     ],
     callouts: [
-      { n: 1, target: { css: '.report-mode-switch button', text: 'List', exact: true }, pos: 'right', dx: 210 },
+      { n: 1, target: { css: '.report-mode-switch button', text: 'Danh sách', exact: true }, pos: 'right', dx: 210 },
       { n: 2, target: { css: '.duty-modern-card', nth: 0 }, pos: 'tr', dx: -14 },
       { n: 3, target: { css: '.personal-reminder-panel', nth: 0 }, pos: 'left', dx: 22 },
     ],
@@ -75,7 +75,7 @@ export default [
     path: '/cong-tac',
     callouts: [
       { n: 1, target: { css: '.duty-workspace-actions button', text: 'Import Excel' }, pos: 'bottom' },
-      { n: 2, target: { css: '.duty-workspace-actions button', text: 'Tạo công tác' }, pos: 'bottom' },
+      { n: 2, target: { css: '.duty-workspace-actions button', text: 'Tạo lịch' }, pos: 'bottom' },
     ],
     clip: workspace,
     maxHeight: 330,

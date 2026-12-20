@@ -39,11 +39,26 @@ test('Công việc: assigned work is "Việc được giao"; "Việc của tôi"
   const views = read('src/work/WorkViews.jsx');
   assert.match(views, /<DutyListHeading>Việc được giao<\/DutyListHeading>/);
   assert.doesNotMatch(views, /<DutyListHeading>Việc của tôi<\/DutyListHeading>/);
-  assert.match(read('src/work/PersonalTodosView.jsx'), /<h2>Việc của tôi<\/h2>/);
+  assert.match(read('src/work/PersonalTodosView.jsx'), /title = 'Việc của tôi'[\s\S]*<h2>\{title\}<\/h2>/);
 });
 
 test('Công việc error messages say "việc", never the English "task"', () => {
   const messages = read('src/lib/appErrorMessage.js');
   assert.match(messages, /WORK_COMPLETION_NOT_PENDING: 'Việc này không còn ở trạng thái chờ duyệt hoàn thành\.'/);
   assert.doesNotMatch(messages, /: '[^'\n]*\b[Tt]ask\b/);
+});
+
+test('Tổ IT report: lịch riêng (owner only), labels, toàn màn hình, nhân sự thu gọn, chọn khối, quên mật khẩu', () => {
+  const main = read('src/main.jsx');
+  assert.equal((main.match(/<PersonalScheduleSection \/>/g) || []).length, 2, 'personal tab of văn thư and of everyone else');
+  assert.match(main, /createLabel="Tạo lịch công tác chung"/);
+  assert.match(main, /createLabel="Tạo lịch cho tổ"/);
+  assert.doesNotMatch(main, /Quên mật khẩu: liên hệ Administrator/);
+  const section = read('src/duties/PersonalScheduleSection.jsx');
+  assert.match(section, /<PersonalTodosView/, 'same owner-only data as Việc của tôi');
+  const reports = read('src/reports/DutyReportsView.jsx');
+  assert.match(reports, /\['list', 'Danh sách'\]/);
+  assert.match(reports, /Toàn màn hình/);
+  assert.match(reports, /const PARTICIPANTS_SHOWN = 8;/);
+  assert.match(read('src/homeroom/HomeroomOverview.jsx'), /aria-label="Chọn khối"/);
 });
