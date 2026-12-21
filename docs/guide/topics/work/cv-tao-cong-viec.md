@@ -1,11 +1,11 @@
 ---
 id: cv-tao-cong-viec
-title: Tổ trưởng, tổ phó, Ban Giám hiệu giao việc cho cấp dưới
+title: Tổ trưởng, tổ phó, trưởng / phó phòng, Ban Giám hiệu giao việc cho cấp dưới
 menu: Công việc → Việc tôi tạo
-roles: Tổ phó, Tổ trưởng (2–3 sao), Phó Hiệu trưởng, Hiệu trưởng (4–5 sao)
-keywords: tao cong viec, giao viec, phan cong, to chuyen mon, ca nhan, cap duoi, giao ngay
+roles: Tổ phó, Tổ trưởng (2–3 sao), Trưởng phòng, Phó phòng, Phó Hiệu trưởng, Hiệu trưởng (4–5 sao)
+keywords: tao cong viec, giao viec, phan cong, to chuyen mon, ca nhan, cap duoi, giao ngay, phong ban, truong phong
 ---
-Giao việc cho người cấp thấp hơn; công việc đến tay người nhận **ngay**, không cần duyệt.
+Giao việc cho người cấp thấp hơn; công việc đến tay người nhận **ngay**, không cần duyệt. **Trưởng phòng** giao được cho mọi thành viên khác của phòng ban, **Phó phòng** cho thành viên không phải trưởng / phó phòng (chọn ở **+ Cá nhân**).
 
 @video(cv-cong-viec "Tổ trưởng giao việc")
 

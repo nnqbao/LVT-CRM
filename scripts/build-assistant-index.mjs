@@ -24,7 +24,7 @@ function audienceOf(roles) {
   if (/giáo viên/.test(r) && !/giáo viên bán trú/.test(r)) out.add('teacher');
   if (/gvcn/.test(r)) out.add('gvcn');
   if (/giám thị/.test(r)) out.add('supervisor');
-  if (/tổ trưởng|tổ phó|người tạo công việc/.test(r)) out.add('leader');
+  if (/tổ trưởng|tổ phó|trưởng phòng|phó phòng|người tạo công việc/.test(r)) out.add('leader');
   if (/ban giám hiệu|hiệu trưởng|người tạo công việc/.test(r)) out.add('bgh');
   if (/văn thư|moderator|người tạo công việc/.test(r)) out.add('ops');
   if (/administrator/.test(r)) out.add('admin');

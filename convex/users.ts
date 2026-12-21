@@ -195,6 +195,10 @@ export const sessionContext = query({
       hasSharedRegister: (await sharedEntryIdsFor(ctx, user)).size > 0,
       // Thiết lập AI (convex/ai.ts re-checks): Super Admin emails only.
       canSeeAiSettings: canSeeAiSettings(user),
+      // Trưởng / Phó phòng of an active Phòng ban (convex/work.ts loadUnitLeads re-checks for assigning work).
+      isUnitLeader: (await ctx.db.query("units").collect()).some(
+        (unit) => unit.active && (unit.headUserId === String(user._id) || (unit.deputyUserIds || []).includes(String(user._id))),
+      ),
       // Hồ sơ công khai (convex/publicRecords.ts re-checks): văn thư write, every staff member reads.
       canReadRecords: canReadRecords(user),
       canWriteRecords: canWriteRecords(user),

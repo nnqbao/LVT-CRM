@@ -115,12 +115,13 @@ function tokens(text) {
  * Who is asking (góp ý 2026-12-21: a giáo viên asking "làm sao tạo công việc" wants Việc của tôi, not the
  * tổ trưởng guide): the audience tags a topic must share to come first.
  */
-export function personaTags({ role = '', level = 0, boarding = false, superAdmin = false } = {}) {
+export function personaTags({ role = '', level = 0, boarding = false, superAdmin = false, unitLeader = false } = {}) {
   const tags = new Set(['everyone', 'teacher']);
   if (role === 'admin') ['admin', 'ops'].forEach((t) => tags.add(t));
   if (role === 'moderator') tags.add('ops');
   if (role === 'user' && level >= 4) tags.add('bgh');
-  if (role === 'user' && (level === 2 || level === 3)) tags.add('leader');
+  // Trưởng / Phó phòng assign work like tổ trưởng / tổ phó (owner 2026-12-21).
+  if (role === 'user' && (level === 2 || level === 3 || unitLeader)) tags.add('leader');
   if (boarding) tags.add('boarding');
   if (superAdmin) tags.add('superadmin');
   return tags;

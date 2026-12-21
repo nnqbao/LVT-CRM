@@ -688,6 +688,7 @@ function AppShell({ session }) {
           level: Number(session.position?.level) || 0,
           boarding: ['boarding_staff', 'boarding_manager'].includes(menuAccess?.boarding),
           superAdmin: Boolean(session.canSeeAiSettings),
+          unitLeader: Boolean(session.isUnitLeader),
         }}
       />
     </div>
