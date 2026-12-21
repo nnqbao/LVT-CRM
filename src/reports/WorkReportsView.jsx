@@ -272,7 +272,7 @@ export default function WorkReportsView() {
   }, [data?.people]);
 
   return <section className="duty-reports-view work-reports-view">
-    {data === undefined ? <div className="report-loading"><span /><p>Đang dựng lịch công việc và công tác…</p></div> : <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}`}>
+    {data === undefined ? <div className="report-loading"><span /><p>Đang dựng lịch công việc và công tác…</p></div> : <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}${data.people.length > 1 ? '' : ' only-self'}`}>
       <aside className="report-people-panel">
         <div className="report-panel-heading"><span>Nhân sự</span><strong>{data.people.length}</strong></div>
         <p>{data.people.length > 1 ? 'Chọn một người để xem công việc và công tác.' : 'Công việc và công tác của bạn.'}</p>

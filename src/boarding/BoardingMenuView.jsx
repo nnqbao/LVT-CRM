@@ -141,7 +141,7 @@ export default function BoardingMenuView() {
 
       {mode === 'month' ? (
         <div className="bt-table-wrap">
-          <table className="bt-table bt-menu-month">
+          <table className="bt-table bt-keep-first bt-menu-month">
             <thead>
               <tr><th>Ngày</th><th>{MENU_LABELS.normal}</th><th>{MENU_LABELS.buddhist}</th><th>{MENU_LABELS.catholic}</th><th>Tráng miệng</th>{data.canEdit ? <th aria-label="Thao tác" /> : null}</tr>
             </thead>
@@ -231,13 +231,13 @@ export default function BoardingMenuView() {
         >
           {importing.rows.length ? (
             <div className="bt-table-wrap">
-              <table className="bt-table">
+              <table className="bt-table bt-keep-first">
                 <thead><tr><th>Ngày</th><th>{MENU_LABELS.normal}</th><th>{MENU_LABELS.buddhist}</th><th>{MENU_LABELS.catholic}</th><th>Tráng miệng</th></tr></thead>
                 <tbody>
                   {importing.rows.slice(0, 40).map((row) => (
                     <tr key={row.date}>
-                      <td>{weekdayOf(row.date)} {formatVnDate(row.date)}</td>
-                      <td>{row.normal}</td><td>{row.buddhist}</td><td>{row.catholic}</td><td>{row.dessert}</td>
+                      <td><strong>{weekdayOf(row.date)} {formatVnDate(row.date)}</strong></td>
+                      <td data-label={MENU_LABELS.normal}>{row.normal}</td><td data-label={MENU_LABELS.buddhist}>{row.buddhist}</td><td data-label={MENU_LABELS.catholic}>{row.catholic}</td><td data-label="Tráng miệng">{row.dessert}</td>
                     </tr>
                   ))}
                 </tbody>

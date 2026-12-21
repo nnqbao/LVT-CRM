@@ -134,9 +134,9 @@
 .bt-modal-backdrop { z-index: 40; }
 .bt-modal { width: min(100%, 560px); border-radius: 16px; }
 .bt-modal-wide { width: min(100%, 920px); }
-.bt-modal-form { display: grid; gap: 12px; }
+.bt-modal-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .bt-modal-form .work-modal-actions { margin-top: 4px; }
-.bt-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.bt-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
 .bt-field legend { margin-bottom: 6px; padding: 0; }
 .bt-field small { font-weight: 400; }
 .bt-radio-row { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 600; }
@@ -207,7 +207,7 @@
   .bt-table td:first-child { display: none; }
   .bt-table td[data-label]::before { content: attr(data-label) ": "; color: var(--lvt-muted); font-size: 13px; font-weight: 600; }
   .bt-table td[data-label] small { display: inline; margin-left: 6px; }
-  .bt-table-compact td:first-child { display: block; }
+  .bt-table-compact td:first-child, .bt-keep-first td:first-child { display: block; }
   .bt-row-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px !important; }
   .bt-toolbar-actions { width: 100%; }
   .bt-toolbar-actions > * { flex: 1 1 auto; }

@@ -31,6 +31,7 @@ export default function DutyScheduleTable({
       <OfficialDutyHeader title={title} />
       {draft ? <p className="lct-draft-mark">{SHARED_SCHEDULE_DRAFT_MARK}</p> : null}
       {/* On phones the sheet scrolls sideways inside this box; the Ngày column stays pinned. */}
+      {hideParticipants ? null : <p className="lct-swipe-hint" aria-hidden="true">Vuốt bảng sang trái để xem Địa điểm, Thành phần →</p>}
       <div className="lct-table-scroll">
       <table className={hideParticipants ? 'lct-table no-participants' : 'lct-table'}>
         <colgroup>

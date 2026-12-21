@@ -132,14 +132,14 @@ export default function BoardingDayList() {
 
           {data.byClass.length ? (
             <div className="bt-table-wrap">
-              <table className="bt-table">
+              <table className="bt-table bt-keep-first">
                 <thead>
                   <tr><th>Phòng</th><th>Lớp bán trú</th><th>Sĩ số</th><th>Báo nghỉ</th><th>Suất ăn</th><th>Chay</th><th>Vắng cuối buổi</th></tr>
                 </thead>
                 <tbody>
                   {data.byClass.map((c) => (
                     <tr key={c.classId} className={c.absent ? 'has-absent' : ''}>
-                      <td>{c.room || '—'}</td>
+                      <td data-label="Phòng">{c.room || '—'}</td>
                       <td>{c.className}{c.staff.length ? <small>{c.staff.join(', ')}</small> : null}</td>
                       <td data-label="Sĩ số">{c.members}</td>
                       <td data-label="Báo nghỉ">{c.cancelled}</td>

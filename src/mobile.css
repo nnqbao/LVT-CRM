@@ -1,0 +1,91 @@
+/*
+ * Điện thoại (rà soát 2026-12-22, trước buổi tập huấn toàn trường). Loaded last so it wins over the
+ * component styles. Desktop is untouched except the hidden-by-default helpers at the top.
+ */
+.lct-swipe-hint { display: none; }
+
+/* Clicky never sits over a dialog, the help panel or the open menu. */
+body:has(.work-modal-backdrop, .pr-modal-backdrop, .chat-dialog-backdrop, .duty-edit-backdrop, .boarding-modal-backdrop, .hr-modal-backdrop, .ds-modal-backdrop, .avatar-crop-backdrop, .page-help-backdrop, .work-file-preview-backdrop) .lvt-bot,
+html.mobile-nav-open .lvt-bot { display: none; }
+
+/* Bán trú → Phân công: checkbox rows inherited the 42px form-field height and margins. */
+.bt-field .bt-check-list label { margin: 0; }
+.bt-field .bt-check-list input[type="checkbox"] { width: 18px; min-height: 0; height: 18px; margin: 0; padding: 0; }
+
+@media (max-width: 680px) {
+  /* iOS Safari zooms the whole page when a focused field is smaller than 16px. */
+  #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  #root select,
+  #root textarea,
+  #root [contenteditable="true"] { font-size: 16px; }
+
+  /* Closed off-canvas menu must not cast its shadow on the page edge. */
+  .shell-sidebar:not(.is-open) { box-shadow: none; }
+
+  /* Header: one line for the page name, full-size menu button. */
+  .shell-header { align-items: center; gap: 8px; padding: 10px 12px; }
+  .shell-header .eyebrow { display: none; }
+  .shell-header .mobile-menu { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 24px; }
+  .shell-title { flex: 1; min-width: 0; }
+  .shell-title-row { gap: 8px; min-width: 0; }
+  .shell-header h1 { min-width: 0; font-size: 18px; line-height: 1.2; }
+  .header-user { flex: none; gap: 8px; }
+
+  /* Room under the last card so Clicky never hides the final button. */
+  .shell-main { padding-bottom: 76px; }
+  .shell-main:has(.chat-hub) { padding-bottom: 0; }
+  .lvt-bot-toggle { width: 48px; height: 48px; }
+  .lvt-bot-toggle img { width: 34px; }
+  .lvt-bot.is-open { right: 8px; bottom: 8px; left: 8px; }
+  .lvt-bot.is-open .lvt-bot-toggle { display: none; }
+  .lvt-bot-panel { width: 100%; height: min(600px, calc(100dvh - 16px)); }
+  .lvt-bot-panel header button { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
+  .lvt-bot-suggest button { min-height: 38px; font-size: 14px; }
+
+  /* Comfortable taps. */
+  .bt-row-actions button, .bt-class-actions button, .rg-actions button,
+  .report-period-nav button, .report-mode-switch button, .report-panel-toggle, .report-fullscreen-toggle,
+  .bt-mode-switch button, .pr-mini-button, .todo-approver-toggle { min-height: 40px; }
+  .report-mode-switch button { padding-inline: 4px; font-size: 13px; white-space: nowrap; }
+  .lct-period-nav button { min-width: 42px; min-height: 42px; }
+  .work-modal-close { width: 40px; height: 40px; }
+
+  /* Tabs: two even columns / one swipeable line instead of squeezed, uneven rows. */
+  .duty-list-toolbar .work-list-tabs, .work-list-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .work-list-tabs button { min-height: 44px; padding: 4px; line-height: 1.2; white-space: normal; }
+  .rg-tabs { display: flex; justify-self: stretch; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .rg-tabs button { flex: none; padding: 8px 14px; white-space: nowrap; }
+
+  /* Lịch công tác. */
+  .lct-swipe-hint { display: block; margin: 0 0 6px; color: var(--lvt-teal-text); font-family: "Montserrat Variable", Montserrat, sans-serif; font-size: 13px; font-weight: 700; text-align: right; }
+  .lct-table.no-participants { min-width: 0; }
+
+  /* Báo cáo: a teacher who only sees themself does not need the Nhân sự picker. */
+  .report-workspace.only-self .report-people-panel,
+  .report-workspace.only-self .report-panel-toggle { display: none; }
+
+  /* Bán trú. */
+  .bt-table td.bt-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bt-check-list label { grid-template-columns: auto minmax(0, 1fr); min-height: 44px; }
+  .bt-check-list label small { grid-column: 2; overflow-wrap: anywhere; }
+  .bt-allergy-banner > summary { flex-wrap: nowrap; }
+  .bt-allergy-banner h4 { flex: 1; min-width: 0; }
+  .bt-allergy-toggle-hint { display: none; }
+  .bt-allergy-banner ul { grid-template-columns: minmax(0, 1fr); }
+  .bt-file-button { justify-content: center; }
+  .bt-inline-field input { min-height: 42px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); font-family: inherit; }
+
+  /* Sổ văn bản, Hồ sơ công khai. */
+  .rg-share-list label { min-height: 40px; }
+
+  /* Dialog buttons: easy to hit, always inside the dialog. */
+  .work-modal { max-width: 100%; }
+  .work-modal-actions button { min-height: 44px; }
+}
+
+@media (max-width: 800px) {
+  /* Trao đổi: Clicky covered Gửi, and a long group name squeezed the back button to 7px. */
+  .lvt-bot.on-chat-page { display: none; }
+  .chat-thread-head .chat-back-button { flex: none; width: 44px; height: 44px; font-size: 24px; }
+  .chat-thread-head > div:not(.chat-thread-actions) { flex: 1; min-width: 0; }
+}

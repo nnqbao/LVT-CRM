@@ -100,6 +100,8 @@ import {
   postToApp,
   requestAppHandoff,
 } from './lib/appBridge';
+// Last: phone rules override the component styles above.
+import './mobile.css';
 
 const configuredConvexUrl = import.meta.env.VITE_CONVEX_URL;
 // thcslevantam.ai.vn is the official domain; lvt.vscgroup.io.vn stays for app builds and the passkey RP id.
@@ -683,6 +685,7 @@ function AppShell({ session }) {
       </main>
       {/* Trợ lý (góp ý tập huấn 2026-12-21): rule-based, never AI. */}
       <AssistantWidget
+        onChatPage={active === 'chat'}
         persona={{
           role: user.role,
           level: Number(session.position?.level) || 0,

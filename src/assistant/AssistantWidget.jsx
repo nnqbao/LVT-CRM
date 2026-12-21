@@ -24,7 +24,7 @@ const wdm = (ymd) => `${WEEKDAYS[new Date(`${ymd}T00:00:00Z`).getUTCDay()]} ${dm
  * Trợ lý (góp ý tập huấn 2026-12-21): a small chat at the bottom right. Answers come from rules and the
  * person's own data (assistant.myDay, work.listMine) or the user guide — never from AI, so it costs nothing.
  */
-export default function AssistantWidget({ persona = {} }) {
+export default function AssistantWidget({ persona = {}, onChatPage = false }) {
   const convex = useConvex();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -184,7 +184,7 @@ export default function AssistantWidget({ persona = {} }) {
   };
 
   return (
-    <div className={`lvt-bot${open ? ' is-open' : ''}`}>
+    <div className={`lvt-bot${open ? ' is-open' : ''}${onChatPage ? ' on-chat-page' : ''}`}>
       {open ? (
         <section className="lvt-bot-panel" role="dialog" aria-label="Trợ lý Lê Văn Tám DMS">
           <header>
