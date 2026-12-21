@@ -9,12 +9,12 @@ Duyệt lịch tuần Văn thư đã nộp, hoặc sửa ngay một công tác m
 
 @video(ct-tao-va-duyet "Ban Giám hiệu duyệt lịch tuần")
 
-1. Mở **Lịch công tác chung**. Tuần chờ duyệt có nhãn **Chờ duyệt** [[1]].
+1. Mở **Lịch công tác chung** (tab có số đỏ khi đang có lịch chờ duyệt). Khung **Lịch công tác chờ bạn duyệt** ở đầu màn hình liệt kê mọi tuần Văn thư đã nộp [[1]]; bấm **Xem và duyệt** để mở tuần đó.
 2. Xem các thay đổi **Thêm / Sửa** [[2]] và các dòng tô vàng trong bảng [[5]].
 3. Bấm **Duyệt lịch tuần** [[3]] — giáo viên thấy lịch và nhận thông báo ngay.
 4. Hoặc bấm **Trả lại** [[4]], ghi lý do để Văn thư sửa.
 
-![BGH duyệt tuần: 1 Chờ duyệt, 2 thay đổi, 3 Duyệt lịch tuần, 4 Trả lại, 5 dòng thay đổi](ct-bgh-duyet)
+![BGH duyệt tuần: 1 Lịch công tác chờ bạn duyệt, 2 thay đổi, 3 Duyệt lịch tuần, 4 Trả lại, 5 dòng thay đổi](ct-bgh-duyet)
 
 #### Sửa trực tiếp một công tác
 1. Bấm vào nội dung công tác hoặc biểu tượng bút ở dòng đó.

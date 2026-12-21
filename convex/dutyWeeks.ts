@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { dutyPushRecipientIds } from "./assignmentPolicy";
 import { isStaffDirectoryUser } from "./lib";
 import {
@@ -63,6 +63,37 @@ async function writeRecord(ctx: any, weekStart: string, record: any, patch: Reco
 async function audit(ctx: any, actorUserId: string, action: string, details: Record<string, unknown>, at: number) {
   await ctx.db.insert("auditLogs", { actorUserId, action, details: JSON.stringify(details), at });
 }
+
+/**
+ * Weeks waiting for Ban Giám hiệu, shown on the Lịch công tác chung screen so a
+ * reviewer does not depend on the bell. Everybody else gets an empty list.
+ */
+export const pendingReview = query({
+  args: {},
+  handler: async (ctx) => {
+    // Never throws: the tab badge renders for every user of the menu.
+    const actor = await requireDutiesAccess(ctx).catch(() => null);
+    if (!actor || !(await isDutyWeekReviewerUser(ctx, actor.user))) return [];
+    const records = await ctx.db
+      .query("dutyWeeks")
+      .withIndex("by_status", (q: any) => q.eq("status", "submitted"))
+      .collect();
+    const weeks = [];
+    for (const record of records.sort((a: any, b: any) => String(a.weekStart).localeCompare(String(b.weekStart)))) {
+      const { summary } = await loadWeek(ctx, String(record.weekStart));
+      if (summary.status !== "submitted") continue;
+      const submitterId = record.submittedBy ? ctx.db.normalizeId("users", String(record.submittedBy)) : null;
+      const submitter = submitterId ? await ctx.db.get(submitterId) : null;
+      weeks.push({
+        weekStart: String(record.weekStart),
+        submittedAt: Number(record.submittedAt) || 0,
+        submittedByName: String((submitter as any)?.name || ""),
+        changeCount: summary.changeCount,
+      });
+    }
+    return weeks;
+  },
+});
 
 /** Văn thư sends the week to BGH. */
 export const submit = mutation({

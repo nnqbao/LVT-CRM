@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import DutyWorkspaceTabs from './DutyWorkspaceTabs';
 import DutyBulkImport from './DutyBulkImport';
 import DutyEditModal, { dutyEditModeFor } from './DutyEditModal';
 import DutyScheduleTable from './DutyScheduleTable';
 import DutyWeekApprovalBar from './DutyWeekApprovalBar';
+import DutyWeekReviewQueue from './DutyWeekReviewQueue';
 import { dutyWeekPill, formatWeekRange, shouldShowUnapprovedNotice } from './dutyWeekApproval.js';
 import {
   buildSharedSchedulePayload,
@@ -40,6 +42,7 @@ export default function SharedDutyScheduleView({ onChooseView, currentUserId = '
       endDate: rangePreview.endIso,
     },
   });
+  const reviewWeeks = useQuery(anyApi.dutyWeeks.pendingReview) || [];
   const events = data?.events || [];
   const viewer = data?.viewer || 'public';
   const weeks = data?.weeks || [];
@@ -110,6 +113,15 @@ export default function SharedDutyScheduleView({ onChooseView, currentUserId = '
           </button>
         </div>
       </div>
+
+      <DutyWeekReviewQueue
+        weeks={reviewWeeks}
+        currentWeekStart={mode === 'week' ? rangePreview.startIso : ''}
+        onOpenWeek={(weekStart) => {
+          setMode('week');
+          setAnchorIso(weekStart);
+        }}
+      />
 
       {data !== undefined && currentWeek ? (
         <DutyWeekApprovalBar week={currentWeek} canSubmit={Boolean(data.canSubmit)} canReview={Boolean(data.canReview)} />

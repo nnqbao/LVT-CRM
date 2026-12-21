@@ -1,3 +1,5 @@
+import { useQuery } from 'convex/react';
+import { anyApi } from 'convex/server';
 import {
   LCT_ISSUING_AUTHORITY,
   LCT_NATIONAL_MOTTO_SUB,
@@ -35,6 +37,8 @@ export default function DutyWorkspaceTabs({ view, onChoose, canCreate = false, o
 }
 
 function DutyTabList({ view, onChoose }) {
+  // BGH only (empty for everyone else): weeks văn thư submitted and nobody approved yet.
+  const waiting = useQuery(anyApi.dutyWeeks.pendingReview)?.length || 0;
   return (
     <div className="duty-workspace-tabs" role="tablist" aria-label="Lịch công tác">
       <button
@@ -54,6 +58,9 @@ function DutyTabList({ view, onChoose }) {
         onClick={() => onChoose('shared')}
       >
         Lịch công tác chung
+        {waiting ? (
+          <span className="duty-tab-badge" aria-label={`${waiting} lịch tuần chờ duyệt`}>{waiting}</span>
+        ) : null}
       </button>
     </div>
   );

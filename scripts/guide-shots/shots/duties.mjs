@@ -186,7 +186,7 @@ export default [
     path: '/cong-tac/chung',
     height: 900,
     callouts: [
-      { n: 1, target: '.lct-week-pill', pos: 'left' },
+      { n: 1, target: '.lct-review-queue header', pos: 'left' },
       { n: 2, target: '.lct-week-changes', pos: 'left' },
       { n: 3, target: { css: '.lct-week-actions button', text: 'Duyệt lịch tuần' }, pos: 'bottom' },
       { n: 4, target: { css: '.lct-week-actions button', text: 'Trả lại' }, pos: 'bottom' },

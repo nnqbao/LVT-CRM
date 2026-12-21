@@ -210,6 +210,11 @@ export const queries = {
   'duties:sharedSchedule': sharedSchedule,
   'duties:sharedScheduleRevision': (args, ctx) => ({ revision: sharedSchedule(args, ctx).revision }),
   'duties:formOptions': formOptions,
+  // BGH only: the current guide week plus the next one, both waiting.
+  'dutyWeeks:pendingReview': (_args, { persona, state }) => (viewerFor(persona) !== 'reviewer' || (state.weekStatus && state.weekStatus !== 'submitted') ? [] : [
+    { weekStart: WEEK_START, submittedAt: Date.parse('2026-10-20T16:10:00+07:00'), submittedByName: 'Đỗ Thị G', changeCount: 2 },
+    { weekStart: '2026-10-26', submittedAt: Date.parse('2026-10-21T09:05:00+07:00'), submittedByName: 'Đỗ Thị G', changeCount: 6 },
+  ]),
   'duties:listAdmin': () => ({ duties: RAW.map(dutyDoc) }),
   'duties:listMine': (_args, { persona }) => ({ canCreate: [2, 3].includes(level(persona)), duties: RAW.filter((d) => d.createdBy === persona._id).map(dutyDoc) }),
   'duties:reviewerEditContext': (args) => {

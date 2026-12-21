@@ -753,3 +753,31 @@
     outline: none;
   }
 }
+
+/* BGH: weeks waiting for approval (DutyWeekReviewQueue). */
+.lct-review-queue {
+  max-width: 980px;
+  margin: 0 auto 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--lvt-gold);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: var(--lvt-warning-bg);
+  color: var(--lvt-ink);
+}
+.lct-review-queue header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--lvt-warning-text); font-size: 16px; }
+.lct-review-count, .duty-tab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px;
+  background: var(--lvt-danger-text); color: var(--lvt-paper); font-size: 12px; font-weight: 800;
+}
+.duty-tab-badge { margin-left: 6px; vertical-align: middle; }
+.lct-review-queue ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lct-review-queue li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 8px 10px; border-radius: 10px; background: var(--lvt-paper);
+}
+.lct-review-queue li.is-viewing { outline: 2px solid var(--lvt-gold); }
+.lct-review-queue li div { display: grid; gap: 2px; }
+.lct-review-queue li small { color: var(--lvt-muted); font-size: 13px; }
+.lct-review-viewing { color: var(--lvt-warning-text); font-size: 13px; font-weight: 700; }

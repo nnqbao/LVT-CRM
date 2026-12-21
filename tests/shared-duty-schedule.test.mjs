@@ -421,3 +421,14 @@ test('Báo cáo trên điện thoại: thanh công cụ và thẻ Nhân sự dù
   assert.match(css, /\.report-calendar-toolbar \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\.report-people-group \{ flex: 0 0 100%;/);
 });
+
+test('Lịch công tác chung: BGH sees every submitted week on the screen, not only in the bell', () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const server = read('convex/dutyWeeks.ts');
+  assert.match(server, /export const pendingReview = query/);
+  assert.match(server, /if \(!actor \|\| !\(await isDutyWeekReviewerUser\(ctx, actor\.user\)\)\) return \[\];/, 'non-reviewers get nothing, never an error');
+  assert.match(server, /summary\.status !== "submitted"/, 'a week reopened by an edit drops out');
+  const view = read('src/duties/SharedDutyScheduleView.jsx');
+  assert.match(view, /<DutyWeekReviewQueue/);
+  assert.match(read('src/duties/DutyWorkspaceTabs.jsx'), /duty-tab-badge/);
+});
