@@ -22,6 +22,14 @@
   --lvt-warning-text: #7a4b07;
   --lvt-warning-bg: #fff3c8;
   --lvt-info-bg: #e4eef8;
+  --lvt-src-personal: #6b3fa0;
+  --lvt-src-personal-bg: #f3ecfb;
+  --lvt-src-school: #1f5586;
+  --lvt-src-school-bg: #e4eef8;
+  --lvt-src-department: #0e7363;
+  --lvt-src-department-bg: #e3f5f0;
+  --lvt-src-unit: #9a4a00;
+  --lvt-src-unit-bg: #fdeedd;
   --lvt-hero: radial-gradient(circle at 80% 0%, rgba(230, 167, 66, .31), transparent 27%), linear-gradient(120deg, #102a51 0%, #165273 57%, #127c79 120%);
   font-family: "Montserrat Variable", "Montserrat", ui-sans-serif, system-ui, sans-serif;
   color: var(--lvt-ink);

@@ -10,7 +10,8 @@ import './sharedDutySchedule.css';
 
 /**
  * Page head for both Lịch công tác tabs: tabs on the left, page-level actions
- * (Import Excel, + Tạo công tác) on the right. Actions are not part of any tab.
+ * on the right. Lịch công tác cá nhân only creates the viewer's own private item; Lịch công tác chung is where
+ * văn thư, tổ trưởng and trưởng phòng ban create for other people (owner 2026-12-22).
  * `canCreate` is a UX hint only; duties.create / dutyImport re-check on the server.
  */
 export default function DutyWorkspaceTabs({ view, onChoose, canCreate = false, onCreate = null, onImport = null, createLabel = 'Tạo công tác', createHint = '' }) {

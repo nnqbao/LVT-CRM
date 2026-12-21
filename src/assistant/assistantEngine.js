@@ -81,7 +81,7 @@ export function workStatusOf(text) {
 }
 
 /**
- * Intent of a question: greeting / thanks / menu / fault / duty / work / todo / day (everything of a
+ * Intent of a question: greeting / thanks / boarding_absent / menu / fault / duty / work / todo / day (everything of a
  * day) / help (how to use a menu) / unknown. Data intents win unless it reads as "how do I…".
  */
 export function detectIntent(text) {
@@ -90,6 +90,8 @@ export function detectIntent(text) {
   if (t.length <= 20 && has(t, / (xin chao|chao|hello|hi|alo) /)) return 'greeting';
   if (has(t, / (cam on|thank) /)) return 'thanks';
   if (has(t, / (ban la ai|ten gi|ban ten|ai vay|tro ly) /)) return 'about';
+  // "Có bao nhiêu học sinh không ăn hôm nay / hôm qua?" → Báo cáo Bán trú (điểm danh cuối buổi).
+  if (!has(t, HOW_TO) && (has(t, / (khong|ko|k|hong|chua|nghi|bo) an /) || (has(t, / (vang|nghi) /) && has(t, / (ban tru|hoc sinh|bao nhieu ban|ban nao|em nao) /)))) return 'boarding_absent';
   // "Có việc nào đang chờ duyệt / quá hạn / đã duyệt không?" → count by status (not the how-to guide).
   const status = workStatusOf(t);
   if (status && !has(t, HOW_TO)) return `work_${status}`;

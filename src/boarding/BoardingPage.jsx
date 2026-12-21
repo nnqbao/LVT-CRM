@@ -24,6 +24,7 @@ export default function BoardingPage({ canManage = false, isNanny = false }) {
   const [schoolYearId, setSchoolYearId] = useState('');
   const overview = useQuery(anyApi.boardingMeals.overview, role ? (schoolYearId ? { schoolYearId } : {}) : 'skip');
   const [tab, setTab] = useState('');
+  const [editPeriodId, setEditPeriodId] = useState('');
   const tabRefs = useRef({});
   if (role === undefined || evalAccess === undefined) return <div className="boarding-page"><p className="bt-muted">Đang tải…</p></div>;
   const tabs = [
@@ -68,7 +69,10 @@ export default function BoardingPage({ canManage = false, isNanny = false }) {
             aria-selected={active === id}
             aria-controls={`boarding-panel-${id}`}
             tabIndex={active === id ? 0 : -1}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setEditPeriodId('');
+              setTab(id);
+            }}
           >
             {label}
           </button>
@@ -80,8 +84,15 @@ export default function BoardingPage({ canManage = false, isNanny = false }) {
         {active === 'menu' ? <BoardingMenuView /> : null}
         {active === 'eval' ? <BoardingEvalView /> : null}
         {active === 'fasting' ? <FastingCalendarView schoolYearId={yearId} canManage={role === 'manager'} /> : null}
-        {active === 'periods' ? <BoardingManagement /> : null}
-        {active === 'participants' ? <BoardingReportsView /> : null}
+        {active === 'periods' ? <BoardingManagement openPeriodId={editPeriodId} /> : null}
+        {active === 'participants' ? (
+          <BoardingReportsView
+            onEditPeriod={canManage ? (id) => {
+              setEditPeriodId(id);
+              setTab('periods');
+            } : null}
+          />
+        ) : null}
       </div>
     </div>
   );

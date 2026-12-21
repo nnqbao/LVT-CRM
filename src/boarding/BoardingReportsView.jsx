@@ -8,7 +8,8 @@ function periodLabel(period) {
   return period ? boardingPeriodLabel(period) : 'Chưa có kỳ bán trú';
 }
 
-export default function BoardingReportsView() {
+/** Read-only list. `onEditPeriod` (admin/mod only) opens that period in Kỳ bán trú, where teachers are picked. */
+export default function BoardingReportsView({ onEditPeriod = null }) {
   const [selectedPeriodId, setSelectedPeriodId] = useState('');
   const data = useQuery(
     anyApi.boarding.report,
@@ -69,7 +70,13 @@ export default function BoardingReportsView() {
               <i>◇</i>
               <span><strong>{groups.length}</strong><small>Tổ chuyên môn</small></span>
             </div>
-            <p>Danh sách do quản trị viên thiết lập trong menu Bán trú.</p>
+            {onEditPeriod ? (
+              <button type="button" className="boarding-add-button" onClick={() => onEditPeriod(selectedPeriod._id)}>
+                <span>＋</span> Thêm / bớt giáo viên
+              </button>
+            ) : (
+              <p>Danh sách do quản trị viên thiết lập trong menu Bán trú.</p>
+            )}
           </div>
 
           {groups.length ? (

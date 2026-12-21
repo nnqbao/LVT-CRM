@@ -206,6 +206,7 @@ export function buildSharedScheduleRows(mode, anchorIso, events) {
         canChat: false,
         edited: false,
         approvalChange: null,
+        sourceKind: null,
       });
       continue;
     }
@@ -225,6 +226,7 @@ export function buildSharedScheduleRows(mode, anchorIso, events) {
         canChat: event.canChat !== false,
         edited: isEditedDuty(event),
         approvalChange: event.approvalChange || null,
+        sourceKind: event.sourceKind || null,
       });
     });
   }

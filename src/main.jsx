@@ -10,8 +10,9 @@ import WorkReportsView from './reports/WorkReportsView';
 import DutyReportsView from './reports/DutyReportsView';
 import SharedDutyScheduleView from './duties/SharedDutyScheduleView';
 import { isDutyWeekNotification } from './duties/dutyWeekApproval.js';
-import DutyWorkspaceTabs from './duties/DutyWorkspaceTabs';
-import PersonalScheduleSection from './duties/PersonalScheduleSection';
+import { PersonalScheduleHead } from './duties/PersonalScheduleSection';
+import { dutyCreateCopy } from './duties/dutySource.js';
+import { fromIsoDate, startOfWeekMonday, toIsoDate as toDutyIsoDate } from './duties/sharedDutySchedule.js';
 import WorkHub from './work/WorkHub';
 import DocumentTypeSettings from './settings/DocumentTypeSettings';
 import SchoolYearSettings from './settings/SchoolYearSettings';
@@ -45,7 +46,8 @@ import RegisterPage from './register/RegisterPage.jsx';
 import RecordsPage from './register/RecordsPage.jsx';
 import FeedbackPublicPage from './feedback/FeedbackPublicPage.jsx';
 import { isPublicFeedbackPath } from './feedback/feedbackRoute.js';
-import BoardingReportsView from './boarding/BoardingReportsView.jsx';
+import UpdateBanner from './lib/UpdateBanner.jsx';
+import BoardingTodayReport from './boarding/BoardingTodayReport.jsx';
 import { parseDutyPath } from './duties/dutyRoutes';
 import AccountDeletionPage from './privacy/AccountDeletionPage';
 import PrivacyPolicyPage from './privacy/PrivacyPolicyPage';
@@ -68,7 +70,6 @@ import { OwnAvatarProvider } from './profile/useOwnAvatar.jsx';
 import { ChatAutoOpenProvider } from './lib/chatAutoOpen.jsx';
 import './management/managementTheme.css';
 import './duties/duties.css';
-import DutyBulkImport from './duties/DutyBulkImport';
 import DutyChangeHistory from './duties/DutyChangeHistory';
 import DutyCreatePreview from './duties/DutyCreatePreview';
 import ConfirmActionModal, { EditActionConfirm } from './lib/ConfirmActionModal';
@@ -198,6 +199,8 @@ function AppShell({ session }) {
   const { signOut } = useAuthActions();
   const { user, isAdmin, isModerator, isOperationalManager, menuAccess } = session;
   const canManageOperations = Boolean(isOperationalManager || isAdmin || isModerator);
+  // A công tác just created: Lịch công tác chung opens at its week with the confirmation.
+  const [createdDuty, setCreatedDuty] = useState(null);
   // UX hint for the Lịch công tác page actions; duties.create re-checks on the server.
   const canCreateDuties = canManageOperations || Boolean(session.canCreateDuties);
   const workBadge = useQuery(anyApi.work.badge, canManageOperations || menuAccess?.work !== 'hidden' ? {} : 'skip');
@@ -222,7 +225,8 @@ function AppShell({ session }) {
     [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.hasSharedRegister, session.canReadRecords, session.canSeeAiSettings],
   );
   const canUseChat = visiblePrimaryMenus.some(([id]) => id === 'chat');
-  const canSeeBoarding = visiblePrimaryMenus.some(([id]) => id === 'boarding');
+  // Báo cáo → Bán trú: whoever has the Bán trú menu, plus Ban giám hiệu (boardingMeals.dayReport re-checks).
+  const canSeeBoardingReport = visiblePrimaryMenus.some(([id]) => id === 'boarding') || Boolean(session.isDutyReviewer);
   const sidebarPrimaryMenus = useMemo(
     () => visiblePrimaryMenus.filter(([id]) => isSidebarPrimaryMenu(id)),
     [visiblePrimaryMenus],
@@ -371,6 +375,7 @@ function AppShell({ session }) {
     // Closing the editor returns to whichever sheet opened it (cá nhân or chung).
     const view = requestedView === 'back' ? dutyListViewRef.current : requestedView;
     if (view === 'personal' || view === 'shared') dutyListViewRef.current = view;
+    setCreatedDuty(extra.weekStart ? { weekStart: extra.weekStart, notice: extra.notice, token: Date.now() } : null);
     setActive('duties');
     const pathname = dutiesPathname({ view, dutyId: extra.dutyId });
     setDutyPath(pathname);
@@ -497,7 +502,7 @@ function AppShell({ session }) {
                   <ReportSubmenu
                     active={reportSection}
                     onChoose={chooseReportSection}
-                    showBoarding={canSeeBoarding}
+                    showBoarding={canSeeBoardingReport}
                   />
                 ) : null}
               </React.Fragment>
@@ -581,6 +586,7 @@ function AppShell({ session }) {
             <AccountMenu onChoose={choose} onSignOut={signOutFromMenu} />
           </div>
         </header>
+        <UpdateBanner />
         {active === 'users' && isAdmin ? (
           <UserManagement />
         ) : active === 'departments' && isAdmin ? (
@@ -615,16 +621,17 @@ function AppShell({ session }) {
               currentUserId={user._id}
               canCreate={canCreateDuties}
               onChooseView={chooseDutyView}
+              createCopy={dutyCreateCopy({ isOps: canManageOperations, isTeamLead: session.isTeamLead, isUnitLeader: session.isUnitLeader })}
+              notice={createdDuty?.notice}
               focusWeek={
-                isDutyWeekNotification(activeFocusTarget)
+                createdDuty || (isDutyWeekNotification(activeFocusTarget)
                   ? { weekStart: activeFocusTarget.sourceId, token: activeFocusTarget.token }
-                  : null
+                  : null)
               }
             />
           ) : canManageOperations ? (
             <DutiesAdminView
               currentUserId={user._id}
-              canCreate={canCreateDuties}
               allowManage
               focusTarget={activeFocusTarget}
               dutyPage={dutyRoute.view}
@@ -635,7 +642,6 @@ function AppShell({ session }) {
             <DutiesUserView
               access={menuAccess?.duties || 'view'}
               currentUserId={user._id}
-              canCreate={canCreateDuties}
               focusTarget={activeFocusTarget}
               dutyPage={dutyRoute.view}
               editDutyId={dutyRoute.dutyId}
@@ -654,7 +660,7 @@ function AppShell({ session }) {
         ) : active === 'staff-faults' ? (
           <StaffFaultsView focusTarget={activeFocusTarget} />
         ) : active === 'reports' ? (
-          reportSection === 'boarding' && canSeeBoarding ? <BoardingReportsView /> : <WorkReportsView />
+          reportSection === 'boarding' && canSeeBoardingReport ? <BoardingTodayReport /> : <WorkReportsView />
         ) : active === 'register' && (session.canReadRegister || session.hasSharedRegister) ? (
           <RegisterPage sharedOnly={!session.canReadRegister} />
         ) : active === 'ai-settings' && session.canSeeAiSettings ? (
@@ -684,7 +690,7 @@ function AppShell({ session }) {
         )}
       </main>
       {/* Trợ lý (góp ý tập huấn 2026-12-21): rule-based, never AI. */}
-      <AssistantWidget
+      <AssistantWidget canSeeBoarding={canSeeBoardingReport}
         onChatPage={active === 'chat'}
         persona={{
           role: user.role,
@@ -821,7 +827,6 @@ function NavButton({ id, label, active, onClick, nested = false, badge = 0 }) {
 
 function DutiesAdminView({
   currentUserId,
-  canCreate = true,
   allowManage = true,
   focusTarget = null,
   dutyPage = 'personal',
@@ -836,7 +841,6 @@ function DutiesAdminView({
   const update = useMutation(anyApi.duties.update);
   const [form, setForm] = useState(emptyDutyForm);
   const [editing, setEditing] = useState(null);
-  const [importOpen, setImportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editConfirm, setEditConfirm] = useState(null);
   const editorRef = useRef(null);
@@ -858,7 +862,6 @@ function DutiesAdminView({
       return;
     }
     setEditing(item);
-    setImportOpen(false);
     setPreviewOpen(false);
     setForm(dutyFormFromItem(item));
   };
@@ -871,24 +874,17 @@ function DutiesAdminView({
     onDutyNavigate?.('back');
   };
 
-  const openCreateEditor = () => {
-    setImportOpen(false);
-    if (onDutyNavigate) {
-      onDutyNavigate('create');
-      return;
-    }
-  };
-
-  const openImportPanel = () => {
-    setImportOpen(true);
-    onDutyNavigate?.('personal');
+  // New rows land on Lịch công tác chung, at the week they belong to.
+  const finishCreate = (startDate, notice) => {
+    setPreviewOpen(false);
+    setForm(emptyDutyForm());
+    onDutyNavigate?.('shared', { weekStart: toDutyIsoDate(startOfWeekMonday(fromIsoDate(startDate))), notice });
   };
 
   useEffect(() => {
     if (dutyPage === 'create') {
       setEditing(null);
       setForm(emptyDutyForm());
-      setImportOpen(false);
       setPreviewOpen(false);
       return;
     }
@@ -897,7 +893,6 @@ function DutiesAdminView({
     if (!item) return;
     setEditing(item);
     setForm(dutyFormFromItem(item));
-    setImportOpen(false);
   }, [dutyPage, editDutyId, listData === undefined]);
 
   const persistDuty = async () => {
@@ -910,8 +905,8 @@ function DutiesAdminView({
     }
     setPreviewOpen(false);
     // Văn thư may leave Thành phần empty and add it before sending the week to BGH.
-    const ok = await run('save', () => create(payload), 'Đã thêm công tác vào lịch tuần. Nhớ nộp Ban Giám hiệu duyệt ở Lịch công tác chung.');
-    if (ok) closeEditor();
+    const ok = await run('save', () => create(payload), 'Đã thêm công tác vào lịch tuần.');
+    if (ok) finishCreate(form.startDate, 'Đã thêm công tác vào lịch tuần. Nhớ nộp Ban Giám hiệu duyệt.');
   };
 
   const submit = (event) => {
@@ -943,27 +938,12 @@ function DutiesAdminView({
           </button>
         </div>
       ) : (
-        <>
-          <DutyWorkspaceTabs
-            view="personal"
-            onChoose={onDutyNavigate}
-            canCreate={allowManage && canCreate}
-            onCreate={openCreateEditor}
-            onImport={openImportPanel}
-            createLabel="Tạo lịch công tác chung"
-            createHint="Lịch chung của trường: gửi Ban Giám hiệu duyệt rồi hiện cho mọi người. Việc riêng của bạn: dùng Lịch riêng của tôi."
-          />
-          <PersonalScheduleSection />
-        </>
+        <PersonalScheduleHead onChoose={onDutyNavigate} />
       )}
       {feedback.text && !editorOpen ? (
         <div className={`work-feedback ${feedback.type}`} role="status" aria-live="polite">
           {feedback.text}
         </div>
-      ) : null}
-
-      {allowManage && importOpen && !editorOpen ? (
-        <DutyBulkImport onClose={() => setImportOpen(false)} />
       ) : null}
 
       {editorOpen && missingEdit ? (
@@ -988,6 +968,7 @@ function DutiesAdminView({
           </div>
         </div>
 
+        {editing ? null : <p className="duty-editor-audience">{dutyCreateCopy(options).hint}</p>}
         <DutyEditorFields
           form={form}
           onField={setField}
@@ -1090,7 +1071,6 @@ function DutiesAdminView({
 function DutiesUserView({
   access,
   currentUserId,
-  canCreate: canCreateHint = false,
   focusTarget = null,
   dutyPage = 'personal',
   editDutyId = null,
@@ -1105,7 +1085,6 @@ function DutiesUserView({
   const canCreate = Boolean(data?.canCreate);
   const [form, setForm] = useState(emptyDutyForm);
   const [editing, setEditing] = useState(null);
-  const [importOpen, setImportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editConfirm, setEditConfirm] = useState(null);
   const editorRef = useRef(null);
@@ -1125,7 +1104,6 @@ function DutiesUserView({
       return;
     }
     setEditing(item);
-    setImportOpen(false);
     setPreviewOpen(false);
     setForm(dutyFormFromItem(item));
   };
@@ -1138,14 +1116,11 @@ function DutiesUserView({
     onDutyNavigate?.('back');
   };
 
-  const openCreateEditor = () => {
-    setImportOpen(false);
-    onDutyNavigate?.('create');
-  };
-
-  const openImportPanel = () => {
-    setImportOpen(true);
-    onDutyNavigate?.('personal');
+  // New rows land on Lịch công tác chung, at the week they belong to.
+  const finishCreate = (startDate, notice) => {
+    setPreviewOpen(false);
+    setForm(emptyDutyForm());
+    onDutyNavigate?.('shared', { weekStart: toDutyIsoDate(startOfWeekMonday(fromIsoDate(startDate))), notice });
   };
 
   useEffect(() => {
@@ -1156,7 +1131,6 @@ function DutiesUserView({
       }
       setEditing(null);
       setForm(emptyDutyForm());
-      setImportOpen(false);
       setPreviewOpen(false);
       return;
     }
@@ -1165,7 +1139,6 @@ function DutiesUserView({
     if (!item) return;
     setEditing(item);
     setForm(dutyFormFromItem(item));
-    setImportOpen(false);
   }, [dutyPage, editDutyId, data === undefined, canCreate]);
 
   const persistDuty = async () => {
@@ -1183,7 +1156,7 @@ function DutiesUserView({
       return;
     }
     const ok = await run('save', () => create(payload), 'Đã tạo công tác.');
-    if (ok) closeEditor();
+    if (ok) finishCreate(form.startDate, 'Đã tạo lịch. Người được chọn thấy ngay; xem ở mục Lịch của tổ và phòng ban bên dưới.');
   };
 
   const submit = (event) => {
@@ -1211,23 +1184,8 @@ function DutiesUserView({
           </button>
         </div>
       ) : (
-        <>
-          <DutyWorkspaceTabs
-            view="personal"
-            onChoose={onDutyNavigate}
-            canCreate={canCreateHint}
-            onCreate={openCreateEditor}
-            onImport={openImportPanel}
-            createLabel="Tạo lịch cho tổ"
-            createHint="Lịch của tổ: hiện ngay cho thành viên trong tổ, không lên lịch chung. Việc riêng của bạn: dùng Lịch riêng của tôi."
-          />
-          <PersonalScheduleSection />
-        </>
+        <PersonalScheduleHead onChoose={onDutyNavigate} />
       )}
-
-      {importOpen && !editorOpen ? (
-        <DutyBulkImport onClose={() => setImportOpen(false)} />
-      ) : null}
 
       {editorOpen && missingEdit ? (
         <p className="work-feedback error" role="status">Công tác này không còn tồn tại hoặc bạn không có quyền sửa.</p>
@@ -1244,6 +1202,7 @@ function DutiesUserView({
               <span aria-hidden="true">×</span> Đóng
             </button>
           </div>
+          {editing ? null : <p className="duty-editor-audience">{dutyCreateCopy(options).hint}</p>}
           <DutyEditorFields
             form={form}
             onField={setField}
@@ -1257,9 +1216,9 @@ function DutiesUserView({
               options={options.users}
               values={form.participantUserIds}
               onChange={(ids) => setField('participantUserIds', ids)}
-              getLabel={(u) => `${u.name || '—'} · ${u.email || ''}`}
+              getLabel={(u) => `${u.name || '—'} · ${u.email || ''}${u.via === 'unit' ? ' · Phòng ban' : ''}`}
               searchPlaceholder="Tìm theo tên, email…"
-              emptyText="Chưa có người tham gia trong tổ chuyên môn."
+              emptyText="Chưa có người tham gia trong tổ hoặc phòng ban của bạn."
             />
           </div>
           </DutyEditorFields>

@@ -36,9 +36,14 @@ html.mobile-nav-open .lvt-bot { display: none; }
   .shell-main:has(.chat-hub) { padding-bottom: 0; }
   .lvt-bot-toggle { width: 48px; height: 48px; }
   .lvt-bot-toggle img { width: 34px; }
-  .lvt-bot.is-open { right: 8px; bottom: 8px; left: 8px; }
+  /* Fills the area above the keyboard (AssistantWidget follows visualViewport), so nothing scrolls off the top. */
+  .lvt-bot.is-open { top: calc(var(--bot-top, 0px) + 8px); right: 8px; bottom: auto; left: 8px; height: calc(var(--bot-height, 100dvh) - 16px); align-content: end; pointer-events: none; }
+  .lvt-bot.is-open .lvt-bot-panel { pointer-events: auto; }
+  .lvt-bot.is-short .lvt-bot-suggest { display: none; }
+  .lvt-bot-panel form input { font-size: 16px; }
+  .lvt-bot-msg { font-size: 15px; }
   .lvt-bot.is-open .lvt-bot-toggle { display: none; }
-  .lvt-bot-panel { width: 100%; height: min(600px, calc(100dvh - 16px)); }
+  .lvt-bot-panel { width: 100%; height: min(600px, calc(var(--bot-height, 100dvh) - 16px)); }
   .lvt-bot-panel header button { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
   .lvt-bot-suggest button { min-height: 38px; font-size: 14px; }
 
@@ -89,3 +94,7 @@ html.mobile-nav-open .lvt-bot { display: none; }
   .chat-thread-head .chat-back-button { flex: none; width: 44px; height: 44px; font-size: 24px; }
   .chat-thread-head > div:not(.chat-thread-actions) { flex: 1; min-width: 0; }
 }
+
+/* New version available (src/lib/UpdateBanner.jsx), every screen size. */
+.update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; color: var(--lvt-warning-text); background: var(--lvt-warning-bg); font-size: 15px; font-weight: 700; }
+.update-banner button { min-height: 42px; padding: 0 16px; border: 0; border-radius: 9px; color: var(--lvt-paper); background: var(--lvt-navy); font-size: 15px; font-weight: 700; }

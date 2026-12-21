@@ -408,6 +408,8 @@ export default defineSchema({
      * never on the shared sheet. Missing on rows written before approval existed.
      */
     scope: v.optional(v.union(v.literal("school"), v.literal("team"))),
+    /** Who it comes from (colour on every calendar): văn thư, tổ trưởng / tổ phó, trưởng / phó phòng ban. */
+    sourceKind: v.optional(v.union(v.literal("school"), v.literal("department"), v.literal("unit"))),
     /** Set once a school row follows approval; rows without it count as approved. */
     approvalTracked: v.optional(v.boolean()),
     /** Approved copy teachers see while the working fields wait for BGH. */
@@ -449,7 +451,7 @@ export default defineSchema({
   dutyChangeLogs: defineTable({
     dutyId: v.id("duties"),
     actorUserId: v.string(),
-    actorKind: v.union(v.literal("manager"), v.literal("reviewer"), v.literal("team_lead")),
+    actorKind: v.union(v.literal("manager"), v.literal("reviewer"), v.literal("team_lead"), v.literal("unit_lead")),
     action: v.union(
       v.literal("create"),
       v.literal("update"),

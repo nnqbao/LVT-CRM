@@ -11,6 +11,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { currentUserOrThrow, getStringSystemSetting, resolveUserMenuAccess, type DbCtx } from "./lib";
+import { isDutyWeekReviewerUser } from "./dutyWeekStore";
 import { writeAudit } from "./homeroomContext";
 import { vietnamDateFromUtcMs } from "./homeroomTime";
 import { pickSchoolYearForDate } from "./supervisorAttendancePolicy";
@@ -29,6 +30,7 @@ import {
   BOARDING_STUDENT_ALREADY,
   BOARDING_STUDENT_INVALID,
   BOARDING_YEAR_NOT_FOUND,
+  boardingReportScope,
   boardingRoleFor,
   canWorkOnClass,
   cleanAllergyNote,
@@ -1134,6 +1136,85 @@ export const importRoster = mutation({
 /* ------------------------------ đợt 2: thực đơn, báo cơm, điểm danh ------------------------------ */
 
 /** Thực đơn of the week starting on the Monday of `date` (everyone with a Bán trú role reads it). */
+/**
+ * Báo cáo → Bán trú (owner 2026-12-22): the day's menu, and the students marked absent in điểm danh cuối
+ * buổi (= không ăn). A lớp without a saved điểm danh is reported as such, never as "nobody absent".
+ */
+export const dayReport = query({
+  args: { date: v.string() },
+  handler: async (ctx, args) => {
+    const user = await currentUserOrThrow(ctx);
+    if (user.status !== "active") throw new Error("USER_NOT_ACTIVE");
+    if (user.mustChangePassword) throw new Error("PASSWORD_CHANGE_REQUIRED");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error(BOARDING_DATE_INVALID);
+    const access = await resolveUserMenuAccess(ctx, user);
+    const role = boardingRoleFor(user.role, access.boarding);
+    const isBgh = await isDutyWeekReviewerUser(ctx, user);
+    if (!role && !isBgh && (access.boarding || "hidden") === "hidden") throw new Error(BOARDING_FORBIDDEN);
+    const scope = boardingReportScope(role, isBgh);
+
+    const row = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", args.date)).first();
+    const menu = row
+      ? { normal: row.normal || "", buddhist: row.buddhist || "", catholic: row.catholic || "", dessert: row.dessert || "" }
+      : null;
+    const empty = { date: args.date, scope, menu, classCount: 0, members: 0, absent: [], notTaken: [] };
+    if (scope === "menu") return empty;
+    const year = pickSchoolYearForDate(await ctx.db.query("schoolYears").collect(), args.date);
+    if (!year) return empty;
+    const yearId = String(year._id);
+
+    const assigned = new Set(
+      scope === "all"
+        ? []
+        : (await ctx.db.query("boardingClassStaff").withIndex("by_user", (q) => q.eq("userId", String(user._id))).collect()).map((r) => String(r.classId)),
+    );
+    const classes = (
+      await ctx.db.query("boardingClasses").withIndex("by_year_active", (q) => q.eq("schoolYearId", yearId).eq("active", true)).collect()
+    ).filter((item) => scope === "all" || assigned.has(String(item._id)));
+    const classIds = new Set(classes.map((item) => String(item._id)));
+    const members = (
+      await ctx.db.query("boardingMembers").withIndex("by_year_active", (q) => q.eq("schoolYearId", yearId).eq("active", true)).collect()
+    ).filter((member) => classIds.has(String(member.classId)) && presentOn(member, args.date));
+    const days = new Map(
+      (await ctx.db.query("boardingClassDays").withIndex("by_year_date", (q) => q.eq("schoolYearId", yearId).eq("date", args.date)).collect())
+        .map((day) => [String(day.classId), day]),
+    );
+    const labels = await teacherLabels(ctx, classes);
+    const absentMembers = members.filter((member) => {
+      const day = days.get(String(member.classId));
+      return Boolean(day?.attendanceAt) && day!.absentStudentIds.includes(String(member.studentId));
+    });
+    const mainClass = await mainClassNames(ctx, yearId, absentMembers.map((member) => String(member.studentId)));
+    const classById = new Map(classes.map((item) => [String(item._id), item]));
+    const absent = [];
+    for (const member of absentMembers) {
+      const student: any = await ctx.db.get(member.studentId as any);
+      if (!student) continue;
+      const boardingClass = classById.get(String(member.classId))!;
+      absent.push({
+        _id: String(member._id),
+        fullName: student.fullName as string,
+        mainClass: mainClass.get(String(member.studentId)) || "",
+        className: boardingClass.name,
+        teacher: labels.get(String(boardingClass._id)) || "",
+        room: boardingClass.room || "",
+        allergyNote: member.allergyNote || "",
+      });
+    }
+    const vi = (a: string, b: string) => a.localeCompare(b, "vi", { numeric: true });
+    absent.sort((a, b) => vi(a.className, b.className) || vi(a.mainClass, b.mainClass) || vi(a.fullName, b.fullName));
+    // Lớp without students have nobody to mark.
+    const withStudents = classes.filter((item) => members.some((member) => String(member.classId) === String(item._id)));
+    return {
+      ...empty,
+      classCount: withStudents.length,
+      members: members.length,
+      absent,
+      notTaken: withStudents.filter((item) => !days.get(String(item._id))?.attendanceAt).map((item) => item.name).sort(vi),
+    };
+  },
+});
+
 export const menuWeek = query({
   args: { date: v.string() },
   handler: async (ctx, args) => {

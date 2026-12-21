@@ -73,5 +73,24 @@ test('Trợ lý: how-to answers fit the person asking (giáo viên → Việc c�
 test('Trợ lý: Trưởng / Phó phòng get the same how-to answers as tổ trưởng / tổ phó', async () => {
   const { personaTags } = await import('../src/assistant/assistantEngine.js');
   assert.equal(searchGuide('làm sao để tạo công việc thế', index, 3, personaTags({ role: 'user', level: 1, unitLeader: true }))[0].id, 'cv-tao-cong-viec');
-  assert.match(read('convex/users.ts'), /isUnitLeader: \(await ctx\.db\.query\("units"\)\.collect\(\)\)\.some\(/);
+  assert.match(read('convex/users.ts'), /const isUnitLeader = \(await loadUnitLeads\(ctx, String\(user\._id\)\)\)\.length > 0;/);
+});
+
+test('Trợ lý: "bao nhiêu học sinh không ăn hôm nay / hôm qua" reads Báo cáo Bán trú', () => {
+  for (const q of ['Có bao nhiêu học sinh không ăn hôm nay', 'có bao nhiêu bạn không ăn hôm qua', 'hôm nay bạn nào ko ăn', 'hôm qua mấy em nghỉ ăn', 'hôm nay bao nhiêu học sinh vắng bán trú']) {
+    assert.equal(detectIntent(q), 'boarding_absent', q);
+  }
+  assert.equal(detectDate('có bao nhiêu bạn không ăn hôm qua', '2026-12-22').date, '2026-12-21');
+  assert.equal(detectIntent('hôm nay ăn gì'), 'menu');
+  assert.equal(detectIntent('có việc nào quá hạn không'), 'work_overdue');
+  assert.equal(detectIntent('làm sao báo học sinh không ăn'), 'help');
+  assert.match(read('src/assistant/AssistantWidget.jsx'), /boardingMeals\.dayReport/);
+});
+
+test('phone: the chat follows the area above the keyboard and its input never triggers the iOS zoom', () => {
+  const css = read('src/mobile.css');
+  assert.match(css, /\.lvt-bot-panel form input \{ font-size: 16px; \}/);
+  assert.match(css, /height: calc\(var\(--bot-height, 100dvh\) - 16px\)/);
+  assert.match(read('src/assistant/AssistantWidget.jsx'), /visualViewport/);
+  assert.match(read('src/lib/UpdateBanner.jsx'), /fetch\('\/', \{ cache: 'no-store' \}\)/);
 });

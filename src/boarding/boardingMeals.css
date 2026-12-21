@@ -305,3 +305,28 @@
 .bt-menu-month .bt-menu-cell { white-space: pre-line; }
 .bt-menu-month tr.is-today td { background: var(--lvt-success-bg); }
 .bt-check-list label.is-disabled { opacity: .55; }
+
+/* Báo cáo → Bán trú */
+.bt-today-report .bt-panel { gap: 12px; }
+.bt-today-report h3 small { margin-left: 8px; color: var(--lvt-muted); font-size: 14px; font-weight: 600; }
+.bt-today-menus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+.bt-today-menus > div { display: grid; gap: 8px; align-content: start; }
+.bt-today-menus > div:last-child .bt-menu-kinds { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.bt-today-menus dd { overflow-wrap: anywhere; }
+.bt-today-dessert { margin: 0; color: var(--lvt-ink); font-size: 14px; }
+.bt-today-pending { padding: 10px 14px; border-radius: 10px; color: var(--lvt-warning-text); background: var(--lvt-warning-bg); font-size: 14px; }
+.bt-today-pending summary { font-weight: 700; cursor: pointer; }
+.bt-today-pending p { margin: 8px 0 0; }
+.bt-today-cards { display: none; margin: 0; padding: 0; list-style: none; }
+.bt-today-cards li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; background: var(--lvt-surface); overflow-wrap: anywhere; }
+.bt-today-cards strong { color: var(--lvt-ink); font-size: 16px; }
+.bt-today-cards span { color: var(--lvt-ink-soft); font-size: 14px; }
+@media (max-width: 760px) {
+  .bt-today-menus { grid-template-columns: minmax(0, 1fr); }
+  .bt-today-report dd, .bt-today-dessert { font-size: 16px; }
+  .bt-today-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .bt-today-stats .bt-stat { align-content: space-between; padding: 10px; }
+  .bt-today-pending summary { min-height: 42px; display: flex; align-items: center; }
+  .bt-today-cards { display: grid; gap: 8px; }
+  .bt-today-table { display: none; }
+}

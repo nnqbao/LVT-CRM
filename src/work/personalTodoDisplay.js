@@ -49,7 +49,7 @@ export function todoFormFromItem(todo) {
  * Field errors (shown under each input) and the payload for personalTodos.create/update.
  * An unchanged reminder that already fired may stay (the server accepts it too).
  */
-export function validateTodoForm(form, now = Date.now(), previousRemindAt = null) {
+export function validateTodoForm(form, now = Date.now(), previousRemindAt = null, { requireDue = false } = {}) {
   /** @type {Record<string, string>} */
   const errors = {};
   const title = String(form?.title || '').trim();
@@ -58,7 +58,8 @@ export function validateTodoForm(form, now = Date.now(), previousRemindAt = null
   const note = String(form?.note || '').trim();
   if (note.length > TODO_NOTE_MAX) errors.note = `Ghi chú tối đa ${TODO_NOTE_MAX} ký tự.`;
   const dueAt = form?.due ? todoLocalInputToMs(form.due) : null;
-  if (form?.due && dueAt === null) errors.due = 'Hạn chót không hợp lệ.';
+  if (requireDue && !form?.due) errors.due = 'Vui lòng chọn ngày giờ.';
+  else if (form?.due && dueAt === null) errors.due = requireDue ? 'Ngày giờ không hợp lệ.' : 'Hạn chót không hợp lệ.';
   const remindAt = form?.remind ? todoLocalInputToMs(form.remind) : null;
   if (form?.remind && remindAt === null) errors.remind = 'Giờ nhắc không hợp lệ.';
   else if (remindAt !== null && remindAt <= now && remindAt !== previousRemindAt) {

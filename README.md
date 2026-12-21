@@ -103,7 +103,7 @@ CRUD chức vụ với **cấp bậc 1–5 sao** (vàng). Cấp bậc dùng cho 
 
 ### Cấu trúc menu
 
-1. **Chức năng chính**: Báo cáo (submenu: Công việc · Bán trú), **Trao đổi** (hub hai cột `/trao-doi`, luôn hiện với người đã đăng nhập; danh sách cuộc trò chuyện Công tác / Công việc / Nhóm), **Lịch công tác** (tab **cá nhân** = lịch tuần/tháng/quý/năm kèm cột nhân sự như Báo cáo Công việc; tab **chung** = mẫu Word/PDF; nút **Tạo công tác** / **Import Excel** cho admin/mod và tổ trưởng/tổ phó 2/3★ — tạo mở trang riêng `/cong-tac/tao`; thẻ/hàng công tác dùng icon Thu gọn/Chi tiết/Sửa/Xóa và icon chat trao đổi trên Convex — quyền chat = quyền thấy công tác trên lịch cá nhân: admin/mod, `view_all`, người tạo, người tham gia, cấp dưới cùng phòng), Công việc (nút **Tạo công việc** cùng nhóm), Lớp chủ nhiệm, Điểm danh, **Bán trú** (`/ban-tru`; `/quan-ly-ban-tru` cũ chuyển về đây — admin/mod có tab **Kỳ bán trú** để thêm/sửa/xóa kỳ và tab **Danh sách tham gia**; người khác chỉ xem danh sách. Không có khóa ma trận quyền riêng: menu hiện theo mức **Báo cáo**, đúng như `convex/boarding.ts` kiểm tra — `boarding:write` cho admin/mod, `report` cho người có Báo cáo khác Ẩn; `Xem` chỉ thấy phòng ban mình, `Xem tối cao` thấy toàn trường), Đánh giá nhân sự, Ghi nhận lỗi. **Thông báo** không nằm trên sidebar; mở từ chuông góc trên → **Xem toàn bộ**. **Hồ sơ nội bộ / Đổi mật khẩu / Quản lý thiết bị đăng nhập** mở từ avatar tròn góc trên (không còn mục Thông tin cá nhân trên sidebar). `/bao-cao/cong-tac` chuyển vào tab lịch chung.
+1. **Chức năng chính**: Báo cáo (submenu: Công việc · Bán trú), **Trao đổi** (hub hai cột `/trao-doi`, luôn hiện với người đã đăng nhập; danh sách cuộc trò chuyện Công tác / Công việc / Nhóm), **Lịch công tác** (tab **cá nhân** = lịch tuần/tháng/quý/năm kèm cột nhân sự như Báo cáo Công việc; tab **chung** = mẫu Word/PDF; tab cá nhân chỉ có nút **Tạo lịch công tác cá nhân** (lịch riêng, chỉ mình thấy); nút tạo cho người khác / **Import Excel** nằm ở tab chung, cho admin/mod, tổ trưởng/tổ phó 2/3★ và Trưởng/Phó phòng ban — tạo mở trang riêng `/cong-tac/tao`; thẻ/hàng công tác dùng icon Thu gọn/Chi tiết/Sửa/Xóa và icon chat trao đổi trên Convex — quyền chat = quyền thấy công tác trên lịch cá nhân: admin/mod, `view_all`, người tạo, người tham gia, cấp dưới cùng phòng), Công việc (nút **Tạo công việc** cùng nhóm), Lớp chủ nhiệm, Điểm danh, **Bán trú** (`/ban-tru`; `/quan-ly-ban-tru` cũ chuyển về đây — admin/mod có tab **Kỳ bán trú** để thêm/sửa/xóa kỳ và tab **Danh sách tham gia**; người khác chỉ xem danh sách. Không có khóa ma trận quyền riêng: menu hiện theo mức **Báo cáo**, đúng như `convex/boarding.ts` kiểm tra — `boarding:write` cho admin/mod, `report` cho người có Báo cáo khác Ẩn; `Xem` chỉ thấy phòng ban mình, `Xem tối cao` thấy toàn trường), Đánh giá nhân sự, Ghi nhận lỗi. **Thông báo** không nằm trên sidebar; mở từ chuông góc trên → **Xem toàn bộ**. **Hồ sơ nội bộ / Đổi mật khẩu / Quản lý thiết bị đăng nhập** mở từ avatar tròn góc trên (không còn mục Thông tin cá nhân trên sidebar). `/bao-cao/cong-tac` chuyển vào tab lịch chung.
 2. **Quản trị hệ thống**: đang ẩn (Quản lý công tác / công việc đã gộp vào menu chính; Quản lý bán trú nay là menu **Bán trú**).
 3. **Thiết lập tối cao** (chỉ Administrator): Thiết lập người dùng, phòng ban, nhóm quyền, chức vụ, **loại văn bản**, **Thiết lập hiển thị**. **Thiết lập năm học**, **Thư viện giao diện**. Thiết lập địa điểm đã gỡ (`/thiet-lap-dia-diem` chuyển về Thiết lập phòng ban); địa điểm công tác (form, import Excel cột `dia_diem`, BGH sửa) là text tự do tối đa 200 ký tự, không tra danh mục. Bảng `locations` và dữ liệu cũ giữ nguyên để hiển thị tên địa điểm của các công tác cũ dùng `locationIds`.
 
@@ -296,11 +296,11 @@ npx convex run internal.users.provisionFirstAdmin \
 
 ### Import Excel công tác
 
-UI: trang **Công tác** — nút *Import Excel* cạnh *Tạo công tác* (`src/duties/DutyBulkImport.jsx`).
+UI: trang **Công tác** — tab **Lịch công tác chung**, nút *Import Excel* cạnh nút tạo lịch (`src/duties/DutyBulkImport.jsx`).
 
 **Phạm vi**
 
-- Cùng quyền với **Tạo công tác**: admin/mod + tổ trưởng/tổ phó (2/3★). Tổ trưởng **không** được điền `ma_phong_ban`; chỉ email cấp dưới cùng phòng.
+- Cùng quyền với **Tạo công tác**: admin/mod + tổ trưởng/tổ phó (2/3★) + Trưởng/Phó phòng ban. Tổ trưởng **không** được điền `ma_phong_ban`; chỉ email cấp dưới cùng phòng.
 - Chỉ file **`.xlsx`**, tối đa **2 MB**, tối đa **200** dòng. Không CSV.
 - All-or-nothing: một dòng lỗi → không commit; báo lỗi theo dòng.
 - Chỉ khi **mọi dòng hợp lệ** mới hiện xem trước → xác nhận mới tạo công tác.
@@ -330,7 +330,8 @@ Quy trình trường yêu cầu (10/2026): văn thư soạn → nộp → BGH du
 - **BGH** = tài khoản đang hoạt động, **không** phải admin/mod, chức vụ cấp **4–5**. **Một** người duyệt là đủ. Duyệt **cả tuần** một lần, hoặc **Trả lại** kèm lý do (bắt buộc, ≤ 500 ký tự).
 - **Giáo viên** (mọi người khác) chỉ thấy bản đã duyệt: trang chung, lịch cá nhân (web + app), điểm danh, trao đổi, nhắc việc, chuông. Tuần chưa duyệt hiện "Lịch tuần này chưa được duyệt".
 - **Sửa sau khi duyệt** (sửa, thêm, xóa, đổi tuần) phải nộp duyệt lại; trong lúc chờ, giáo viên vẫn thấy bản cũ. Văn thư có thể **Hủy thay đổi** để quay về bản đã duyệt. Sửa khi tuần đang *Chờ duyệt* sẽ rút bản nộp về Nháp.
-- **Công tác tổ trưởng/tổ phó (cấp 2–3) giao cho tổ**: không qua duyệt, hiện ngay cho thành viên, **không** lên trang chung.
+- **Công tác tổ trưởng/tổ phó (cấp 2–3) giao cho tổ, Trưởng/Phó phòng giao cho phòng ban**: không qua duyệt, hiện ngay cho người được chọn, **không** vào bảng lịch chung và PDF; tab chung liệt kê riêng ở mục **Lịch của tổ và phòng ban** cho người tạo, người được giao và người xem toàn trường.
+- **Màu theo người tạo** (`duties.sourceKind`): cá nhân tím, văn thư xanh dương, tổ trưởng xanh lá, trưởng phòng ban cam.
 
 Kỹ thuật:
 

@@ -72,6 +72,7 @@ export const listValidationContext = internalQuery({
           positionId: actor.user.positionId,
         },
         isOps: actor.isOps,
+        unitLeads: actor.unitLeads,
         positions: actor.positions.map((row: { _id: string; level: number; active: boolean }) => ({
           _id: String(row._id),
           level: row.level,
@@ -90,6 +91,7 @@ export const listValidationContext = internalQuery({
         name: row.name,
         email: row.email,
         status: row.status,
+        role: row.role,
         departmentId: row.departmentId,
         positionId: row.positionId,
       })),

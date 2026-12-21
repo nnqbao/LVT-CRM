@@ -289,7 +289,7 @@ test('UI Lịch công tác có 2 tab, lịch cá nhân dạng lịch, trang tạ
   const shared = readFileSync(new URL('../src/duties/SharedDutyScheduleView.jsx', import.meta.url), 'utf8');
   const personal = readFileSync(new URL('../src/reports/DutyReportsView.jsx', import.meta.url), 'utf8');
   assert.match(readFileSync(new URL('../src/navigationRoutes.js', import.meta.url), 'utf8'), /\['duties', 'Lịch công tác'\]/);
-  assert.match(main, /chooseDutyView\('create'\)|onDutyNavigate\?\.\('create'\)|onDutyNavigate\('create'\)/);
+  assert.match(shared, /onChooseView\('create'\)/);
   assert.match(main, /SharedDutyScheduleView/);
   assert.match(main, /DutyReportsView/);
   assert.doesNotMatch(main, /Công tác của tôi/);

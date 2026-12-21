@@ -362,8 +362,8 @@ test('UI Công tác có nút Import Excel và gọi dutyImport', () => {
   const ui = readFileSync(new URL('../src/duties/DutyBulkImport.jsx', import.meta.url), 'utf8');
   const head = readFileSync(new URL('../src/duties/DutyWorkspaceTabs.jsx', import.meta.url), 'utf8');
   const shared = readFileSync(new URL('../src/duties/SharedDutyScheduleView.jsx', import.meta.url), 'utf8');
-  assert.match(main, /DutyBulkImport/);
-  // Page-level actions live in the Lịch công tác head on both tabs, not inside a tab.
+  // Creating and importing for other people live on Lịch công tác chung only (owner 2026-12-22).
+  assert.doesNotMatch(main, /DutyBulkImport/);
   assert.match(head, /Import Excel/);
   assert.match(head, /Tạo công tác/);
   assert.match(head, /work-primary-button/);
@@ -371,7 +371,7 @@ test('UI Công tác có nút Import Excel và gọi dutyImport', () => {
   assert.doesNotMatch(shared, /\+ Tạo công tác/);
   assert.match(shared, /DutyBulkImport/);
   assert.match(shared, /canCreate=\{canCreate\}/);
-  assert.equal((main.match(/canCreate=\{canCreateDuties\}/g) || []).length, 3);
+  assert.equal((main.match(/canCreate=\{canCreateDuties\}/g) || []).length, 1);
   assert.match(ui, /Import Excel/);
   assert.match(ui, /anyApi\.dutyImport\.generateUploadUrl/);
   assert.match(ui, /anyApi\.dutyImport\.validateUpload/);

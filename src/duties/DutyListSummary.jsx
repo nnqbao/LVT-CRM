@@ -1,3 +1,4 @@
+import { DutySourceChip } from './DutySourceTag';
 import { dutyDisplayTitle, formatDutyDateTimeLine } from './dutyDisplay';
 
 function DutyIcon({ kind }) {
@@ -54,9 +55,10 @@ function DutyEllipsisText({ text, strong = false }) {
 }
 
 export default function DutyListSummary({ item }) {
+  const isPersonal = item.sourceKind === 'personal';
   const allDay = Boolean(item.allDay);
   const startLine = formatDutyDateTimeLine(item.startDate, item.startTime, { allDay });
-  const endLine = allDay ? 'Cả ngày' : formatDutyDateTimeLine(item.endDate, item.endTime);
+  const endLine = isPersonal ? (item.todo?.completedAt ? 'Đã hoàn thành' : 'Chỉ mình bạn thấy') : allDay ? 'Cả ngày' : formatDutyDateTimeLine(item.endDate, item.endTime);
   const location = item.locationNames?.length ? item.locationNames.join(', ') : (item.locationText || '—');
   return (
     <div className="duty-card-body">
@@ -68,6 +70,7 @@ export default function DutyListSummary({ item }) {
       <div className="duty-card-main">
         <div className="duty-title-row">
           <DutyEllipsisText strong text={dutyDisplayTitle(item)} />
+          <DutySourceChip item={item} />
           <DutyTimingTags timing={item.timing} />
         </div>
         <div className="duty-detail-cell">
@@ -76,7 +79,7 @@ export default function DutyListSummary({ item }) {
             <DutyIcon kind="content" />
             <DutyEllipsisText text={item.content || '—'} />
           </div>
-          <div className="duty-detail-row">
+          {isPersonal ? null : <><div className="duty-detail-row">
             <DutyIcon kind="location" />
             <DutyEllipsisText text={location} />
           </div>
@@ -93,7 +96,7 @@ export default function DutyListSummary({ item }) {
                 ),
               )}
             />
-          </div>
+          </div></>}
         </div>
       </div>
     </div>

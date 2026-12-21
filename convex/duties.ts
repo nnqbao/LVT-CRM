@@ -17,12 +17,13 @@ import {
 } from "./lib";
 import {
   canCreateAssignments,
+  isTeamLeadLevel,
   dutyListTitle,
   dutyLocationLabel,
   dutyPushRecipientIds,
 } from "./assignmentPolicy";
-import { cleanDutyInput, evaluateDutyRefs, parseLocalMs } from "./dutyWritePolicy";
-import { loadUnitMemberIds, loadUnits } from "./unitRoster";
+import { cleanDutyInput, dutySourceForWriter, dutyTargetRoute, evaluateDutyRefs, parseLocalMs, type DutyWriter } from "./dutyWritePolicy";
+import { loadUnitLeads, loadUnitMemberIds, loadUnits } from "./unitRoster";
 import { canAccessDutyChat } from "./dutyMessagePolicy";
 import {
   dutyScheduleRevision,
@@ -35,6 +36,7 @@ import {
 import {
   dutyHasPendingChange,
   dutyScopeForCreator,
+  dutySourceKind,
   dutyWeekLastDay,
   dutyWeeksInRange,
   canReviewerEditDuty,
@@ -109,7 +111,7 @@ async function assertRefs(
     participantUserIds: string[];
     otherParticipants?: string;
   },
-  actor: { user: any; isOps: boolean; positions: any[] },
+  actor: DutyWriter,
 ) {
   const departments = input.departmentIds.length ? await ctx.db.query("departments").collect() : [];
   const units = (input.unitIds || []).length ? await loadUnits(ctx) : [];
@@ -120,7 +122,11 @@ async function assertRefs(
 }
 
 export async function requireDutyWrite(ctx: any) {
-  const actor = await assignmentCreatorOrThrow(ctx);
+  // Trưởng / Phó phòng may create công tác for their Phòng ban, whatever their level (owner 2026-12-22).
+  const base = await assignmentCreatorOrThrow(ctx, () => true);
+  const unitLeads = base.isOps ? [] : await loadUnitLeads(ctx, String(base.user._id));
+  if (!canCreateAssignments(base.user.role, base.level) && !unitLeads.length) throw new Error("ASSIGNMENT_CREATE_FORBIDDEN");
+  const actor = { ...base, unitLeads };
   if (actor.isOps) return actor;
   const menuAccess = await resolveUserMenuAccess(ctx, actor.user);
   if ((menuAccess.duties || "hidden") === "hidden") {
@@ -131,7 +137,7 @@ export async function requireDutyWrite(ctx: any) {
 
 export async function insertCreatedDuty(
   ctx: any,
-  actor: { user: { _id: string }; isOps: boolean },
+  actor: DutyWriter,
   input: {
     startDate: string;
     endDate: string;
@@ -152,10 +158,12 @@ export async function insertCreatedDuty(
 ) {
   const now = Date.now();
   const scope = dutyScopeForCreator(actor.isOps);
+  const sourceKind = dutySourceForWriter(actor, await loadDocsByIds(ctx, input.participantUserIds));
   const id = await ctx.db.insert("duties", {
     ...input,
     active: true,
     scope,
+    sourceKind,
     ...(scope === "school" ? { approvalTracked: true } : {}),
     createdBy: actor.user._id,
     updatedBy: actor.user._id,
@@ -171,7 +179,7 @@ export async function insertCreatedDuty(
   await writeDutyChangeLog(ctx, {
     dutyId: id,
     actorUserId: String(actor.user._id),
-    actorKind: dutyWriterKind(actor.isOps),
+    actorKind: dutyWriterKind(actor.isOps, sourceKind),
     action: logAction,
     before: null,
     after: input,
@@ -301,7 +309,7 @@ export const formOptions = query({
       .filter((u) => {
         if (u.status !== "active" || !isStaffDirectoryUser(u)) return false;
         if (actor.isOps) return true;
-        return isSameDepartmentSubordinate(actor.user, u, actor.positions);
+        return Boolean(dutyTargetRoute(actor, u));
       })
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "vi"))
       .map((u) => ({
@@ -309,10 +317,13 @@ export const formOptions = query({
         name: u.name,
         email: u.email,
         departmentId: u.departmentId,
+        ...(actor.isOps ? {} : { via: dutyTargetRoute(actor, u) }),
       }));
     return {
       canCreate: true,
       isOps: actor.isOps,
+      isTeamLead: !actor.isOps && isTeamLeadLevel(actor.level),
+      isUnitLeader: actor.unitLeads.length > 0,
       locations: [],
       departments: actor.isOps
         ? departments
@@ -437,7 +448,7 @@ export const listMine = query({
     });
     return {
       canEdit,
-      canCreate: canCreateAssignments(user.role, actorLevel),
+      canCreate: canCreateAssignments(user.role, actorLevel) || (await loadUnitLeads(ctx, String(user._id))).length > 0,
       isAdmin,
       access,
       canViewAll,
@@ -665,6 +676,7 @@ export const sharedSchedule = query({
             .map((id) => userNameMap.get(String(id)))
             .filter((name): name is string => Boolean(name)),
           otherParticipants: String(duty.otherParticipants || "").trim(),
+          sourceKind: dutySourceKind(duty),
           createdAt: duty.createdAt,
           updatedAt: duty.updatedAt,
           approvalChange: pending ? (publishedDutyFields(duty) ? "changed" : "added") : null,
@@ -709,6 +721,47 @@ export const sharedSchedule = query({
       revision: sharedScheduleStamp(slice, user, access, isAdmin),
       events,
     };
+  },
+});
+
+/**
+ * Tổ / Phòng ban rows shown under the shared sheet (never in it or its PDF): only those the caller could
+ * already see — own, taking part, or everything for admin/mod and duties `view_all`.
+ */
+export const teamSchedule = query({
+  args: { startDate: v.string(), endDate: v.string() },
+  handler: async (ctx, args) => {
+    const { startDate, endDate } = parseDutyDateRange(args.startDate, args.endDate);
+    const { user, access, isAdmin } = await requireDutiesAccess(ctx);
+    const duties = (await loadActiveDutiesOverlapping(ctx, startDate, endDate)).filter(
+      (duty) =>
+        isTeamDuty(duty) &&
+        (isAdmin || access === "view_all" || String(duty.createdBy || "") === String(user._id) || userIsParticipant(user, duty)),
+    );
+    const people = await loadDocsByIds(ctx, duties.flatMap((duty) => [duty.createdBy, ...(duty.participantUserIds || [])]));
+    const nameOf = new Map(people.map((row) => [String(row._id), String(row.name || row.email || "")]));
+    return duties
+      .map((duty) => ({
+        _id: duty._id,
+        title: dutyListTitle(duty),
+        content: duty.content,
+        startDate: duty.startDate,
+        endDate: duty.endDate,
+        startTime: duty.startTime,
+        endTime: duty.endTime,
+        allDay: duty.allDay,
+        locationText: duty.locationText || "",
+        departmentIds: duty.departmentIds || [],
+        unitIds: duty.unitIds || [],
+        participantUserIds: duty.participantUserIds || [],
+        participantNames: (duty.participantUserIds || []).map((id) => nameOf.get(String(id)) || "").filter(Boolean),
+        otherParticipants: String(duty.otherParticipants || "").trim(),
+        sourceKind: dutySourceKind(duty),
+        createdByName: nameOf.get(String(duty.createdBy || "")) || "",
+        canManage: isAdmin || String(duty.createdBy || "") === String(user._id),
+        canViewHistory: isAdmin || String(duty.createdBy || "") === String(user._id),
+      }))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime));
   },
 });
 
@@ -812,9 +865,14 @@ export const update = mutation({
       await reopenSubmittedWeeks(ctx, weeksAffectedByDuty(before, after), String(actor.user._id), now);
       return;
     }
+    // An admin correcting a tổ / phòng ban row never changes who it comes from.
+    const sourceKind = actor.isOps
+      ? dutySourceKind({ ...current, scope })
+      : dutySourceForWriter(actor, await loadDocsByIds(ctx, input.participantUserIds));
     await ctx.db.patch(args.id, {
       ...input,
       scope,
+      sourceKind,
       updatedBy: actor.user._id,
       updatedAt: now,
     });
@@ -827,7 +885,7 @@ export const update = mutation({
     await writeDutyChangeLog(ctx, {
       dutyId: args.id,
       actorUserId: String(actor.user._id),
-      actorKind: dutyWriterKind(actor.isOps),
+      actorKind: dutyWriterKind(actor.isOps, sourceKind),
       action: "update",
       before: current,
       after: input,
@@ -869,7 +927,7 @@ export const remove = mutation({
     await writeDutyChangeLog(ctx, {
       dutyId: args.id,
       actorUserId: String(actor.user._id),
-      actorKind: dutyWriterKind(actor.isOps),
+      actorKind: dutyWriterKind(actor.isOps, dutySourceKind({ ...current, scope })),
       action: "remove",
       before: current,
       after: null,

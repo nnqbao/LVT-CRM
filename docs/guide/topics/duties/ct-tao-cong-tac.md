@@ -1,15 +1,15 @@
 ---
 id: ct-tao-cong-tac
 title: Tạo công tác mới
-menu: Lịch công tác → + Tạo lịch cho tổ / + Tạo lịch công tác chung
-roles: Tổ trưởng, Tổ phó, Văn thư
+menu: Lịch công tác → Lịch công tác chung → + Tạo lịch
+roles: Tổ trưởng, Tổ phó, Trưởng phòng, Phó phòng, Văn thư
 keywords: tao cong tac, them lich, len lich, hop to, dia diem
 ---
-Lên lịch một buổi họp, dự giờ, sự kiện cho tổ hoặc cho toàn trường.
+Lên lịch một buổi họp, dự giờ, sự kiện cho tổ, cho phòng ban hoặc cho toàn trường.
 
 @video(ct-tao-va-duyet)
 
-Ai được phép tạo lịch sẽ thấy hai nút ở **góc trên bên phải** trang Lịch công tác: **Import Excel** [[1]] và nút tạo lịch [[2]]: **+ Tạo lịch cho tổ** (tổ trưởng, hiện ngay cho tổ) hoặc **+ Tạo lịch công tác chung** (Văn thư, chờ Ban Giám hiệu duyệt). Việc riêng của bạn thì dùng **Lịch riêng của tôi**.
+Mở tab **Lịch công tác chung**. Ai được phép tạo lịch sẽ thấy hai nút ở **góc trên bên phải**: **Import Excel** [[1]] và nút tạo lịch [[2]]: **+ Tạo lịch cho tổ** (tổ trưởng), **+ Tạo lịch cho phòng ban** (trưởng phòng, phó phòng) hoặc **+ Tạo lịch công tác chung** (Văn thư, chờ Ban Giám hiệu duyệt). Lịch của riêng bạn thì tạo ở tab **Lịch công tác cá nhân**.
 
 ![Hai nút ở góc phải trang Lịch công tác: 1 Import Excel, 2 nút tạo lịch](ct-nut-goc-phai)
 
@@ -29,12 +29,14 @@ Một bảng **Xác nhận tạo công tác** hiện ra để kiểm tra lại [
 
 ::: note Ai thấy công tác vừa tạo?
 - **Tổ trưởng / tổ phó** tạo: công tác hiện ngay cho các thành viên tổ được chọn, không cần duyệt và không đưa lên Lịch công tác chung.
+- **Trưởng phòng / phó phòng** tạo: công tác hiện ngay cho những thành viên phòng ban được chọn, không cần duyệt.
+- Lịch tổ và phòng ban nằm ở mục **Lịch của tổ và phòng ban**, bên dưới bảng Lịch công tác chung.
 - **Văn thư** tạo: công tác vào lịch tuần của trường, giáo viên chỉ thấy **sau khi Ban Giám hiệu duyệt** tuần đó — xem [Nộp lịch tuần cho Ban Giám hiệu](#ct-nop-duyet-tuan).
 :::
 
 ### Câu hỏi thường gặp
 ??? Tôi là tổ trưởng nhưng không thấy tên một giáo viên trong ô Người tham gia?
-Tổ trưởng/tổ phó chỉ chọn được người **cấp dưới trong cùng tổ**. Cần mời người tổ khác, hãy ghi vào **Thành phần khác** hoặc nhờ Văn thư tạo lịch.
+Tổ trưởng/tổ phó chỉ chọn được người **cấp dưới trong cùng tổ**; trưởng phòng chọn được thành viên phòng ban của mình, phó phòng chọn được thành viên không phải trưởng / phó phòng. Cần mời người tổ khác, hãy ghi vào **Thành phần khác** hoặc nhờ Văn thư tạo lịch.
 
 ??? Sửa hoặc xóa công tác đã tạo ở đâu?
 Trong lịch, bấm biểu tượng bút (**Sửa**) hoặc thùng rác (**Xóa**) ở công tác do mình tạo.

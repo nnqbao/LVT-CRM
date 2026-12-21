@@ -38,7 +38,8 @@ class TodoQueryBoundary extends Component {
   }
 }
 
-function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, onCancel = null }) {
+/** `schedule`: the same private item, worded as a calendar entry (Lịch công tác cá nhân), so its date is required. */
+export function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, onCancel = null, schedule = false }) {
   const formId = useId();
   const create = useMutation(anyApi.personalTodos.create);
   const update = useMutation(anyApi.personalTodos.update);
@@ -55,7 +56,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
   const submit = async (event) => {
     event.preventDefault();
     if (pending) return;
-    const result = validateTodoForm(form, Date.now(), previousRemindAt);
+    const result = validateTodoForm(form, Date.now(), previousRemindAt, { requireDue: schedule });
     setErrors(result.errors);
     if (!result.ok) return;
     setPending(true);
@@ -64,7 +65,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
       if (editingId) await update({ id: editingId, ...result.payload });
       else await create(result.payload);
       if (!editingId) setForm(emptyTodoForm());
-      onDone?.(editingId ? 'Đã lưu việc.' : 'Đã thêm việc.');
+      onDone?.(schedule ? (editingId ? 'Đã lưu lịch cá nhân.' : 'Đã tạo lịch cá nhân.') : editingId ? 'Đã lưu việc.' : 'Đã thêm việc.');
     } catch (error) {
       console.error('Personal todo save failed', error);
       setServerError(messageFor(error));
@@ -75,10 +76,10 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
 
   const field = (name) => `${formId}-${name}`;
   return (
-    <form className="todo-form" onSubmit={submit} noValidate aria-label={editingId ? 'Sửa việc' : 'Thêm việc mới'}>
+    <form className="todo-form" onSubmit={submit} noValidate aria-label={schedule ? 'Lịch công tác cá nhân' : editingId ? 'Sửa việc' : 'Thêm việc mới'}>
       {serverError ? <p className="work-feedback error" role="alert">{serverError}</p> : null}
       <div className="todo-field todo-field-wide">
-        <label htmlFor={field('title')}>Tên việc <span aria-hidden="true">*</span></label>
+        <label htmlFor={field('title')}>{schedule ? 'Tên công tác' : 'Tên việc'} <span aria-hidden="true">*</span></label>
         <input
           id={field('title')}
           type="text"
@@ -92,7 +93,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
         {errors.title ? <small id={field('title-error')} className="todo-field-error">{errors.title}</small> : null}
       </div>
       <div className="todo-field todo-field-wide">
-        <label htmlFor={field('note')}>Ghi chú</label>
+        <label htmlFor={field('note')}>{schedule ? 'Địa điểm, ghi chú' : 'Ghi chú'}</label>
         <textarea
           id={field('note')}
           rows={2}
@@ -105,7 +106,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
         {errors.note ? <small id={field('note-error')} className="todo-field-error">{errors.note}</small> : null}
       </div>
       <div className="todo-field">
-        <label htmlFor={field('due')}>Hạn chót</label>
+        <label htmlFor={field('due')}>{schedule ? <>Ngày giờ <span aria-hidden="true">*</span></> : 'Hạn chót'}</label>
         <input
           id={field('due')}
           type="datetime-local"
@@ -142,7 +143,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
           </button>
         ) : null}
         <button type="submit" className="work-primary-button" disabled={pending}>
-          {pending ? 'Đang lưu…' : editingId ? 'Lưu' : 'Thêm việc'}
+          {pending ? 'Đang lưu…' : editingId ? 'Lưu' : schedule ? 'Tạo lịch' : 'Thêm việc'}
         </button>
       </div>
     </form>

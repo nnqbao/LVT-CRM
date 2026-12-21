@@ -13,6 +13,10 @@ import {
 import DutyEditModal, { dutyEditModeFor } from '../duties/DutyEditModal';
 import DutyChangeHistory from '../duties/DutyChangeHistory';
 import DutyScheduleTable from '../duties/DutyScheduleTable';
+import { DutySourceChip, DutySourceLegend } from '../duties/DutySourceTag';
+import { dutySourceOf, personalScheduleEvents } from '../duties/dutySource.js';
+import { PersonalScheduleModal } from '../duties/PersonalScheduleSection';
+import { formatTodoMoment } from '../work/personalTodoDisplay.js';
 import { DutyChatButton, DutyChatModal } from '../duties/DutyChatButton';
 import {
   CardExpandHint,
@@ -162,6 +166,11 @@ function MiniMonth({ date, events, onSelect }) {
             >
               {cell.getDate()}
               {dailyEvents.length ? <i>{dailyEvents.length}</i> : null}
+              {dailyEvents.length ? (
+                <span className="report-mini-sources" aria-hidden="true">
+                  {[...new Set(dailyEvents.map(dutySourceOf))].map((kind) => <b key={kind} className={`src-${kind}`} />)}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -257,6 +266,7 @@ function EventDetail({
           {statusLabel(event.attendanceStatus)}
         </span>
       ) : null}
+      <DutySourceChip item={event} />
       <h3>{event.title || event.content}</h3>
       {event.awaitingApproval ? (
         <p className="report-detail-approval">Chưa được Ban Giám hiệu duyệt. Giáo viên chưa thấy thay đổi này.</p>
@@ -371,6 +381,33 @@ function EventDetail({
   );
 }
 
+/** The viewer's own private item: no roster, chat or history, only its time, note and edit. */
+function PersonalEventDetail({ event, onClose, onEdit }) {
+  const { todo } = event;
+  const editable = !todo.completedAt && todo.doneStatus !== 'pending';
+  return (
+    <aside className="report-event-detail">
+      <button type="button" className="report-detail-close" onClick={onClose} aria-label="Đóng chi tiết">×</button>
+      <DutySourceChip item={event} />
+      <h3>{event.title}</h3>
+      <dl>
+        <div><dt>Thời gian</dt><dd>{formatTodoMoment(todo.dueAt)}</dd></div>
+        {todo.note ? <div><dt>Ghi chú</dt><dd>{todo.note}</dd></div> : null}
+        {todo.remindAt ? <div><dt>Nhắc lúc</dt><dd>{formatTodoMoment(todo.remindAt)}</dd></div> : null}
+        {todo.completedAt ? <div><dt>Trạng thái</dt><dd>Đã hoàn thành</dd></div> : null}
+      </dl>
+      <p>Chỉ mình bạn thấy. Bấm Đã hoàn thành hoặc Xóa ở mục Lịch riêng của tôi.</p>
+      {editable ? (
+        <div className="report-detail-actions">
+          <CardIconButton className="work-edit-button" title="Sửa" onClick={() => onEdit(event)}>
+            <PencilIcon />
+          </CardIconButton>
+        </div>
+      ) : null}
+    </aside>
+  );
+}
+
 export default function DutyReportsView(props) {
   return (
     <PersonalReminderQueryBoundary fallback={<DutyReportsViewBody {...props} reminderFailed />}>
@@ -399,6 +436,7 @@ function DutyReportsViewBody({
   const [listTab, setListTab] = useState(DUTY_LIST_TAB_UPCOMING);
   const [search, setSearch] = useState(() => emptyDutySearch());
   const [editingEvent, setEditingEvent] = useState(null);
+  const [editingTodo, setEditingTodo] = useState(null);
   const dutyChatFocusTarget = openChat && focusDutyId
     ? { openChat: true, sourceType: 'duty_chat', sourceId: focusDutyId, token: focusToken }
     : null;
@@ -429,6 +467,15 @@ function DutyReportsViewBody({
     queryArgs,
     prepare: refreshCachedDutyCalendar,
   });
+  // Own private items join the calendar in this browser only: owner-only query, never in the schedule cache.
+  const myPrivate = useQuery(anyApi.personalTodos.listMine, data?.isSelectedSelf ? {} : 'skip');
+  const allEvents = useMemo(
+    () => [
+      ...(data?.events || []),
+      ...(data?.isSelectedSelf ? personalScheduleEvents(myPrivate, { startDate: queryArgs.startDate, endDate: queryArgs.endDate }) : []),
+    ],
+    [data?.events, data?.isSelectedSelf, myPrivate, queryArgs.startDate, queryArgs.endDate],
+  );
   const myDutyReminders = useQuery(
     anyApi.personalReminders.listMine,
     !reminderFailed && data?.isSelectedSelf ? { kind: 'duty' } : 'skip',
@@ -500,8 +547,8 @@ function DutyReportsViewBody({
   };
 
   const searchedEvents = useMemo(
-    () => filterDutiesBySearch(data?.events || [], search),
-    [data?.events, search],
+    () => filterDutiesBySearch(allEvents, search),
+    [allEvents, search],
   );
   const events = useMemo(() => (
     mode === 'list' ? filterDutiesByTab(searchedEvents, listTab) : searchedEvents
@@ -523,6 +570,11 @@ function DutyReportsViewBody({
     [mode, anchor, events],
   );
   const openDutyEditor = (event) => {
+    if (event?.todo) {
+      setSelectedEvent(null);
+      setEditingTodo(event.todo);
+      return;
+    }
     if (!dutyEditModeFor(event)) return;
     setEditingEvent(event);
   };
@@ -676,6 +728,8 @@ function DutyReportsViewBody({
               <span className="report-summary-note">Dữ liệu cập nhật theo lịch được phân công</span>
             </div>
 
+            <DutySourceLegend kinds={data.isSelectedSelf ? undefined : ['school', 'department', 'unit']} />
+
             <div className="report-calendar-stage">
               {mode === 'list' ? (
                 events.length ? (
@@ -683,9 +737,9 @@ function DutyReportsViewBody({
                     {events.map((event) => {
                       const cardOpen = String(selectedEvent?._id || '') === String(event._id);
                       return (
-                      <article className={`duty-modern-card ${cardOpen ? 'is-open' : ''}`} key={event._id} data-focus-id={event._id}>
+                      <article className={`duty-modern-card src-${dutySourceOf(event)} ${cardOpen ? 'is-open' : ''}`} key={event._id} data-focus-id={event._id}>
                         <PersonalReminderLayout
-                          show={showDutyReminders}
+                          show={showDutyReminders && !event.todo}
                           panel={(
                             <PersonalReminderPanel
                               kind="duty"
@@ -709,7 +763,13 @@ function DutyReportsViewBody({
                           </button>
                         </PersonalReminderLayout>
                         <div className="row-actions duty-actions">
-                          <DutyChatButton dutyId={event._id} title={event.title || event.content} />
+                          {event.todo ? (
+                            event.todo.completedAt || event.todo.doneStatus === 'pending' ? null : (
+                              <CardIconButton className="work-edit-button" title="Sửa" onClick={() => openDutyEditor(event)}>
+                                <PencilIcon />
+                              </CardIconButton>
+                            )
+                          ) : <DutyChatButton dutyId={event._id} title={event.title || event.content} />}
                           {!event.canManage && event.canReviewerEdit ? (
                             <CardIconButton
                               className="work-edit-button"
@@ -748,7 +808,7 @@ function DutyReportsViewBody({
                 ) : (
                   <DutyListEmpty
                     tab={listTab}
-                    filtered={Boolean((data.events || []).length) && searchedEvents.length === 0}
+                    filtered={Boolean(allEvents.length) && searchedEvents.length === 0}
                   />
                 )
               ) : mode === 'week' || mode === 'month' ? (
@@ -756,6 +816,7 @@ function DutyReportsViewBody({
                   title={scheduleSheet.range.title}
                   rows={scheduleSheet.rows}
                   hideParticipants
+                  showSource
                   onEditContent={(row) => openDutyEditor(eventFromScheduleRow(row))}
                   onSelectEvent={(row) => {
                     const event = eventFromScheduleRow(row);
@@ -775,7 +836,9 @@ function DutyReportsViewBody({
             </div>
           </main>
 
-          <EventDetail
+          {selectedEvent?.todo ? (
+            <PersonalEventDetail event={selectedEvent} onClose={() => setSelectedEvent(null)} onEdit={openDutyEditor} />
+          ) : <EventDetail
             event={selectedEvent}
             personName={data.selectedUserName}
             showAttendance={attendanceEnabled}
@@ -803,7 +866,8 @@ function DutyReportsViewBody({
                 : null
             }
             onClose={() => setSelectedEvent(null)}
-          />
+          />}
+          {editingTodo ? <PersonalScheduleModal todo={editingTodo} onClose={() => setEditingTodo(null)} /> : null}
           {editingEvent ? (
             <DutyEditModal
               duty={editingEvent}

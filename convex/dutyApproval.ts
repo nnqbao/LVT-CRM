@@ -142,6 +142,13 @@ export function dutyScopeForCreator(isOps: boolean): "school" | "team" {
   return isOps ? "school" : "team";
 }
 
+export type DutySourceKind = "school" | "department" | "unit";
+
+/** Who a duty comes from; rows written before `sourceKind` existed follow their scope. */
+export function dutySourceKind(duty: { sourceKind?: DutySourceKind; scope?: string }): DutySourceKind {
+  return duty.sourceKind || (isTeamDuty(duty) ? "department" : "school");
+}
+
 export function pickPublishedFields(duty: DutyPublishedFields): DutyPublishedFields & { allDay: boolean } {
   return {
     startDate: duty.startDate,

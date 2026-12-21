@@ -50,11 +50,10 @@ test('Công việc error messages say "việc", never the English "task"', () =>
 
 test('Tổ IT report: lịch riêng (owner only), labels, toàn màn hình, nhân sự thu gọn, chọn khối, quên mật khẩu', () => {
   const main = read('src/main.jsx');
-  assert.equal((main.match(/<PersonalScheduleSection \/>/g) || []).length, 2, 'personal tab of văn thư and of everyone else');
-  assert.match(main, /createLabel="Tạo lịch công tác chung"/);
-  assert.match(main, /createLabel="Tạo lịch cho tổ"/);
+  assert.equal((main.match(/<PersonalScheduleHead /g) || []).length, 2, 'personal tab of văn thư and of everyone else');
   assert.doesNotMatch(main, /Quên mật khẩu: liên hệ Administrator/);
   const section = read('src/duties/PersonalScheduleSection.jsx');
+  assert.match(section, /createLabel="Tạo lịch công tác cá nhân"/);
   assert.match(section, /<PersonalTodosView/, 'same owner-only data as Việc của tôi');
   const reports = read('src/reports/DutyReportsView.jsx');
   assert.match(reports, /\['list', 'Danh sách'\]/);

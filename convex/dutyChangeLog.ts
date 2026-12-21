@@ -5,7 +5,7 @@
  * readable after a department or user is renamed or removed.
  */
 
-export type DutyActorKind = "manager" | "reviewer" | "team_lead";
+export type DutyActorKind = "manager" | "reviewer" | "team_lead" | "unit_lead";
 export type DutyChangeAction = "create" | "update" | "reviewer_edit" | "remove" | "import";
 export type DutyFieldChange = { field: string; before: string; after: string };
 
@@ -13,6 +13,7 @@ export const DUTY_ACTOR_KIND_LABELS: Record<DutyActorKind, string> = {
   manager: "Văn thư",
   reviewer: "Ban giám hiệu",
   team_lead: "Tổ trưởng",
+  unit_lead: "Trưởng / Phó phòng ban",
 };
 
 export const DUTY_CHANGE_ACTION_LABELS: Record<DutyChangeAction, string> = {
@@ -44,9 +45,10 @@ export type DutyLogNames = {
   users: Map<string, string>;
 };
 
-/** Creating/updating/removing: admin/mod act as văn thư, everyone else as a team lead. */
-export function dutyWriterKind(isOps: boolean): DutyActorKind {
-  return isOps ? "manager" : "team_lead";
+/** Creating/updating/removing: admin/mod act as văn thư, everyone else as tổ trưởng or trưởng / phó phòng ban. */
+export function dutyWriterKind(isOps: boolean, sourceKind?: string): DutyActorKind {
+  if (isOps) return "manager";
+  return sourceKind === "unit" ? "unit_lead" : "team_lead";
 }
 
 /** admin/mod, BGH, and whoever created the row may read its history. */

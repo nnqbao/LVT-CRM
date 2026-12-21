@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
-import PersonalTodosView, { ToApproveList } from '../work/PersonalTodosView';
+import PersonalTodosView, { ToApproveList, TodoForm } from '../work/PersonalTodosView';
+import { emptyTodoForm, todoFormFromItem } from '../work/personalTodoDisplay.js';
+import DutyWorkspaceTabs from './DutyWorkspaceTabs';
 import '../work/personalTodos.css';
 import '../work/work.css';
+import './dutySource.css';
 
 /**
  * "Lịch riêng của tôi" in Lịch công tác cá nhân (Tổ IT report 2026-12): private items of the owner only,
@@ -31,11 +34,73 @@ export default function PersonalScheduleSection() {
       </summary>
       <PersonalTodosView
         title="Lịch riêng của tôi"
-        intro="Việc, cuộc hẹn của riêng bạn (cũng hiện ở Công việc → Việc của tôi). Lịch công tác chung của trường vẫn ở danh sách bên dưới."
+        intro="Việc, cuộc hẹn của riêng bạn (cũng hiện ở Công việc → Việc của tôi). Việc có ngày giờ cũng hiện trên lịch bên dưới, màu tím."
         hideHead
         showApprovals={false}
       />
     </details>
+    </>
+  );
+}
+
+/** Create / edit one private item. Only the owner ever sees it (convex/personalTodos.ts). */
+export function PersonalScheduleModal({ todo = null, onClose, onSaved = null }) {
+  const titleId = useId();
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="work-modal-backdrop" role="presentation" onClick={onClose}>
+      <section
+        className="work-modal personal-schedule-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span className="duty-source-chip src-personal">Cá nhân</span>
+        <h3 id={titleId}>{todo ? 'Sửa lịch công tác cá nhân' : 'Tạo lịch công tác cá nhân'}</h3>
+        <p className="work-modal-context">Chỉ mình bạn thấy (và người duyệt, nếu bạn chọn). Không cần Ban Giám hiệu duyệt.</p>
+        <TodoForm
+          schedule
+          initial={todo ? todoFormFromItem(todo) : emptyTodoForm()}
+          editingId={todo?._id || null}
+          previousRemindAt={todo?.remindAt ?? null}
+          onCancel={onClose}
+          onDone={(text) => {
+            onSaved?.(text);
+            onClose();
+          }}
+        />
+      </section>
+    </div>
+  );
+}
+
+/** Head of Lịch công tác cá nhân: its only create button makes the viewer's own private item. */
+export function PersonalScheduleHead({ onChoose }) {
+  const [creating, setCreating] = useState(false);
+  const [saved, setSaved] = useState('');
+  return (
+    <>
+      <DutyWorkspaceTabs
+        view="personal"
+        onChoose={onChoose}
+        canCreate
+        onCreate={() => {
+          setSaved('');
+          setCreating(true);
+        }}
+        createLabel="Tạo lịch công tác cá nhân"
+        createHint="Lịch của riêng bạn: chỉ mình bạn thấy. Tạo cho người khác: dùng tab Lịch công tác chung."
+      />
+      {saved ? <div className="work-feedback success" role="status">{saved}</div> : null}
+      {creating ? <PersonalScheduleModal onClose={() => setCreating(false)} onSaved={setSaved} /> : null}
+      <PersonalScheduleSection />
     </>
   );
 }

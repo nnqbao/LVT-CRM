@@ -17,7 +17,8 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { canCreateAssignments } from "./assignmentPolicy";
+import { canCreateAssignments, isTeamLeadLevel } from "./assignmentPolicy";
+import { loadUnitLeads } from "./unitRoster";
 import { isDutyWeekReviewer } from "./dutyApproval";
 import {
   activePositionLevel,
@@ -167,6 +168,7 @@ export const sessionContext = query({
       ? positions.find((p) => p._id === user.positionId)
       : undefined;
 
+    const isUnitLeader = (await loadUnitLeads(ctx, String(user._id))).length > 0;
     return {
       user: publicSessionUser(user as unknown as Record<string, unknown>),
       isAdmin: user.role === "admin",
@@ -183,7 +185,8 @@ export const sessionContext = query({
         ? { _id: position._id, name: position.name, level: position.level, code: position.code }
         : null,
       // UX hints only; duties mutations re-check both on the server.
-      canCreateDuties: canCreateAssignments(user.role, activePositionLevel(user, positions)),
+      canCreateDuties: canCreateAssignments(user.role, activePositionLevel(user, positions)) || isUnitLeader,
+      isTeamLead: !isOperationalManagerRole(user.role) && isTeamLeadLevel(activePositionLevel(user, positions)),
       isDutyReviewer: isDutyWeekReviewer(user, activePositionLevel(user, positions)),
       // Góp ý (convex/feedback.ts re-checks): menu for BGH 4–5★ + admin, content for BGH only.
       canSeeFeedback: canSeeFeedbackMenu({ ...user, level: activePositionLevel(user, positions) }),
@@ -195,10 +198,8 @@ export const sessionContext = query({
       hasSharedRegister: (await sharedEntryIdsFor(ctx, user)).size > 0,
       // Thiết lập AI (convex/ai.ts re-checks): Super Admin emails only.
       canSeeAiSettings: canSeeAiSettings(user),
-      // Trưởng / Phó phòng of an active Phòng ban (convex/work.ts loadUnitLeads re-checks for assigning work).
-      isUnitLeader: (await ctx.db.query("units").collect()).some(
-        (unit) => unit.active && (unit.headUserId === String(user._id) || (unit.deputyUserIds || []).includes(String(user._id))),
-      ),
+      // Trưởng / Phó phòng of an active Phòng ban (work.ts and duties.ts re-check loadUnitLeads on every write).
+      isUnitLeader,
       // Hồ sơ công khai (convex/publicRecords.ts re-checks): văn thư write, every staff member reads.
       canReadRecords: canReadRecords(user),
       canWriteRecords: canWriteRecords(user),

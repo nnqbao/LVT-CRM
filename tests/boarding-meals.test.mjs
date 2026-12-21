@@ -140,6 +140,11 @@ test('every boarding function checks the actor on the server; writes on lớp/st
   assert.ok(exports.length >= 14);
   for (const [, name, , body] of exports) {
     if (name === 'myRole') continue;
+    if (name === 'dayReport') {
+      // Also open to Ban giám hiệu, who hold no bán trú role: own gate + boardingReportScope.
+      assert.match(body, /currentUserOrThrow\(ctx\)[\s\S]*throw new Error\(BOARDING_FORBIDDEN\)[\s\S]*boardingReportScope\(role, isBgh\)/);
+      continue;
+    }
     assert.match(body, /boardingActorOrThrow\(ctx\)/, `${name} authenticates`);
   }
   const managerOnly = ['createStudentInClass', 'studentPicker', 'createClass', 'updateClass', 'removeClass', 'setClassStaff', 'addMembers', 'removeMember', 'moveMember', 'setFastingCalendar', 'importRoster'];

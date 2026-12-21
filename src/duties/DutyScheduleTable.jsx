@@ -2,6 +2,7 @@ import { OfficialDutyHeader } from './DutyWorkspaceTabs';
 import { canOpenDutyContentEditor, SHARED_SCHEDULE_DRAFT_MARK } from './sharedDutySchedule.js';
 import { DutyChatButton } from './DutyChatButton';
 import { CardIconButton, PencilIcon } from '../lib/CardActionIcons';
+import { DutySourceChip } from './DutySourceTag';
 import '../work/work.css';
 
 function DutyContentLabel({ content, edited }) {
@@ -21,6 +22,8 @@ export default function DutyScheduleTable({
   draft = false,
   // Lịch công tác cá nhân (góp ý tập huấn 2026-12-21): the sheet hides Thành phần, rosters were too long.
   hideParticipants = false,
+  // Name the source on each row (Lịch công tác cá nhân mixes all four); the shared sheet only has văn thư rows.
+  showSource = false,
 }) {
   return (
     <article
@@ -61,6 +64,7 @@ export default function DutyScheduleTable({
                 className={[
                   selectable ? 'lct-row-selectable' : '',
                   row.approvalChange ? 'lct-row-pending' : '',
+                  row.sourceKind ? `src-${row.sourceKind}` : '',
                 ].filter(Boolean).join(' ') || undefined}
                 title={row.approvalChange === 'added' ? 'Công tác mới, chưa duyệt' : row.approvalChange ? 'Đã sửa, chưa duyệt' : undefined}
                 onClick={selectable ? () => onSelectEvent(row) : undefined}
@@ -72,6 +76,7 @@ export default function DutyScheduleTable({
                 <td className={editable ? 'lct-content-cell is-editable' : 'lct-content-cell'}>
                   <div className="lct-content-with-actions">
                     <div className="lct-content-text">
+                      {showSource && row.eventId ? <DutySourceChip item={row} /> : null}
                       {editable ? (
                         <button
                           type="button"

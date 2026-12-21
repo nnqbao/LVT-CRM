@@ -1395,3 +1395,5 @@
   .boarding-page-tabs { display: flex; }
   .boarding-page-tabs button { flex: 1 1 0; min-height: 44px; }
 }
+
+.boarding-group-hint { margin: 0; padding: 10px 14px 0; color: var(--lvt-muted); font-size: 13px; }

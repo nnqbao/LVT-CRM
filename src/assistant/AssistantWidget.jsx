@@ -24,7 +24,7 @@ const wdm = (ymd) => `${WEEKDAYS[new Date(`${ymd}T00:00:00Z`).getUTCDay()]} ${dm
  * Trợ lý (góp ý tập huấn 2026-12-21): a small chat at the bottom right. Answers come from rules and the
  * person's own data (assistant.myDay, work.listMine) or the user guide — never from AI, so it costs nothing.
  */
-export default function AssistantWidget({ persona = {}, onChatPage = false }) {
+export default function AssistantWidget({ persona = {}, onChatPage = false, canSeeBoarding = false }) {
   const convex = useConvex();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -33,6 +33,26 @@ export default function AssistantWidget({ persona = {}, onChatPage = false }) {
     { from: 'bot', parts: [{ text: 'Chào bạn! Mình là Clicky, trợ lý của Lê Văn Tám DMS. Bạn có thể hỏi lịch công tác, công việc, thực đơn, lỗi được ghi nhận của mình, hoặc cách dùng các menu.' }] },
   ]);
   const listRef = useRef(null);
+  // The part of the screen above the phone keyboard: iOS does not shrink the page, so the panel follows it.
+  const [visible, setVisible] = useState(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return undefined;
+    const update = () => {
+      // Pinch-zoomed on purpose: leave the panel where it is.
+      if (viewport.scale > 1.05) return;
+      setVisible({ top: Math.round(viewport.offsetTop), height: Math.round(viewport.height) });
+      window.requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight }));
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [open]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
@@ -49,6 +69,7 @@ export default function AssistantWidget({ persona = {}, onChatPage = false }) {
     if (intent === 'greeting') return reply([{ text: 'Chào bạn! Bạn cần tôi tra giúp điều gì?' }]);
     if (intent === 'thanks') return reply([{ text: 'Rất vui được giúp bạn!' }]);
     if (intent === 'about') return reply([{ text: 'Tôi là trợ lý của Lê Văn Tám DMS: trả lời về lịch công tác, công việc, thực đơn, lỗi được ghi nhận của bạn và cách dùng các menu.' }]);
+    if (intent === 'boarding_absent') return reply(await absentAnswer(period, label));
     if (['menu', 'fault', 'duty', 'todo', 'day', 'work'].includes(intent)) {
       const parts = [];
       const needDay = intent !== 'work';
@@ -114,6 +135,32 @@ export default function AssistantWidget({ persona = {}, onChatPage = false }) {
       { link: { href: `/huong-dan/bai/${best.id}.html`, label: 'Xem hướng dẫn đầy đủ', external: true } },
       ...(more.length ? [{ text: 'Có thể bạn cũng cần:' }, { links: more.map((t) => ({ href: `/huong-dan/bai/${t.id}.html`, label: t.title, external: true })) }] : []),
     ]);
+  };
+
+  /** Học sinh không ăn of one day (Báo cáo → Bán trú); the server limits it to the lớp this person may see. */
+  const absentAnswer = async (period, label) => {
+    if (!period.single) return [{ text: 'Mình tra được theo từng ngày. Bạn hỏi thử: “Hôm qua có bao nhiêu học sinh không ăn?” hoặc “Ngày 21/12 bạn nào không ăn?”.' }];
+    if (period.start > todayVn()) return [{ text: `Chưa có điểm danh bán trú ${label}.` }];
+    let report;
+    try {
+      report = await convex.query(anyApi.boardingMeals.dayReport, { date: period.start });
+    } catch (error) {
+      if (!String(error?.message || '').includes('BOARDING_FORBIDDEN') && canSeeBoarding) throw error;
+      report = { scope: 'menu' };
+    }
+    if (report.scope === 'menu') return [{ text: 'Chỉ giáo viên phụ trách bán trú, bảo mẫu, Quản lý bán trú, văn thư và Ban Giám hiệu xem được học sinh không ăn.' }];
+    if (!report.classCount) return [{ text: report.scope === 'all' ? `Không có lớp bán trú nào ${label}.` : 'Bạn chưa được phân công lớp bán trú nào.' }];
+    const where = report.scope === 'all' ? 'toàn trường' : 'lớp của bạn';
+    const taken = report.classCount - report.notTaken.length;
+    if (!taken) return [{ text: `Chưa có điểm danh cuối buổi ${label} (${where}), nên chưa biết học sinh nào không ăn.` }];
+    const { absent } = report;
+    /** @type {Array<any>} */
+    const parts = [{ text: absent.length ? `Có ${absent.length} học sinh không ăn bán trú ${label} (${where}):` : `Không có học sinh nào vắng ăn bán trú ${label} (${where}).` }];
+    if (absent.length) parts.push({ list: absent.slice(0, 30).map((row) => [row.fullName, row.mainClass, `bán trú ${row.className}`].filter(Boolean).join(' · ')) });
+    if (absent.length > 30) parts.push({ text: `… và ${absent.length - 30} học sinh khác.` });
+    if (report.notTaken.length) parts.push({ text: `Còn ${report.notTaken.length}/${report.classCount} lớp chưa điểm danh, số này có thể chưa đủ.` });
+    if (period.start === todayVn()) parts.push({ link: { href: '/bao-cao/ban-tru', label: 'Mở Báo cáo Bán trú' } });
+    return parts;
   };
 
   /** Counts of the person's work by status (góp ý 2026-12-21): chờ duyệt / quá hạn / đã duyệt / bị trả lại. */
@@ -184,7 +231,10 @@ export default function AssistantWidget({ persona = {}, onChatPage = false }) {
   };
 
   return (
-    <div className={`lvt-bot${open ? ' is-open' : ''}${onChatPage ? ' on-chat-page' : ''}`}>
+    <div
+      className={`lvt-bot${open ? ' is-open' : ''}${onChatPage ? ' on-chat-page' : ''}${open && visible && visible.height < 520 ? ' is-short' : ''}`}
+      style={open && visible ? /** @type {any} */ ({ '--bot-top': `${visible.top}px`, '--bot-height': `${visible.height}px` }) : undefined}
+    >
       {open ? (
         <section className="lvt-bot-panel" role="dialog" aria-label="Trợ lý Lê Văn Tám DMS">
           <header>
@@ -198,7 +248,7 @@ export default function AssistantWidget({ persona = {}, onChatPage = false }) {
             {busy ? <div className="lvt-bot-msg from-bot"><p>Đang tra…</p></div> : null}
           </div>
           <div className="lvt-bot-suggest">
-            {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => void ask(s)} disabled={busy}>{s}</button>)}
+            {[...(canSeeBoarding ? ['Hôm nay bao nhiêu học sinh không ăn?'] : []), ...SUGGESTIONS].map((s) => <button key={s} type="button" onClick={() => void ask(s)} disabled={busy}>{s}</button>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); void ask(input); }}>
             <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={300} placeholder="Nhập câu hỏi…" aria-label="Câu hỏi cho trợ lý" />

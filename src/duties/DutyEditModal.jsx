@@ -228,7 +228,7 @@ function DutyEditModalBody({ duty, onClose, onSaved = null, mode = 'manager' }) 
                     onChange={(ids) => setField('participantUserIds', ids)}
                     getLabel={(user) => `${user.name || '—'} · ${user.email || ''}`}
                     searchPlaceholder="Tìm theo tên, email…"
-                    emptyText={includeDepartments ? 'Chưa có người dùng.' : 'Chưa có người tham gia trong tổ chuyên môn.'}
+                    emptyText={includeDepartments ? 'Chưa có người dùng.' : 'Chưa có người tham gia trong tổ hoặc phòng ban của bạn.'}
                   />
                 </div>
               </DutyEditorFields>

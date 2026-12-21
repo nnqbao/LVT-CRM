@@ -14,6 +14,9 @@ Xem tuần này mình có công tác gì, ở đâu, với ai.
 3. Lịch mở sẵn dạng **Danh sách**; có thể chọn **Tuần**, **Tháng** hoặc **Năm** [[3]]. Dạng Tuần / Tháng không hiện cột Thành phần cho gọn; bấm vào một công tác để xem chi tiết.
 4. Dùng **‹ Hôm nay ›** [[4]] để sang tuần/tháng trước hoặc sau.
 5. Bấm vào một dòng công tác [[5]] để xem chi tiết.
+6. Muốn ghi lịch của riêng mình: bấm **+ Tạo lịch công tác cá nhân** ở góc trên, nhập tên, ngày giờ rồi bấm **Tạo lịch**. Chỉ mình bạn thấy, không cần ai duyệt.
+
+Màu cho biết lịch do ai tạo: **tím** là cá nhân, **xanh dương** là văn thư, **xanh lá** là tổ trưởng, **cam** là trưởng phòng ban.
 
 ![Lịch công tác cá nhân: 1 tab, 2 cột Nhân sự, 3 cách xem, 4 chuyển kỳ, 5 một công tác](ct-ca-nhan)
 
@@ -28,7 +31,7 @@ Chọn **Danh sách** [[1]] để xem dạng thẻ dễ đọc. Mỗi thẻ [[2]
 
 ### Câu hỏi thường gặp
 ??? Sao lịch cá nhân có công tác mà Lịch công tác chung không có?
-Công tác do tổ trưởng, tổ phó tạo cho tổ chỉ hiện với thành viên tổ, không đưa lên Lịch công tác chung của trường.
+Lịch cá nhân, lịch tổ trưởng tạo cho tổ và lịch trưởng phòng tạo cho phòng ban không đưa vào bảng Lịch công tác chung của trường.
 
 ??? Tôi được giao theo tổ hay theo tên?
 Bấm vào công tác: mục **Hình thức gán** ghi **Theo tổ / phòng ban** hoặc **Gán cá nhân**.

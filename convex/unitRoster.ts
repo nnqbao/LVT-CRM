@@ -6,6 +6,7 @@
  * check stays a simple id lookup; membership changes resync open duties.
  */
 
+import type { UnitLead } from "./assignmentPolicy";
 import { isStaffDirectoryUser } from "./lib";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -80,4 +81,19 @@ export async function syncDutiesForUnit(ctx: { db: any }, unitId: string, now = 
     }
     if (Object.keys(patch).length) await ctx.db.patch(duty._id, patch);
   }
+}
+
+/** Phòng ban where the user is Trưởng or Phó phòng, with the members (active units only). */
+export async function loadUnitLeads(ctx: any, userId: string): Promise<UnitLead[]> {
+  const units = (await ctx.db.query("units").collect()).filter(
+    (unit: any) => unit.active && (unit.headUserId === userId || (unit.deputyUserIds || []).includes(userId)),
+  );
+  const leads: UnitLead[] = [];
+  for (const unit of units) {
+    const members = await ctx.db.query("unitMembers").withIndex("by_unit", (q: any) => q.eq("unitId", unit._id)).collect();
+    const memberIds = members.map((row: any) => String(row.userId));
+    if (!memberIds.includes(userId)) continue;
+    leads.push({ unitId: String(unit._id), isHead: unit.headUserId === userId, memberIds, headId: unit.headUserId, deputyIds: unit.deputyUserIds || [] });
+  }
+  return leads;
 }

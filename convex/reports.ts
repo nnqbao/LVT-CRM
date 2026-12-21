@@ -22,7 +22,8 @@ import {
   workDocumentScopeAssignments,
 } from "./moderatorScope";
 import { dutyTiming, requireDutiesAccess } from "./duties";
-import { canReviewerEditDuty, dutyHasPendingChange, isDutyWeekReviewer, isTeamDuty, projectPublicDuty } from "./dutyApproval";
+import { loadUnitLeads } from "./unitRoster";
+import { canReviewerEditDuty, dutyHasPendingChange, dutySourceKind, isDutyWeekReviewer, isTeamDuty, projectPublicDuty } from "./dutyApproval";
 import {
   dutyListDateWindow,
   dutyScheduleRevision,
@@ -282,7 +283,7 @@ export const dutyCalendar = query({
       ...seedUsers.map((user: { positionId?: string }) => user.positionId),
     ]);
     const actorLevel = activePositionLevel(actor, positions);
-    const canCreate = canCreateAssignments(actor.role, actorLevel);
+    const canCreate = canCreateAssignments(actor.role, actorLevel) || (await loadUnitLeads(ctx, String(actor._id))).length > 0;
     const isReviewer = !isAdmin && isDutyWeekReviewer(actor, actorLevel);
     const canManageSubordinates =
       attendanceConfirmationEnabled && !isAdmin && canEdit && actorLevel > 0;
@@ -440,6 +441,7 @@ export const dutyCalendar = query({
             (participant) => participant.name || participant.email || "",
           ).filter(Boolean),
           otherParticipants: String(duty.otherParticipants || "").trim(),
+          sourceKind: dutySourceKind(duty),
           createdAt: duty.createdAt,
           updatedAt: duty.updatedAt,
           assignmentType: duty.participantUserIds.some(
@@ -789,7 +791,7 @@ export const workCalendar = query({
         deadline: duty.startDate,
         status: "duty",
         kind: "duty",
-        kindLabel: isTeamDuty(duty) ? "Công tác của tổ" : "Công tác",
+        kindLabel: { school: "Công tác", department: "Công tác của tổ", unit: "Công tác của phòng ban" }[dutySourceKind(duty)],
         departmentName: dutyLocationLabel(duty, []) || duty.locationText || "",
         documentName: timing,
       });

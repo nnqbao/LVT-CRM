@@ -40,6 +40,17 @@
 
 Mọi cặp chữ/nền ở trên đạt ≥ 5.3:1.
 
+### Token nguồn lịch công tác (người tạo lịch)
+
+| Nguồn | Chữ / vạch | Nền |
+|---|---|---|
+| Cá nhân | `--lvt-src-personal` `#6b3fa0` (tím) | `--lvt-src-personal-bg` `#f3ecfb` |
+| Văn thư (lịch chung) | `--lvt-src-school` `#1f5586` (xanh dương) | `--lvt-src-school-bg` `#e4eef8` |
+| Tổ trưởng / tổ phó | `--lvt-src-department` `#0e7363` (xanh lá) | `--lvt-src-department-bg` `#e3f5f0` |
+| Trưởng / phó phòng ban | `--lvt-src-unit` `#9a4a00` (cam) | `--lvt-src-unit-bg` `#fdeedd` |
+
+Luôn đi kèm nhãn chữ (`DutySourceChip`) hoặc chú thích màu (`DutySourceLegend`).
+
 Quy tắc:
 
 - **Chỉ dùng token, không tự đặt mã màu mới trong từng trang.** Hiện CSS có khoảng 680 mã hex khác nhau. Đừng tăng con số này.

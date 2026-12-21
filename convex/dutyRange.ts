@@ -77,6 +77,7 @@ export type DutyWindowRow = {
   participantUserIds: string[];
   otherParticipants?: string;
   scope?: "school" | "team";
+  sourceKind?: "school" | "department" | "unit";
   approvalTracked?: boolean;
   published?: DutyPublished;
   publishedStartDate?: string;
@@ -233,6 +234,6 @@ export function dutyScheduleRevision(input: {
       updatedAt: row.updatedAt,
       tag: String(row.status || ""),
     })),
-    { id: "meta", updatedAt: 0, tag: String(input.meta || "") },
+    { id: "meta", updatedAt: 0, tag: `source|${String(input.meta || "")}` }, // "source": payloads carry sourceKind since 2026-12-22
   ]);
 }

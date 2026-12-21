@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { BOARDING_TEACHER_GROUP_CODE, keepsMenuAccess } from "./boardingPolicy";
+import { normalizeMenuAccess } from "./menuAccess";
 import {
   currentUserOrThrow,
   isOperationalManagerRole,
@@ -44,6 +46,40 @@ async function assertParticipants(ctx: { db: any }, userIds: string[]) {
     // Kỳ bán trú lists giáo viên tham gia; Bảo mẫu accounts never take part (owner 2026-12-11).
     if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
   }
+}
+
+/**
+ * Teachers newly added to a kỳ move to nhóm quyền "Giáo viên phụ trách bán trú", so the Bán trú menu opens for
+ * them. Only that one group, only ordinary accounts, and never when it would take a menu level away: those
+ * people keep their group and are named in the result. Removing someone from a kỳ changes no group.
+ */
+async function giveBoardingTeacherGroup(ctx: { db: any }, actorId: string, userIds: string[], now: number) {
+  const result = { moved: [] as string[], kept: [] as string[], groupMissing: false };
+  if (!userIds.length) return result;
+  const groups = await ctx.db.query("permissionGroups").collect();
+  const target = groups.find((group: any) => group.active && group.code === BOARDING_TEACHER_GROUP_CODE);
+  if (!target) return { ...result, groupMissing: true };
+  const targetAccess = normalizeMenuAccess(target.menuAccess);
+  for (const userId of userIds) {
+    const user = await ctx.db.get(userId);
+    if (!user || user.role !== "user" || String(user.permissionGroupId || "") === String(target._id)) continue;
+    const name = user.name || user.email || "";
+    const current = groups.find((group: any) => group.active && String(group._id) === String(user.permissionGroupId || ""));
+    if (current && !keepsMenuAccess(normalizeMenuAccess(current.menuAccess), targetAccess)) {
+      result.kept.push(name);
+      continue;
+    }
+    await ctx.db.patch(user._id, { permissionGroupId: target._id, updatedAt: now });
+    await ctx.db.insert("auditLogs", {
+      actorUserId: actorId,
+      action: "user.boarding_teacher_group",
+      targetUserId: user._id,
+      details: JSON.stringify({ from: user.permissionGroupId || null, to: target._id }),
+      at: now,
+    });
+    result.moved.push(name);
+  }
+  return result;
 }
 
 async function assertUniquePeriod(
@@ -152,7 +188,7 @@ export const create = mutation({
       }),
       at: now,
     });
-    return id;
+    return { id, groups: await giveBoardingTeacherGroup(ctx, actor.user._id, input.participantUserIds, now) };
   },
 });
 
@@ -192,6 +228,9 @@ export const update = mutation({
       }),
       at: now,
     });
+    const before = new Set(current.participantUserIds.map(String));
+    const added = input.participantUserIds.filter((userId) => !before.has(String(userId)));
+    return { id: args.id, groups: await giveBoardingTeacherGroup(ctx, actor.user._id, added, now) };
   },
 });
 

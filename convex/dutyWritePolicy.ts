@@ -1,9 +1,13 @@
 import {
+  canAssignViaUnit,
   cleanDutyContent,
   cleanDutyLocationText,
   cleanDutyOtherParticipants,
   cleanDutyTitle,
+  isTeamLeadLevel,
+  isOperationalManagerRole,
   normalizeDutyClock,
+  type UnitLead,
 } from "./assignmentPolicy.ts";
 
 function activePositionLevel(
@@ -30,6 +34,28 @@ function isSameDepartmentSubordinate(
   if (!actor.departmentId || !target.departmentId) return false;
   if (String(actor.departmentId) !== String(target.departmentId)) return false;
   return canApproveLevel(activePositionLevel(actor, positions), activePositionLevel(target, positions));
+}
+
+export type DutyWriter = { user: any; isOps: boolean; positions: any[]; unitLeads?: UnitLead[] };
+
+/**
+ * How a non-ops creator reaches a participant: "department" = tổ trưởng / tổ phó → lower level in the same Tổ;
+ * "unit" = Trưởng / Phó phòng → members of that Phòng ban (same limits as Công việc: never an admin/mod
+ * account, never Ban giám hiệu at or above the leader's level). null = not allowed.
+ */
+export function dutyTargetRoute(actor: DutyWriter, target: any): "department" | "unit" | null {
+  const actorLevel = activePositionLevel(actor.user, actor.positions);
+  if (isTeamLeadLevel(actorLevel) && isSameDepartmentSubordinate(actor.user, target, actor.positions)) return "department";
+  const targetLevel = activePositionLevel(target, actor.positions);
+  if (isOperationalManagerRole(String(target.role || "")) || (targetLevel >= 4 && actorLevel <= targetLevel)) return null;
+  return canAssignViaUnit(String(actor.user._id), String(target._id), actor.unitLeads || []) ? "unit" : null;
+}
+
+/** Stored on the duty so every calendar can colour it by who it comes from. */
+export function dutySourceForWriter(actor: DutyWriter, participants: any[]): "school" | "department" | "unit" {
+  if (actor.isOps) return "school";
+  if (participants.some((user) => dutyTargetRoute(actor, user) === "unit")) return "unit";
+  return isTeamLeadLevel(activePositionLevel(actor.user, actor.positions)) ? "department" : "unit";
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -100,7 +126,7 @@ export function evaluateDutyRefs(
     participantUserIds: string[];
     otherParticipants?: string;
   },
-  actor: { user: any; isOps: boolean; positions: any[] },
+  actor: DutyWriter,
   catalogs: {
     departments: { _id: string; active?: boolean }[];
     units?: { _id: string; active?: boolean }[];
@@ -127,7 +153,7 @@ export function evaluateDutyRefs(
     if (!user || user.status !== "active") return "INVALID_PARTICIPANT";
     // Bảo mẫu (lib NANNY_ROLE) is never a Thành phần of Lịch công tác.
     if (user.role === "nanny") return "NANNY_NOT_ALLOWED";
-    if (!actor.isOps && !isSameDepartmentSubordinate(actor.user, user, actor.positions)) {
+    if (!actor.isOps && !dutyTargetRoute(actor, user)) {
       return "NOT_A_SUBORDINATE";
     }
   }

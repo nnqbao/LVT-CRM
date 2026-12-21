@@ -1,4 +1,5 @@
 import { normalizeDutyClock } from "./assignmentPolicy.ts";
+import type { UnitLead } from "./assignmentPolicy.ts";
 import { cleanDutyInput, evaluateDutyRefs } from "./dutyWritePolicy.ts";
 import { normalizeEntityCode } from "./entityCodes.ts";
 import { parseFlexibleSchoolDate } from "./homeroomTime.ts";
@@ -67,6 +68,7 @@ export type DutyImportActor = {
   user: { _id: string; departmentId?: string; positionId?: string };
   isOps: boolean;
   positions: { _id: string; level: number; active: boolean }[];
+  unitLeads?: UnitLead[];
 };
 
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -135,6 +137,7 @@ export function validateDutyImportRows(
       name?: string;
       email?: string;
       status: string;
+      role?: string;
       departmentId?: string;
       positionId?: string;
     }[];
