@@ -312,7 +312,7 @@ function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDe
   );
 }
 
-function TodoList({ focusTarget }) {
+function TodoList({ focusTarget, showApprovals = true }) {
   const data = useQuery(anyApi.personalTodos.listMine, {});
   const setCompleted = useMutation(anyApi.personalTodos.setCompleted);
   const remove = useMutation(anyApi.personalTodos.remove);
@@ -357,7 +357,7 @@ function TodoList({ focusTarget }) {
 
   return (
     <>
-      <ToApproveList />
+      {showApprovals ? <ToApproveList /> : null}
       <section className="todo-card" aria-labelledby="todo-add-heading">
         <h3 id="todo-add-heading">Thêm việc</h3>
         <TodoForm initial={emptyTodoForm()} onDone={(text) => setFeedback({ type: 'success', text })} />
@@ -442,7 +442,7 @@ function TodoList({ focusTarget }) {
 }
 
 /** Việc riêng của đồng nghiệp chọn tôi làm người duyệt (only those). */
-function ToApproveList() {
+export function ToApproveList({ title = 'Việc chờ tôi duyệt', help = 'Việc riêng của đồng nghiệp đã chọn bạn làm người duyệt.' }) {
   const rows = useQuery(anyApi.personalTodos.listToApprove, {});
   const decide = useMutation(anyApi.personalTodos.decide);
   const [returning, setReturning] = useState(null);
@@ -468,9 +468,9 @@ function ToApproveList() {
   return (
     <section className="todo-card todo-to-approve" aria-labelledby="todo-approve-heading">
       <h3 id="todo-approve-heading">
-        Việc chờ tôi duyệt <span className="todo-count">{pendingCount}</span>
+        {title} <span className="todo-count">{pendingCount}</span>
       </h3>
-      <p className="todo-field-help">Việc riêng của đồng nghiệp đã chọn bạn làm người duyệt.</p>
+      <p className="todo-field-help">{help}</p>
       {message.text ? <div className={`work-feedback ${message.type}`} role="status">{message.text}</div> : null}
       <ul className="todo-list">
         {rows.map((row) => (
@@ -508,7 +508,7 @@ function ToApproveList() {
 }
 
 /** "Việc của tôi": private to-dos, visible only to their owner (and the approver they choose). */
-export default function PersonalTodosView({ focusTarget = null, title = 'Việc của tôi', intro = 'Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy (và người duyệt nếu bạn chọn); không liên quan đến công văn.', hideHead = false }) {
+export default function PersonalTodosView({ focusTarget = null, title = 'Việc của tôi', intro = 'Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy (và người duyệt nếu bạn chọn); không liên quan đến công văn.', hideHead = false, showApprovals = true }) {
   return (
     <section className="work-user-view personal-todos-view">
       {hideHead ? (
@@ -520,7 +520,7 @@ export default function PersonalTodosView({ focusTarget = null, title = 'Việc 
         </header>
       )}
       <TodoQueryBoundary>
-        <TodoList focusTarget={focusTarget} />
+        <TodoList focusTarget={focusTarget} showApprovals={showApprovals} />
       </TodoQueryBoundary>
     </section>
   );

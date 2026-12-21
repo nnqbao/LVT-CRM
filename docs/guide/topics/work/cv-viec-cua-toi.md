@@ -17,7 +17,7 @@ Sổ tay việc riêng: chỉ mình thầy cô thấy, không cần ai duyệt.
 6. Làm xong, bấm **Đã hoàn thành** [[6]] rồi xác nhận: hiện dấu tích xanh và việc chuyển xuống **Đã hoàn thành gần đây** (có duyệt khi hoàn thành thì hiện đồng hồ chờ người duyệt).
 7. Dùng **Sửa** hoặc **Xóa** [[7]] khi cần.
 
-Người được chọn làm người duyệt thấy việc đó ở mục **Việc chờ tôi duyệt** (đầu tab Việc của tôi và Lịch riêng của tôi), bấm **Duyệt** hoặc **Trả lại** kèm lý do. Có **Duyệt trước khi làm** thì phải được duyệt mới bấm **Đã hoàn thành** được; có **Duyệt khi hoàn thành** thì bấm **Đã hoàn thành** xong việc chuyển sang chờ duyệt (biểu tượng đồng hồ).
+Người được chọn làm người duyệt thấy việc đó ở mục **Việc chờ tôi duyệt** (đầu tab Việc của tôi) và ở khung riêng **Việc riêng của đồng nghiệp chờ tôi duyệt** trong Lịch công tác cá nhân, tách khỏi Lịch riêng của tôi, bấm **Duyệt** hoặc **Trả lại** kèm lý do. Có **Duyệt trước khi làm** thì phải được duyệt mới bấm **Đã hoàn thành** được; có **Duyệt khi hoàn thành** thì bấm **Đã hoàn thành** xong việc chuyển sang chờ duyệt (biểu tượng đồng hồ).
 
 ![Việc của tôi: 1 tab, 2 tên việc, 3 hạn chót, 4 nhắc lúc, 5 Thêm việc, 6 ô hoàn thành, 7 Sửa / Xóa](cv-viec-cua-toi)
 

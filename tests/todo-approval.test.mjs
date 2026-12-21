@@ -74,3 +74,9 @@ test('"Đã hoàn thành" is a confirmed button (no checkbox), then a clock (ch�
   assert.match(view, /todo-state-icon is-done/);
   assert.match(read('convex/personalTodos.ts'), /if \(todo\.doneStatus === "pending"\) return;/, 'a repeat while waiting sends nothing');
 });
+
+test('Lịch riêng của tôi never holds other people\'s items waiting for my approval', () => {
+  const section = readFileSync(new URL('../src/duties/PersonalScheduleSection.jsx', import.meta.url), 'utf8');
+  assert.match(section, /<ToApproveList[\s\S]*<details className="duty-private-schedule">/, 'approval queue sits outside the details');
+  assert.match(section, /showApprovals=\{false\}/);
+});

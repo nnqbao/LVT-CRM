@@ -1394,3 +1394,5 @@
 .duty-private-schedule[open] > summary { border-bottom: 1px solid var(--lvt-line); }
 .duty-private-schedule .personal-todos-view { padding: 14px 18px 18px; }
 .duty-private-schedule .todo-intro { margin: 0 0 12px; color: var(--lvt-ink-soft); font-size: 14px; }
+.duty-approve-todos:empty { display: none; }
+.duty-approve-todos .todo-to-approve { margin: 0 0 18px; }
