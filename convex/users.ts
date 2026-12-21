@@ -6,7 +6,7 @@ import {
   modifyAccountCredentials,
   retrieveAccount,
 } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
@@ -33,6 +33,7 @@ import {
 } from "./lib";
 import { publicSessionUser } from "./userAvatarPolicy";
 import { syncDutiesForUnit } from "./unitRoster";
+import { loginIdErrorForRole, isLoginUsername } from "./loginId";
 import { canReadFeedback, canSeeFeedbackMenu } from "./feedbackPolicy";
 import { canReadRegister, canWriteRegister } from "./officeRegisterPolicy";
 import { canReadRecords, canWriteRecords } from "./publicRecordsPolicy";
@@ -64,7 +65,10 @@ function cleanUserInput(args: {
   if (!isSystemRole(role)) throw new Error("INVALID_ROLE");
   const permissionGroupId =
     role === "user" ? args.permissionGroupId?.trim() || undefined : undefined;
-  if (!email || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) throw new Error("INVALID_EMAIL");
+  // Bảo mẫu: tên đăng nhập instead of email (loginId.ts). Stored in the same `email` field.
+  const loginError = loginIdErrorForRole(email, isNannyRole(role));
+  // ConvexError so the code reaches the form (self-hosted Convex masks plain errors as "Server Error").
+  if (loginError) throw new ConvexError(loginError);
   return { name, email, role, departmentId, permissionGroupId, positionId };
 }
 
@@ -386,7 +390,7 @@ export const patchById = internalMutation({
         .query("users")
         .withIndex("email", (q) => q.eq("email", email))
         .unique();
-      if (duplicate && duplicate._id !== id) throw new Error("EMAIL_TAKEN");
+      if (duplicate && duplicate._id !== id) throw new ConvexError("EMAIL_TAKEN");
       patch.email = email;
     }
     if (raw.role !== undefined) {
@@ -469,7 +473,7 @@ export const create = action({
     assertPasswordLength(args.temporaryPassword, "TEMP_PASSWORD_TOO_SHORT");
 
     if (await ctx.runQuery(internal.users.byEmail, { email: input.email })) {
-      throw new Error("EMAIL_TAKEN");
+      throw new ConvexError("EMAIL_TAKEN");
     }
     await ctx.runQuery(internal.users.assertRoleAndAssignments, {
       role: input.role,
@@ -509,7 +513,7 @@ export const create = action({
           targetEmail: input.email,
           details: JSON.stringify({ reason: "account_exists" }),
         });
-        throw new Error("EMAIL_TAKEN");
+        throw new ConvexError("EMAIL_TAKEN");
       }
       await auditBestEffort(ctx, {
         actorUserId: actorId,
@@ -545,7 +549,7 @@ export const update = action({
     const input = cleanUserInput(args);
 
     const duplicateEmail = await ctx.runQuery(internal.users.byEmail, { email: input.email });
-    if (duplicateEmail && duplicateEmail._id !== target._id) throw new Error("EMAIL_TAKEN");
+    if (duplicateEmail && duplicateEmail._id !== target._id) throw new ConvexError("EMAIL_TAKEN");
 
     // Password account id is the original email. Renaming email identity is not supported
     // without a dedicated account-migration path; reject rather than leave credentials orphaned.
@@ -749,6 +753,8 @@ export const requestPasswordReset = action({
   args: { email: v.string() },
   handler: async (ctx, args): Promise<{ ok: true }> => {
     const email = normalizeEmail(args.email);
+    // Tên đăng nhập accounts (Bảo mẫu) have no mailbox: the administrator resets them.
+    if (isLoginUsername(email)) throw new ConvexError("PASSWORD_RESET_USERNAME");
     if (!email || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) {
       throw new Error("INVALID_EMAIL");
     }
@@ -927,7 +933,7 @@ export const provisionFirstAdmin = internalAction({
     assertPasswordLength(args.temporaryPassword, "TEMP_PASSWORD_TOO_SHORT");
 
     if (await ctx.runQuery(internal.users.byEmail, { email: input.email })) {
-      throw new Error("EMAIL_TAKEN");
+      throw new ConvexError("EMAIL_TAKEN");
     }
     const now = Date.now();
     const created = await createAccount(ctx, {

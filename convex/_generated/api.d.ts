@@ -69,6 +69,7 @@ import type * as http from "../http.js";
 import type * as lessonLogs from "../lessonLogs.js";
 import type * as lib from "../lib.js";
 import type * as locations from "../locations.js";
+import type * as loginId from "../loginId.js";
 import type * as loginSecurity from "../loginSecurity.js";
 import type * as mail from "../mail.js";
 import type * as mailTransport from "../mailTransport.js";
@@ -196,6 +197,7 @@ declare const fullApi: ApiFromModules<{
   lessonLogs: typeof lessonLogs;
   lib: typeof lib;
   locations: typeof locations;
+  loginId: typeof loginId;
   loginSecurity: typeof loginSecurity;
   mail: typeof mail;
   mailTransport: typeof mailTransport;

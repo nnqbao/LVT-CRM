@@ -3,6 +3,7 @@ import { convexAuth, retrieveAccount } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { Scrypt } from "lucia";
 import { internal } from "./_generated/api";
+import { isLoginId } from "./loginId";
 import { APP_HANDOFF_INVALID, appHandoffCodeHash, isAppHandoffCode } from "./appHandoffCode";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -43,8 +44,9 @@ const PasswordSignInOnly = ConvexCredentials({
     if (flow === "email-verification") throw new Error("EMAIL_VERIFICATION_DISABLED");
     if (flow !== "signIn") throw new Error("INVALID_AUTH_FLOW");
 
+    // Email, or the tên đăng nhập of a Bảo mẫu account (loginId.ts).
     const email = normalizeEmail(params.email);
-    if (!email || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) {
+    if (!email || !isLoginId(email)) {
       throw new Error("INVALID_EMAIL");
     }
     const secret = params.password;

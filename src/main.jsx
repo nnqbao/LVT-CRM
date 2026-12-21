@@ -135,7 +135,7 @@ function isMatrixLevelAvailable(menuId, level) {
 function signInMessageFor(error) {
   const raw = convexErrorText(error);
   if (/^\[Request ID:[^\]]+\]\s*Server Error\s*$/i.test(raw.trim()) || /^Server Error\s*$/i.test(raw.trim())) {
-    return 'Không thể đăng nhập. Hãy kiểm tra email, mật khẩu rồi thử lại.';
+    return 'Không thể đăng nhập. Hãy kiểm tra email (hoặc tên đăng nhập), mật khẩu rồi thử lại.';
   }
   return messageFor(error);
 }
@@ -1339,6 +1339,17 @@ function emptyUserForm() {
 
 const NO_DEPARTMENT_FILTER = '__none__';
 
+/** Tên đăng nhập của Bảo mẫu: bỏ dấu, chữ thường, chỉ giữ a–z và 0–9 (khớp convex/loginId.ts). */
+function toLoginUsername(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 32);
+}
+
 function UserFormFields({ form, setForm, editing, departments, positions, groups, systemRoles }) {
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
   const usesPermissionGroup = form.role === 'user';
@@ -1350,11 +1361,37 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
         Họ tên
         <input required maxLength={120} value={form.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
-      <label>
-        Email (đăng nhập)
-        <input required type="email" autoComplete="off" value={form.email} onChange={(e) => setField('email', e.target.value)} disabled={editing} />
-        <small>{editing ? 'Email đăng nhập không đổi qua form này.' : 'Email được chuẩn hóa (trim + lowercase) và phải duy nhất.'}</small>
-      </label>
+      {isNanny ? (
+        // Bảo mẫu (owner 2026-12-21): tên đăng nhập thay cho email — chữ thường không dấu và số (convex/loginId.ts).
+        <label>
+          Tên đăng nhập
+          <input
+            required
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={3}
+            maxLength={32}
+            pattern="[a-z0-9]{3,32}"
+            value={form.email}
+            onChange={(e) => setField('email', toLoginUsername(e.target.value))}
+            disabled={editing}
+            placeholder="vd: nguyenthilan"
+          />
+          <small>
+            {editing
+              ? 'Tên đăng nhập không đổi qua form này.'
+              : 'Bảo mẫu đăng nhập bằng tên này thay cho email: 3–32 ký tự, chỉ chữ thường không dấu và số (gõ “Nguyễn Thị Lan” sẽ thành nguyenthilan).'}
+          </small>
+        </label>
+      ) : (
+        <label>
+          Email (đăng nhập)
+          <input required type="email" autoComplete="off" value={form.email} onChange={(e) => setField('email', e.target.value)} disabled={editing} />
+          <small>{editing ? 'Email đăng nhập không đổi qua form này.' : 'Email được chuẩn hóa (trim + lowercase) và phải duy nhất.'}</small>
+        </label>
+      )}
       <label>
         Vai trò
         <select
@@ -1367,6 +1404,10 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
               // Nhóm quyền chỉ áp dụng cho User; Bảo mẫu không có Tổ chuyên môn / Chức vụ.
               permissionGroupId: role === 'user' ? prev.permissionGroupId : '',
               ...(role === 'nanny' ? { departmentId: '', positionId: '' } : {}),
+              // Đổi giữa email và tên đăng nhập khi tạo mới: bỏ giá trị không còn hợp kiểu.
+              ...(!editing && (role === 'nanny') !== (prev.role === 'nanny')
+                ? { email: role === 'nanny' ? toLoginUsername(prev.email.split('@')[0]) : '' }
+                : {}),
             }));
           }}
         >
@@ -2803,11 +2844,11 @@ function SignedOutView() {
         {mode === 'signIn' ? (
           <>
             <h1>Đăng nhập không gian nội bộ</h1>
-            <p>Đăng nhập bằng email và mật khẩu do nhà trường cấp. Không có đăng ký công khai.</p>
+            <p>Đăng nhập bằng email (Bảo mẫu: tên đăng nhập) và mật khẩu do nhà trường cấp. Không có đăng ký công khai.</p>
             <form className="password-form sign-in-form" onSubmit={submitSignIn}>
               <label>
-                Email
-                <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+                Email hoặc tên đăng nhập
+                <input required type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               <label>
                 Mật khẩu
@@ -2850,11 +2891,11 @@ function SignedOutView() {
         ) : (
           <>
             <h1>Quên mật khẩu</h1>
-            <p>Nhập email tài khoản. Nếu email có trong hệ thống, chúng tôi sẽ gửi mật khẩu tạm tới hộp thư của bạn.</p>
+            <p>Nhập email tài khoản. Nếu email có trong hệ thống, chúng tôi sẽ gửi mật khẩu tạm tới hộp thư của bạn. Bảo mẫu (đăng nhập bằng tên đăng nhập) nhờ quản trị đặt lại mật khẩu.</p>
             <form className="password-form sign-in-form" onSubmit={submitForgot}>
               <label>
                 Email
-                <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <input required type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               <p className={`form-message${info ? ' form-message-success' : ''}`} role="status" aria-live="polite">
                 {error || info}
