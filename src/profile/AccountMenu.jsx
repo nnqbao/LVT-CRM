@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useOwnAvatarContext } from './useOwnAvatar.jsx';
-import { postToApp } from '../lib/appBridge';
+import { isInApp, postToApp } from '../lib/appBridge';
 import './accountMenu.css';
 
 function MenuGlyph({ children }) {
@@ -129,21 +129,23 @@ export default function AccountMenu({ onChoose, onSignOut }) {
               <span>Đổi mật khẩu</span>
               <ChevronIcon />
             </button>
-            {/* In the app: the native passkey / vân tay / Face ID sheet. In a browser passkeys cannot be
-                created (they belong to the phone app), so open Thiết bị đăng nhập, which explains where. */}
-            <button
-              type="button"
-              className="account-menu-row"
-              role="menuitem"
-              onClick={() => {
-                if (postToApp({ type: 'quick-sign-in' })) setOpen(false);
-                else go('devices');
-              }}
-            >
-              <span className="account-menu-chip" aria-hidden="true"><PasskeyIcon /></span>
-              <span>Thiết lập Passkey</span>
-              <ChevronIcon />
-            </button>
+            {/* Sinh trắc học (vân tay / Face ID / passkey): only the phone app can set it up, so the row is
+                shown there only and opens the native sheet. Browsers cannot create it (owner 2026-12-21). */}
+            {isInApp() ? (
+              <button
+                type="button"
+                className="account-menu-row"
+                role="menuitem"
+                onClick={() => {
+                  postToApp({ type: 'quick-sign-in' });
+                  setOpen(false);
+                }}
+              >
+                <span className="account-menu-chip" aria-hidden="true"><PasskeyIcon /></span>
+                <span>Sinh trắc học</span>
+                <ChevronIcon />
+              </button>
+            ) : null}
             <button type="button" className="account-menu-row" role="menuitem" onClick={() => go('devices')}>
               <span className="account-menu-chip" aria-hidden="true"><DevicesIcon /></span>
               <span>Quản lý thiết bị đăng nhập</span>

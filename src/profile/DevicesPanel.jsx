@@ -178,8 +178,8 @@ function SignInKeysSection({ now }) {
         </button>
       ) : (
         <p className="devices-hint">
-          Passkey, vân tay và Face ID được thiết lập trong app CRM Lê Văn Tám trên điện thoại: mở app, bấm ảnh đại diện
-          góc trên → <strong>Thiết lập Passkey</strong>. Trên trình duyệt web không tạo được passkey.
+          Đăng nhập bằng vân tay, Face ID (sinh trắc học) được bật trong app CRM Lê Văn Tám trên điện thoại: mở app, bấm ảnh đại diện
+          góc trên → <strong>Sinh trắc học</strong>. Trên trình duyệt web không bật được.
         </p>
       )}
       {feedback ? <p className="profile-feedback" role="status">{feedback}</p> : null}

@@ -1,7 +1,7 @@
 ---
 id: dang-nhap-nhanh-app
 title: Đăng nhập nhanh bằng passkey, vân tay, Face ID
-menu: App điện thoại → Ảnh đại diện → Thiết lập Passkey
+menu: App điện thoại → Ảnh đại diện → Sinh trắc học
 roles: Mọi người
 keywords: passkey, thiet lap passkey, van tay, face id, touch id, sinh trac hoc, dang nhap nhanh, app, khong can mat khau
 ---
@@ -10,7 +10,7 @@ Trên app **CRM Lê Văn Tám** (Android 3.0.3, iPhone 4.0.3 trở lên), thầy
 **Thiết lập (làm một lần trên mỗi điện thoại)**
 
 1. Mở app, đăng nhập bằng email và mật khẩu như bình thường.
-2. Bấm **ảnh đại diện** góc trên bên phải → **Thiết lập Passkey** (ngay dưới **Đổi mật khẩu**).
+2. Bấm **ảnh đại diện** góc trên bên phải → **Sinh trắc học** (ngay dưới **Đổi mật khẩu**).
 3. Màn hình **Đăng nhập nhanh** hiện ra. Bấm **Tạo passkey** rồi xác nhận bằng khuôn mặt / vân tay / mã máy. Passkey được lưu trong iCloud (iPhone) hoặc Google (Android), nên dùng được cả trên điện thoại khác đăng nhập cùng tài khoản iCloud / Google.
 4. Cũng trên màn hình này, có thể bật thêm **Đăng nhập bằng Face ID** (iPhone) hoặc **Đăng nhập bằng vân tay** (Android). Cách này chỉ có tác dụng trên đúng điện thoại đó.
 5. Thấy thông báo **Đã tạo passkey** / **Đã bật** là xong. Bấm **Đóng**.
@@ -22,7 +22,7 @@ Mở app, ở màn hình đăng nhập bấm **Đăng nhập bằng passkey** [[
 ![Màn hình đăng nhập trên iPhone: 1 Đăng nhập bằng passkey](app-dang-nhap-ios)
 
 ::: note Mở bằng trình duyệt web?
-Passkey chỉ thiết lập được trong app điện thoại. Trên trình duyệt (máy tính hoặc điện thoại), bấm **Thiết lập Passkey** sẽ mở trang **Quản lý thiết bị đăng nhập**, nơi xem và gỡ các passkey, vân tay, Face ID đã bật. Đăng nhập web vẫn dùng email và mật khẩu.
+Sinh trắc học chỉ bật được trong app điện thoại, nên dòng **Sinh trắc học** chỉ hiện trong app. Trên trình duyệt (máy tính hoặc điện thoại) vẫn đăng nhập bằng email và mật khẩu; trang **Quản lý thiết bị đăng nhập** cho xem và gỡ các vân tay, Face ID đã bật.
 :::
 
 ::: note
@@ -34,7 +34,7 @@ Vào web → ảnh đại diện → **Quản lý thiết bị đăng nhập**, 
 :::
 
 ### Câu hỏi thường gặp
-??? Không thấy dòng Thiết lập Passkey trong menu?
+??? Không thấy dòng Sinh trắc học trong menu?
 Thầy cô cập nhật app lên bản mới nhất trên Google Play / App Store, rồi mở lại app.
 
 ??? Bấm Tạo passkey thì máy báo lỗi?
