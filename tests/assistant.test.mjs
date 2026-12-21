@@ -57,3 +57,15 @@ test('Trợ lý: "có việc nào chờ duyệt / quá hạn / đã duyệt" cou
   assert.match(widget, /pending: \(t\) => t\.status === 'pending_completion'/);
   assert.match(widget, /\(work\.approvals \|\| \[\]\)\.filter\(\(d\) => d\.awaitingMyDecision\)/);
 });
+
+test('Trợ lý: how-to answers fit the person asking (giáo viên → Việc của tôi; tổ trưởng / BGH → giao việc; văn thư → gửi BGH duyệt)', async () => {
+  const { personaTags } = await import('../src/assistant/assistantEngine.js');
+  const first = (q, p) => searchGuide(q, index, 3, personaTags(p))[0].id;
+  assert.equal(first('làm sao để tạo công việc thế', { role: 'user', level: 1 }), 'cv-viec-cua-toi');
+  assert.equal(first('làm sao để tạo công việc thế', { role: 'user', level: 3 }), 'cv-tao-cong-viec');
+  assert.equal(first('làm sao để tạo công việc thế', { role: 'user', level: 4 }), 'cv-tao-cong-viec');
+  assert.equal(first('làm sao để tạo công việc thế', { role: 'moderator' }), 'cv-van-thu-gui-duyet');
+  assert.equal(first('làm sao tạo lịch công tác', { role: 'user', level: 1 }), 'ct-xem-lich-ca-nhan');
+  assert.equal(first('cách đổi mật khẩu', { role: 'user', level: 1 }), 'doi-mat-khau');
+  assert.ok(index.every((t) => Array.isArray(t.audience) && t.audience.length));
+});

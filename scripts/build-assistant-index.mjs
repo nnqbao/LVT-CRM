@@ -16,6 +16,24 @@ function walk(dir) {
   });
 }
 
+/** Who a topic is for, from its "roles:" line (góp ý 2026-12-21: answers fit the person asking). */
+function audienceOf(roles) {
+  const r = String(roles || '').toLowerCase();
+  const out = new Set();
+  if (/mọi người|mọi giáo viên/.test(r)) out.add('everyone');
+  if (/giáo viên/.test(r) && !/giáo viên bán trú/.test(r)) out.add('teacher');
+  if (/gvcn/.test(r)) out.add('gvcn');
+  if (/giám thị/.test(r)) out.add('supervisor');
+  if (/tổ trưởng|tổ phó|người tạo công việc/.test(r)) out.add('leader');
+  if (/ban giám hiệu|hiệu trưởng|người tạo công việc/.test(r)) out.add('bgh');
+  if (/văn thư|moderator|người tạo công việc/.test(r)) out.add('ops');
+  if (/administrator/.test(r)) out.add('admin');
+  if (/bán trú|bảo mẫu/.test(r)) out.add('boarding');
+  if (/super admin/.test(r)) out.add('superadmin');
+  if (!out.size) out.add('everyone');
+  return [...out];
+}
+
 const clean = (text) => text
   .replace(/\[\[\d+\]\]/g, '')
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
@@ -37,7 +55,7 @@ for (const file of walk(topicsDir)) {
   const lines = m[2].split('\n');
   const intro = clean(lines.find((line) => line.trim() && !/^[@#!:|>?-]/.test(line.trim()) && !/^\d+\./.test(line.trim())) || '');
   const steps = lines.filter((line) => /^\d+\.\s/.test(line.trim())).slice(0, 6).map((line) => clean(line.replace(/^\s*\d+\.\s*/, '')));
-  topics.push({ id: meta.id, title: meta.title || meta.id, menu: meta.menu || '', keywords: meta.keywords || '', intro, steps });
+  topics.push({ id: meta.id, title: meta.title || meta.id, menu: meta.menu || '', keywords: meta.keywords || '', roles: meta.roles || '', audience: audienceOf(meta.roles), intro, steps });
 }
 topics.sort((a, b) => a.id.localeCompare(b.id));
 writeFileSync(path.join(root, 'src/assistant/guideIndex.json'), `${JSON.stringify(topics)}\n`);

@@ -3,7 +3,7 @@ id: cv-viec-cua-toi
 title: Việc của tôi — ghi việc riêng, đặt hạn và nhắc nhở
 menu: Công việc → tab Việc của tôi
 roles: Mọi người
-keywords: viec cua toi, to do, ghi chu, nhac nho, han chot, viec rieng
+keywords: viec cua toi, to do, ghi chu, nhac nho, han chot, viec rieng, tao cong viec ca nhan, tao viec cho minh, tao cong viec, them viec
 ---
 Sổ tay việc riêng: chỉ mình thầy cô thấy, không cần ai duyệt.
 

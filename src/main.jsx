@@ -682,7 +682,14 @@ function AppShell({ session }) {
         )}
       </main>
       {/* Trợ lý (góp ý tập huấn 2026-12-21): rule-based, never AI. */}
-      <AssistantWidget />
+      <AssistantWidget
+        persona={{
+          role: user.role,
+          level: Number(session.position?.level) || 0,
+          boarding: ['boarding_staff', 'boarding_manager'].includes(menuAccess?.boarding),
+          superAdmin: Boolean(session.canSeeAiSettings),
+        }}
+      />
     </div>
     </ChatAutoOpenProvider>
     </OwnAvatarProvider>

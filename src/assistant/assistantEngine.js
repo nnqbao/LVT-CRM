@@ -111,8 +111,30 @@ function tokens(text) {
   return fold(text).split(' ').filter((w) => w.length >= 2 && !STOP.has(w));
 }
 
-/** Best guide topics for a how-to question (score ≥ 3), most relevant first. */
-export function searchGuide(text, index, limit = 3) {
+/**
+ * Who is asking (góp ý 2026-12-21: a giáo viên asking "làm sao tạo công việc" wants Việc của tôi, not the
+ * tổ trưởng guide): the audience tags a topic must share to come first.
+ */
+export function personaTags({ role = '', level = 0, boarding = false, superAdmin = false } = {}) {
+  const tags = new Set(['everyone', 'teacher']);
+  if (role === 'admin') ['admin', 'ops'].forEach((t) => tags.add(t));
+  if (role === 'moderator') tags.add('ops');
+  if (role === 'user' && level >= 4) tags.add('bgh');
+  if (role === 'user' && (level === 2 || level === 3)) tags.add('leader');
+  if (boarding) tags.add('boarding');
+  if (superAdmin) tags.add('superadmin');
+  return tags;
+}
+
+export function topicFits(topic, tags) {
+  return !tags || !topic.audience || topic.audience.some((a) => tags.has(a));
+}
+
+/**
+ * Best guide topics for a how-to question (score ≥ 3), most relevant first. With `tags` (personaTags),
+ * topics meant for the person asking rank first; topics for other roles only follow.
+ */
+export function searchGuide(text, index, limit = 3, tags = null) {
   const q = tokens(text);
   if (!q.length) return [];
   const bigrams = q.slice(1).map((w, i) => `${q[i]} ${w}`);
@@ -140,7 +162,10 @@ export function searchGuide(text, index, limit = 3) {
       return { topic, score };
     })
     .filter((row) => row.score >= 3)
-    .sort((a, b) => b.score - a.score)
+    .map((row) => ({ ...row, fits: topicFits(row.topic, tags) }))
+    // Topics for the person asking weigh more; a much better match for another role can still follow.
+    .map((row) => ({ ...row, rank: row.score * (row.fits ? 1.6 : 0.6) }))
+    .sort((a, b) => b.rank - a.rank)
     .slice(0, limit)
     .map((row) => row.topic);
 }

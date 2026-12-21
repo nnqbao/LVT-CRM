@@ -3,7 +3,7 @@ id: ct-xem-lich-ca-nhan
 title: Xem lịch công tác của tôi
 menu: Lịch công tác → Lịch công tác cá nhân
 roles: Giáo viên, GVCN, Giám thị
-keywords: lich cong tac, ca nhan, tuan, thang, cong tac cua toi, nhac nho
+keywords: lich cong tac, ca nhan, tuan, thang, cong tac cua toi, nhac nho, lich rieng, tao lich rieng, tao lich ca nhan, tao lich cong tac ca nhan
 ---
 Xem tuần này mình có công tác gì, ở đâu, với ai.
 

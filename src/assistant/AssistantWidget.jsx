@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useConvex } from 'convex/react';
 import { anyApi } from 'convex/server';
 import guideIndex from './guideIndex.json';
-import { OFF_TOPIC_REPLY, detectIntent, detectPeriod, searchGuide } from './assistantEngine.js';
+import { OFF_TOPIC_REPLY, detectIntent, detectPeriod, personaTags, searchGuide, topicFits } from './assistantEngine.js';
 import './assistant.css';
 
 const SUGGESTIONS = [
@@ -24,7 +24,7 @@ const wdm = (ymd) => `${WEEKDAYS[new Date(`${ymd}T00:00:00Z`).getUTCDay()]} ${dm
  * Trợ lý (góp ý tập huấn 2026-12-21): a small chat at the bottom right. Answers come from rules and the
  * person's own data (assistant.myDay, work.listMine) or the user guide — never from AI, so it costs nothing.
  */
-export default function AssistantWidget() {
+export default function AssistantWidget({ persona = {} }) {
   const convex = useConvex();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -103,10 +103,12 @@ export default function AssistantWidget() {
       return reply(parts);
     }
     if (intent.startsWith('work_')) return reply(await workStatusAnswer(intent.slice(5), period, label));
-    const topics = searchGuide(question, guideIndex);
+    const tags = personaTags(persona);
+    const topics = searchGuide(question, guideIndex, 3, tags);
     if (!topics.length) return reply([{ text: OFF_TOPIC_REPLY }]);
     const [best, ...more] = topics;
     return reply([
+      ...(topicFits(best, tags) ? [] : [{ text: `Mục này dành cho ${best.roles}; tài khoản của bạn có thể không dùng được.` }]),
       { text: `${best.title}${best.menu ? ` (menu ${best.menu})` : ''}` },
       ...(best.steps.length ? [{ steps: best.steps }] : [{ text: best.intro }]),
       { link: { href: `/huong-dan/bai/${best.id}.html`, label: 'Xem hướng dẫn đầy đủ', external: true } },
