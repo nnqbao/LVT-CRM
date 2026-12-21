@@ -78,6 +78,7 @@ export type DutyWeekRecord = {
   returnNote?: string;
   approvedBy?: string;
   approvedAt?: number;
+  autoApprovedAt?: number;
   updatedAt: number;
 };
 
@@ -322,6 +323,7 @@ export function summarizeDutyWeek(
     returnNote: record?.returnNote,
     approvedBy: record?.approvedBy,
     approvedAt: record?.approvedAt,
+    autoApprovedAt: record?.autoApprovedAt,
   };
 }
 

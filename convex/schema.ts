@@ -94,6 +94,9 @@ export default defineSchema({
     name: v.string(),
     code: v.string(),
     active: v.boolean(),
+    /** Trưởng phòng / Phó phòng (góp ý tập huấn 2026-12-21): labels only, always current members. */
+    headUserId: v.optional(v.string()),
+    deputyUserIds: v.optional(v.array(v.string())),
     ...timestamps,
   }).index("by_code", ["code"]),
   unitMembers: defineTable({
@@ -208,6 +211,11 @@ export default defineSchema({
   boardingClassStaff: defineTable({
     classId: v.string(),
     userId: v.string(),
+    /**
+     * "teacher" (giáo viên phụ trách) | "nanny" (bảo mẫu) — góp ý tập huấn 2026-12-21: both are teachers,
+     * one person may be phụ trách of one lớp and bảo mẫu of others. Older rows: derived from the role.
+     */
+    kind: v.optional(v.string()),
     createdBy: v.string(),
     createdAt: v.number(),
   })
@@ -266,6 +274,11 @@ export default defineSchema({
     count: v.number(),
     date: v.string(),
     note: v.optional(v.string()),
+    /** Hình minh chứng (optional, góp ý tập huấn 2026-12-21): private `cvx_` object, purpose "boarding-eval". */
+    driveFileId: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
+    driveChecksum: v.optional(v.string()),
     active: v.boolean(),
     createdBy: v.string(),
     removedBy: v.optional(v.string()),
@@ -463,6 +476,8 @@ export default defineSchema({
     returnNote: v.optional(v.string()),
     approvedBy: v.optional(v.string()),
     approvedAt: v.optional(v.number()),
+    /** Set when the system approved the week at 18:00 (convex/autoApprovePolicy.ts). */
+    autoApprovedAt: v.optional(v.number()),
     updatedBy: v.string(),
     updatedAt: v.number(),
   })
@@ -480,6 +495,23 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_duty_user", ["dutyId", "userId"]),
   /** Admin-configurable display and workflow switches. */
+  /** Every AI call (Thiết lập AI, owner 2026-12-21): tokens and cost; the month's sum is checked against the limit. */
+  aiCalls: defineTable({
+    at: v.number(),
+    month: v.string(),
+    userId: v.optional(v.string()),
+    /** "register_summary" | … */
+    feature: v.string(),
+    refId: v.optional(v.string()),
+    model: v.string(),
+    inputTokens: v.number(),
+    outputTokens: v.number(),
+    costUsd: v.number(),
+    ok: v.boolean(),
+    error: v.optional(v.string()),
+  })
+    .index("by_at", ["at"])
+    .index("by_month", ["month"]),
   systemSettings: defineTable({
     key: v.string(),
     value: v.optional(v.boolean()),
@@ -615,6 +647,10 @@ export default defineSchema({
     requiresApproval: v.optional(v.boolean()),
     /** Last time the document was (re)submitted for approval. */
     submittedAt: v.optional(v.number()),
+    /** Set when the system approved it at 18:00 (convex/autoApprovePolicy.ts); locks like an approval. */
+    autoApprovedAt: v.optional(v.number()),
+    /** "bgh" | "department" | "unit" — who it comes from, for Việc được giao (assignmentPolicy.workSourceKind). */
+    sourceKind: v.optional(v.string()),
     /** Per-approver decisions of the current submission; reset on edit. */
     approvalDecisions: v.optional(
       v.array(
@@ -635,6 +671,7 @@ export default defineSchema({
     ...timestamps,
   })
     .index("by_active_deadline", ["active", "deadline"])
+    .index("by_status_active", ["status", "active"])
     .index("by_department", ["departmentId"])
     .index("by_drive_file", ["driveFileId"]),
   /**
@@ -1426,6 +1463,13 @@ export default defineSchema({
     driveChecksum: v.optional(v.string()),
     extractedBy: v.optional(v.string()),
     isPublic: v.boolean(),
+    /** How many people / tổ / phòng ban it is shared with (registerShares), for the list. */
+    /** ~100-word AI summary of the file (góp ý tập huấn 2026-12-21, convex/ai.ts runClaude). */
+    aiSummary: v.optional(v.string()),
+    aiSummaryAt: v.optional(v.number()),
+    /** Hồ sơ công khai tab (recordCategories key) of a Công khai entry; none = "Chưa phân loại". */
+    recordCategory: v.optional(v.string()),
+    shareCount: v.optional(v.number()),
     publicBy: v.optional(v.string()),
     publicAt: v.optional(v.number()),
     active: v.boolean(),
@@ -1438,10 +1482,34 @@ export default defineSchema({
     .index("by_public", ["isPublic", "active"])
     .index("by_drive_file", ["driveFileId"]),
   /**
+   * Sổ văn bản chia sẻ (góp ý tập huấn 2026-12-21): a văn thư shares one entry with a person, a Tổ chuyên
+   * môn or a Phòng ban; those people read it (and its file) under "Văn bản được chia sẻ".
+   */
+  registerShares: defineTable({
+    entryId: v.string(),
+    /** "user" | "department" | "unit" */
+    targetType: v.string(),
+    targetId: v.string(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_entry", ["entryId"])
+    .index("by_target", ["targetType", "targetId"]),
+  /**
    * Hồ sơ công khai (owner 2026-12-16, convex/publicRecordsPolicy.ts): Thành tích, Biên bản tập thể,
    * Hội nghị viên chức và người lao động. Văn thư write, every staff member (not Bảo mẫu) reads.
    * Minh chứng: private Convex object (`cvx_`) staged through the gateway (purpose "records").
    */
+  /** Hồ sơ công khai tabs (góp ý tập huấn 2026-12-21): văn thư rename / reorder / add / remove them. */
+  recordCategories: defineTable({
+    key: v.string(),
+    name: v.string(),
+    order: v.number(),
+    active: v.boolean(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  }).index("by_key", ["key"]),
   publicRecords: defineTable({
     category: v.string(),
     schoolYear: v.string(),

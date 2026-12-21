@@ -34,8 +34,35 @@ export function canReadRecords(actor: Actor | null | undefined): boolean {
   return usable(actor) && actor.role !== "nanny";
 }
 
-export function isRecordCategory(value: string): value is RecordCategory {
-  return (RECORD_CATEGORIES as readonly string[]).includes(value);
+/**
+ * A tab key: one of the three original tabs, or a tab the văn thư created ("cat_…", góp ý tập huấn
+ * 2026-12-21). Whether it still exists is checked on the server (recordCategories).
+ */
+export const CUSTOM_CATEGORY_KEY = /^cat_[a-z0-9]{10,24}$/;
+
+export function isRecordCategory(value: string): boolean {
+  return (RECORD_CATEGORIES as readonly string[]).includes(value) || CUSTOM_CATEGORY_KEY.test(value);
+}
+
+export const RECORDS_CATEGORY_NOT_EMPTY = "RECORDS_CATEGORY_NOT_EMPTY";
+
+export function cleanCategoryName(value: unknown): string {
+  const name = String(value ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!name || name.length > 80) throw new Error(RECORDS_INVALID);
+  return name;
+}
+
+type CategoryRow = { key: string; name: string; order: number; active: boolean };
+
+/** The tabs in order: the three original ones (renamable, removable) merged with the văn thư's own. */
+export function mergeCategories(rows: CategoryRow[]) {
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const builtins = RECORD_CATEGORIES.map((key, index) => {
+    const row = byKey.get(key);
+    return { key, name: row?.name || RECORD_CATEGORY_LABELS[key], order: row ? row.order : index, active: row ? row.active : true, builtin: true };
+  });
+  const custom = rows.filter((row) => CUSTOM_CATEGORY_KEY.test(row.key)).map((row) => ({ ...row, builtin: false }));
+  return [...builtins, ...custom].filter((row) => row.active).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "vi"));
 }
 
 const SCHOOL_YEAR = /^(\d{4})-(\d{4})$/;
@@ -81,7 +108,7 @@ export function cleanRecordInput(input: RecordInput) {
   const decisionDate = String(input.decisionDate || "").trim();
   if (decisionDate && !/^\d{4}-\d{2}-\d{2}$/.test(decisionDate)) throw new Error(RECORDS_INVALID);
   const out = {
-    category: input.category as RecordCategory,
+    category: input.category,
     schoolYear: input.schoolYear,
     title: text(input.title, 300),
     decisionNumber: text(input.decisionNumber, 60),

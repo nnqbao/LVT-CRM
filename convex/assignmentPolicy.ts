@@ -75,6 +75,33 @@ export function canAssignWorkToUser(
   );
 }
 
+/**
+ * Phòng ban leaders (góp ý tập huấn 2026-12-21): the Trưởng phòng may assign work to every other member
+ * of that Phòng ban; a Phó phòng to its members who are neither Trưởng nor Phó phòng.
+ */
+export type UnitLead = { unitId: string; isHead: boolean; memberIds: string[]; headId?: string; deputyIds: string[] };
+
+export function canAssignViaUnit(actorId: string, targetId: string, leads: UnitLead[]) {
+  const actor = String(actorId);
+  const target = String(targetId);
+  if (actor === target) return false;
+  return leads.some((lead) => {
+    if (!lead.memberIds.includes(target)) return false;
+    if (lead.isHead) return true;
+    return target !== String(lead.headId || "") && !lead.deputyIds.includes(target);
+  });
+}
+
+/**
+ * Who a work document comes from, for "Việc được giao" (Việc từ BGH / Tổ chuyên môn / Phòng ban):
+ * văn thư or Ban giám hiệu → "bgh"; a creator who reached any assignee only as Trưởng / Phó phòng →
+ * "unit"; otherwise (tổ trưởng / tổ phó) → "department".
+ */
+export function workSourceKind(args: { creatorIsOps: boolean; creatorLevel: number; viaUnit: boolean }): "bgh" | "department" | "unit" {
+  if (args.creatorIsOps || args.creatorLevel >= WORK_BGH_MIN_LEVEL) return "bgh";
+  return args.viaUnit ? "unit" : "department";
+}
+
 export const WORK_ASSIGNEE_BGH_FORBIDDEN = "WORK_ASSIGNEE_BGH_FORBIDDEN";
 export const WORK_ASSIGNEE_OPS_FORBIDDEN = "WORK_ASSIGNEE_OPS_FORBIDDEN";
 

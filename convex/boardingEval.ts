@@ -6,9 +6,18 @@
  * themselves) have no access, not even to their own score. Enforced here.
  */
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import { currentUserOrThrow, isNannyRole, resolveUserMenuAccess, type DbCtx } from "./lib";
 import { writeAudit } from "./homeroomContext";
+import {
+  claimDriveUploadCleanup,
+  commitDriveUploadStage,
+  completeDriveUploadCleanup,
+  finalizeDriveUploadStage,
+  registerDriveUploadStage,
+  releaseDriveUploadCleanup,
+} from "./driveUploadStages";
+import { acceptedUploadFileName } from "./fileObjects";
 import { pickSchoolYearForDate } from "./supervisorAttendancePolicy";
 import {
   BOARDING_DATE_INVALID,
@@ -53,6 +62,26 @@ async function activeCriteria(ctx: DbCtx) {
 }
 
 /** Access flags for the Bán trú page (no throw: the tab is just hidden). */
+/**
+ * Who can be scored in a school year (góp ý tập huấn 2026-12-21): every active Bảo mẫu account plus
+ * everyone in a lớp bán trú's Phân công that year — giáo viên phụ trách included.
+ */
+async function assignedStaffIds(ctx: DbCtx, yearId: string) {
+  const classes = await ctx.db
+    .query("boardingClasses")
+    .withIndex("by_year_active", (q) => q.eq("schoolYearId", yearId).eq("active", true))
+    .collect();
+  const rows = (
+    await Promise.all(classes.map((row) => ctx.db.query("boardingClassStaff").withIndex("by_class", (q) => q.eq("classId", String(row._id))).collect()))
+  ).flat();
+  return new Set(rows.map((row) => String(row.userId)));
+}
+
+async function isEvalTarget(ctx: DbCtx, user: any, yearId: string) {
+  if (!user || user.status !== "active") return false;
+  return isNannyRole(user.role) || (await assignedStaffIds(ctx, yearId)).has(String(user._id));
+}
+
 export const access = query({
   args: {},
   handler: async (ctx) => {
@@ -89,7 +118,12 @@ export const summary = query({
     const inPeriod = events.filter((event) => !args.month || event.date.startsWith(args.month));
     const nannies = (await ctx.db.query("users").withIndex("by_status", (q) => q.eq("status", "active")).collect()).filter((user) => isNannyRole(user.role));
     // Anyone already scored or reviewed that year stays listed (history), even if not a Bảo mẫu (any more).
-    const userIds = new Set<string>([...nannies.map((user) => String(user._id)), ...events.map((row) => row.userId), ...reviews.map((row) => row.userId)]);
+    const userIds = new Set<string>([
+      ...nannies.map((user) => String(user._id)),
+      ...staff.map((row) => String(row.userId)),
+      ...events.map((row) => row.userId),
+      ...reviews.map((row) => row.userId),
+    ]);
     const people = [];
     for (const userId of userIds) {
       const id = ctx.db.normalizeId("users", userId);
@@ -104,6 +138,17 @@ export const summary = query({
         name: user.name || user.email || "",
         active: user.status === "active",
         isNanny: isNannyRole(user.role),
+        // Can receive a new violation now: active Bảo mẫu or someone in this year's Phân công.
+        canScore: user.status === "active" && (isNannyRole(user.role) || staff.some((row) => String(row.userId) === userId)),
+        // Phân công slot(s) this year (row kind; older rows from the role): teacher, nanny or both.
+        staffKind: (() => {
+          const kinds = new Set(
+            staff.filter((row) => String(row.userId) === userId).map((row) => (row.kind === "nanny" || (!row.kind && isNannyRole(user.role)) ? "nanny" : "teacher")),
+          );
+          if (kinds.size === 2) return "both";
+          if (kinds.size === 1) return [...kinds][0];
+          return isNannyRole(user.role) ? "nanny" : "";
+        })(),
         classes: staff.filter((row) => String(row.userId) === userId).map((row) => classNames.get(String(row.classId)) || "").filter(Boolean),
         counts,
         events: mine.length,
@@ -154,6 +199,8 @@ export const personEvents = query({
         points: row.points,
         count: row.count,
         note: row.note || "",
+        hasPhoto: Boolean(row.driveFileId),
+        fileName: row.fileName || "",
         createdByName: names.get(row.createdBy) || "",
       }))
       .sort((a, b) => b.date.localeCompare(a.date));
@@ -214,6 +261,12 @@ export const addEvent = mutation({
     date: v.string(),
     count: v.optional(v.number()),
     note: v.optional(v.string()),
+    // Optional hình minh chứng, staged through the gateway (purpose "boarding-eval").
+    cleanupToken: v.optional(v.string()),
+    driveFileId: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
+    driveChecksum: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await evalActorOrThrow(ctx, true);
@@ -224,14 +277,16 @@ export const addEvent = mutation({
     if (!criterion || !criterion.active) throw new Error(BOARDING_EVAL_INVALID);
     const uid = ctx.db.normalizeId("users", args.userId);
     const target = uid ? await ctx.db.get(uid) : null;
-    // Only Bảo mẫu accounts are scored (not giáo viên phụ trách bán trú).
-    if (!target || !isNannyRole(target.role)) throw new Error(BOARDING_EVAL_INVALID);
+    // Bảo mẫu and giáo viên phụ trách in this year's Phân công (góp ý tập huấn 2026-12-21).
+    if (!target || !(await isEvalTarget(ctx, target, String(year._id)))) throw new Error(BOARDING_EVAL_INVALID);
     const count = args.count ?? 1;
     if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error(BOARDING_EVAL_INVALID);
     const note = String(args.note || "").trim();
     if (note.length > 500) throw new Error(BOARDING_NOTE_TOO_LONG);
+    const file = await attachEvalPhoto(ctx, actor.userId, args);
     const now = Date.now();
     await ctx.db.insert("boardingEvalEvents", {
+      ...file,
       schoolYearId: String(year._id),
       userId: String(target._id),
       criterionId: String(criterion._id),
@@ -284,8 +339,8 @@ export const setReview = mutation({
     const uid = ctx.db.normalizeId("users", args.userId);
     const target = uid ? await ctx.db.get(uid) : null;
     if (!target) throw new Error(BOARDING_EVAL_INVALID);
-    if (!isNannyRole(target.role)) {
-      // Someone not (or no longer) a Bảo mẫu keeps a review only when already scored or reviewed that year.
+    if (!(await isEvalTarget(ctx, target, String(year._id)))) {
+      // Someone no longer scored keeps a review only when already scored or reviewed that year.
       const scored = await ctx.db
         .query("boardingEvalEvents")
         .withIndex("by_year_user", (q) => q.eq("schoolYearId", String(year._id)).eq("userId", args.userId).eq("active", true))
@@ -310,5 +365,85 @@ export const setReview = mutation({
       action: "boarding.eval_review_set",
       details: JSON.stringify({ schoolYearId: year._id, decision: args.decision || null }),
     });
+  },
+});
+
+/* ------------------------------------------------------------ hình minh chứng (gateway) */
+
+const PHOTO_EXTENSIONS = /\.(jpe?g|png)$/i;
+
+async function attachEvalPhoto(ctx: MutationCtx, actorId: string, args: any) {
+  if (!args.cleanupToken && !args.driveFileId) return {};
+  if (!args.cleanupToken || !args.driveFileId) throw new Error(BOARDING_EVAL_INVALID);
+  const fileName = acceptedUploadFileName(encodeURIComponent(String(args.fileName || "")));
+  const fileSize = Number(args.fileSize);
+  if (!fileName || !PHOTO_EXTENSIONS.test(fileName) || !Number.isInteger(fileSize) || fileSize <= 0) throw new Error(BOARDING_EVAL_INVALID);
+  await commitDriveUploadStage(ctx, { cleanupToken: args.cleanupToken, driveFileId: args.driveFileId }, actorId, "boarding-eval");
+  return {
+    driveFileId: String(args.driveFileId),
+    fileName,
+    fileSize,
+    driveChecksum: /^[0-9a-f]{64}$/.test(String(args.driveChecksum || "")) ? String(args.driveChecksum) : undefined,
+  };
+}
+
+/** Only people who record violations (Quản lý bán trú, admin/mod) upload. */
+export const authorizeFileUpload = query({
+  args: {},
+  handler: async (ctx) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    return { userId: actor.userId };
+  },
+});
+
+/** Everyone who can read the evaluations (never Nghiệp vụ / the evaluated person by that alone). */
+export const authorizeFileDownload = query({
+  args: { eventId: v.string() },
+  handler: async (ctx, args) => {
+    await evalActorOrThrow(ctx);
+    const id = ctx.db.normalizeId("boardingEvalEvents", args.eventId);
+    const row = id ? await ctx.db.get(id) : null;
+    if (!row || !row.active || !row.driveFileId) throw new Error(BOARDING_EVAL_INVALID);
+    return { driveFileId: row.driveFileId, fileName: row.fileName || "minh-chung.jpg", fileSize: row.fileSize || 0, driveChecksum: row.driveChecksum || null };
+  },
+});
+
+export const registerDriveUpload = mutation({
+  args: { cleanupToken: v.string(), driveFileId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    await registerDriveUploadStage(ctx, args, actor.userId, "boarding-eval");
+  },
+});
+
+export const claimStagedUploadCleanup = mutation({
+  args: { cleanupToken: v.string(), claimId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    return await claimDriveUploadCleanup(ctx, args, actor.userId, "boarding-eval");
+  },
+});
+
+export const finalizeStagedUpload = mutation({
+  args: { cleanupToken: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    await finalizeDriveUploadStage(ctx, args.cleanupToken, actor.userId, "boarding-eval");
+  },
+});
+
+export const completeStagedUploadCleanup = mutation({
+  args: { cleanupToken: v.string(), claimId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    await completeDriveUploadCleanup(ctx, args, actor.userId, "boarding-eval");
+  },
+});
+
+export const releaseStagedUploadCleanup = mutation({
+  args: { cleanupToken: v.string(), claimId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await evalActorOrThrow(ctx, true);
+    await releaseDriveUploadCleanup(ctx, args, actor.userId, "boarding-eval");
   },
 });

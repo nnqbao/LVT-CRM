@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
+import { useConvexAuth } from '@convex-dev/auth/react';
+import { openBoardingEvalPhoto, settleRegisterUpload, uploadRegisterFile } from '../register/registerFiles.js';
 import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
 import BoardingModal from './BoardingModal.jsx';
@@ -8,6 +10,9 @@ import '../help/pageHelp.css';
 import { formatVnDate, todayVn } from './boardingMealLabels.js';
 import { DECISION_LABELS, buildEvalSheet, groupsOf, styleEvalSheet } from './boardingEvalSheet.js';
 
+
+/** Góp ý tập huấn 2026-12-21: Đánh giá covers giáo viên phụ trách as well as bảo mẫu. */
+const STAFF_KIND_LABELS = { nanny: 'Bảo mẫu', teacher: 'GV phụ trách', both: 'GV phụ trách · Bảo mẫu' };
 
 function fold(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
@@ -68,7 +73,7 @@ export default function BoardingEvalView() {
       <div className="bt-toolbar">
         <div>
           <div className="bt-title-row">
-            <h3>Đánh giá bảo mẫu</h3>
+            <h3>Đánh giá bảo mẫu &amp; giáo viên phụ trách</h3>
             {data.canEdit ? (
               <button
                 type="button"
@@ -108,18 +113,18 @@ export default function BoardingEvalView() {
       </div>
 
       <div className="bt-stat-row">
-        <div className="bt-stat"><span>Bảo mẫu</span><strong>{data.people.length}</strong></div>
+        <div className="bt-stat"><span>Người được đánh giá</span><strong>{data.people.length}</strong></div>
         <div className="bt-stat bt-stat-buddhist"><span>Tiếp tục</span><strong>{decided.continue || 0}</strong></div>
         <div className={`bt-stat${decided.stop ? ' bt-stat-warn' : ''}`}><span>Ngưng hợp tác</span><strong>{decided.stop || 0}</strong></div>
         <div className="bt-stat"><span>Chưa quyết định</span><strong>{decided.none || 0}</strong></div>
       </div>
 
       {data.people.length > 8 ? (
-        <input type="search" className="bt-search" placeholder="Tìm bảo mẫu hoặc lớp bán trú…" aria-label="Tìm bảo mẫu" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" className="bt-search" placeholder="Tìm người hoặc lớp bán trú…" aria-label="Tìm người được đánh giá" value={search} onChange={(e) => setSearch(e.target.value)} />
       ) : null}
 
       {data.people.length === 0 ? (
-        <div className="bt-empty">Chưa có bảo mẫu nào. Danh sách gồm các tài khoản có vai trò Bảo mẫu (Thiết lập người dùng → Vai trò “Bảo mẫu”).</div>
+        <div className="bt-empty">Chưa có ai để đánh giá. Danh sách gồm bảo mẫu và giáo viên phụ trách có trong Phân công của các lớp bán trú năm học này.</div>
       ) : (
         <div className="bt-table-wrap">
           <table className="bt-table">
@@ -130,14 +135,14 @@ export default function BoardingEvalView() {
               {people.map((p, i) => (
                 <tr key={p.userId} className={p.decision === 'stop' ? 'has-allergy' : ''}>
                   <td>{i + 1}</td>
-                  <td><strong>{p.name}</strong>{p.classes.length ? <small>{p.classes.join(', ')}</small> : null}</td>
+                  <td><strong>{p.name}</strong>{p.staffKind ? <span className={`bt-staff-kind is-${p.staffKind}`}>{STAFF_KIND_LABELS[p.staffKind]}</span> : null}{p.classes.length ? <small>{p.classes.join(', ')}</small> : null}</td>
                   <td data-label="Số lần vi phạm">{Object.values(p.counts).reduce((a, b) => a + b, 0)}</td>
                   <td data-label="Tổng điểm trừ">{p.deduction ? `-${p.deduction}` : '0'}</td>
                   <td data-label="Điểm thực tế"><b className={p.score < 80 ? 'bt-warn-text' : ''}>{p.score}</b></td>
                   <td data-label="Đánh giá"><span className={`bt-decision bt-decision-${p.decision || 'none'}`}>{DECISION_LABELS[p.decision]}</span></td>
                   <td className="bt-row-actions">
                     <button type="button" onClick={() => setDialog({ kind: 'person', person: p })}>Chi tiết</button>
-                    {data.canEdit && p.isNanny ? <button type="button" onClick={() => setDialog({ kind: 'add', person: p })}>+ Vi phạm</button> : null}
+                    {data.canEdit && p.canScore ? <button type="button" onClick={() => setDialog({ kind: 'add', person: p })}>+ Vi phạm</button> : null}
                   </td>
                 </tr>
               ))}
@@ -162,6 +167,8 @@ export default function BoardingEvalView() {
 function AddEventDialog({ data, person, onClose, onDone }) {
   const addEvent = useMutation(anyApi.boardingEval.addEvent);
   const [form, setForm] = useState({ userId: person?.userId || '', criterionId: '', date: todayVn(), count: 1, note: '' });
+  const { fetchAccessToken } = useConvexAuth();
+  const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const groups = groupsOf(data.criteria);
@@ -177,21 +184,37 @@ function AddEventDialog({ data, person, onClose, onDone }) {
       onSubmit={async () => {
         setBusy(true);
         setError('');
+        let uploaded = null;
+        let committed = false;
         try {
-          await addEvent({ schoolYearId: data.schoolYear._id, userId: form.userId, criterionId: form.criterionId, date: form.date, count: Number(form.count), note: form.note });
+          // Hình minh chứng (không bắt buộc): staged private upload, kept only if the violation is saved.
+          if (photo) uploaded = await uploadRegisterFile(fetchAccessToken, photo, 'boarding-eval');
+          await addEvent({
+            schoolYearId: data.schoolYear._id,
+            userId: form.userId,
+            criterionId: form.criterionId,
+            date: form.date,
+            count: Number(form.count),
+            note: form.note,
+            ...(uploaded
+              ? { cleanupToken: uploaded.cleanupToken, driveFileId: uploaded.driveFileId, fileName: photo.name, fileSize: uploaded.fileSize || photo.size, driveChecksum: uploaded.driveChecksum }
+              : {}),
+          });
+          committed = true;
           onDone('Đã ghi vi phạm.');
         } catch (err) {
           setError(messageFor(err));
         } finally {
+          if (uploaded) await settleRegisterUpload(fetchAccessToken, uploaded.cleanupToken, committed);
           setBusy(false);
         }
       }}
     >
       <label className="bt-field">
-        Bảo mẫu
+        Người vi phạm (bảo mẫu / giáo viên phụ trách)
         <select required value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
           <option value="">Chọn người…</option>
-          {data.people.filter((p) => p.isNanny).map((p) => <option key={p.userId} value={p.userId}>{p.name}{p.classes.length ? ` — ${p.classes.join(', ')}` : ''}</option>)}
+          {data.people.filter((p) => p.canScore).map((p) => <option key={p.userId} value={p.userId}>{p.name}{p.classes.length ? ` — ${p.classes.join(', ')}` : ''}</option>)}
         </select>
       </label>
       <label className="bt-field">
@@ -219,11 +242,30 @@ function AddEventDialog({ data, person, onClose, onDone }) {
         Ghi chú (không bắt buộc)
         <textarea rows={2} maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Ví dụ: phòng 7/6, giờ ngủ trưa" />
       </label>
+      <label className="bt-field">
+        Hình minh chứng (không bắt buộc, JPG/PNG tối đa 20 MB)
+        <input
+          type="file"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          onChange={(e) => {
+            const chosen = e.target.files?.[0] || null;
+            if (chosen && (!/\.(jpe?g|png)$/i.test(chosen.name) || chosen.size > 20 * 1024 * 1024)) {
+              setError('Chỉ nhận hình JPG hoặc PNG, tối đa 20 MB.');
+              e.target.value = '';
+              setPhoto(null);
+              return;
+            }
+            setError('');
+            setPhoto(chosen);
+          }}
+        />
+      </label>
     </BoardingModal>
   );
 }
 
 function PersonDialog({ data, person, onClose, onToast }) {
+  const { fetchAccessToken } = useConvexAuth();
   const events = useQuery(anyApi.boardingEval.personEvents, { schoolYearId: data.schoolYear._id, userId: person.userId });
   const removeEvent = useMutation(anyApi.boardingEval.removeEvent);
   const setReview = useMutation(anyApi.boardingEval.setReview);
@@ -265,6 +307,15 @@ function PersonDialog({ data, person, onClose, onToast }) {
                   <strong>{formatVnDate(e.date)} · {e.label}</strong>
                   <small>{e.group} · -{e.points}{e.count > 1 ? ` × ${e.count} lần` : ''}{e.createdByName ? ` · ghi bởi ${e.createdByName}` : ''}</small>
                   {e.note ? <small>{e.note}</small> : null}
+                  {e.hasPhoto ? (
+                    <button
+                      type="button"
+                      className="bt-link-button"
+                      onClick={() => { void openBoardingEvalPhoto(fetchAccessToken, e._id, e.fileName).catch((err) => onToast(messageFor(err))); }}
+                    >
+                      Xem hình minh chứng
+                    </button>
+                  ) : null}
                 </div>
                 <b className="bt-warn-text">-{e.points * e.count}</b>
                 {data.canEdit ? (

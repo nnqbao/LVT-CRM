@@ -1,11 +1,13 @@
 export const DIET_OPTIONS = [
   ['none', 'Không ăn chay'],
   ['all_year', 'Chay cả năm'],
-  ['buddhist', 'Chay Phật giáo'],
+  ['buddhist_1_15', 'Chay Phật giáo 1-15 (âm lịch)'],
+  ['buddhist_14_30', 'Chay Phật giáo 14-30 (âm lịch)'],
   ['catholic', 'Chay Công giáo'],
 ];
 
-export const DIET_LABELS = Object.fromEntries(DIET_OPTIONS);
+// Legacy "buddhist" (before the 1-15 / 14-30 split, góp ý tập huấn 2026-12-21) reads as 1-15.
+export const DIET_LABELS = { ...Object.fromEntries(DIET_OPTIONS), buddhist: 'Chay Phật giáo 1-15 (âm lịch)' };
 
 /** The three menus of the day (owner 2026-12-11). */
 export const MENU_LABELS = {

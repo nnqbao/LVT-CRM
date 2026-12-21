@@ -311,7 +311,9 @@ test('UI Lịch công tác có 2 tab, lịch cá nhân dạng lịch, trang tạ
   assert.match(personal, /\['month', 'Tháng'\]/);
   assert.match(personal, /\['year', 'Năm'\]/);
   assert.doesNotMatch(personal, /\['quarter', 'Quý'\]/);
-  assert.match(personal, /useState\('week'\)/);
+  assert.match(personal, /useState\('list'\)/, 'góp ý tập huấn 2026-12-21: mở dạng Danh sách');
+  assert.match(personal, /hideParticipants/, 'bảng tuần/tháng của lịch cá nhân ẩn Thành phần');
+  assert.match(personal, /const showPeople = data\?\.visibilityScope === 'all';/, 'cột Nhân sự chỉ cho Xem tối cao');
   assert.match(personal, /DutyListSearch/);
   assert.match(personal, /DutyListTabs/);
   assert.match(personal, /report-calendar-search/);
@@ -431,4 +433,17 @@ test('Lịch công tác chung: BGH sees every submitted week on the screen, not 
   const view = read('src/duties/SharedDutyScheduleView.jsx');
   assert.match(view, /<DutyWeekReviewQueue/);
   assert.match(read('src/duties/DutyWorkspaceTabs.jsx'), /duty-tab-badge/);
+});
+
+test('Báo cáo công việc/công tác (góp ý tập huấn 2026-12-21): công tác join the work calendar in their own colour', () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const reports = read('convex/reports.ts');
+  const work = reports.slice(reports.indexOf('export const workCalendar = query'));
+  assert.match(work, /const duties = await loadPublicDutiesOverlapping\(ctx, startDate, endDate\);/, 'approved copies only');
+  assert.match(work, /if \(isTeamDuty\(duty\) && !seesTeamDuties\) continue;/);
+  assert.match(work, /kind: "duty"/);
+  const view = read('src/reports/WorkReportsView.jsx');
+  assert.match(view, /Công tác trong kỳ/);
+  assert.match(read('src/reports/dutyCalendar.css'), /\.report-event\.status-duty/);
+  assert.match(read('src/main.jsx'), /Công việc\/công tác/);
 });

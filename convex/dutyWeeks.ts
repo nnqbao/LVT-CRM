@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { isAutoApproveDue } from "./autoApprovePolicy";
 import { dutyPushRecipientIds } from "./assignmentPolicy";
 import { isStaffDirectoryUser } from "./lib";
 import {
@@ -133,63 +134,93 @@ export const submit = mutation({
  * BGH approves the whole week in one go. `submittedAt` pins the exact submission
  * the reviewer looked at; any edit since then reopens the week and fails here.
  */
+/**
+ * Publishes a submitted week (BGH approval, or the system at 18:00 when `approverId` is null) and
+ * notifies the teachers and the văn thư who submitted it.
+ */
+async function publishWeek(ctx: any, weekStart: string, approverId: string | null) {
+  const { rows, record } = await loadWeek(ctx, weekStart);
+  const now = Date.now();
+  const published: DutyApprovalRow[] = [];
+  let removed = 0;
+  for (const row of rows) {
+    const change = approvalPatchForDuty(row, weekStart, now);
+    if (!change) continue;
+    await ctx.db.patch(row._id as any, change.patch);
+    if (change.kind === "removed") removed += 1;
+    else published.push(row);
+  }
+  await writeRecord(ctx, weekStart, record, {
+    status: "approved",
+    approvedBy: approverId || undefined,
+    approvedAt: now,
+    autoApprovedAt: approverId ? undefined : now,
+    returnNote: undefined,
+    updatedBy: approverId || "system",
+    updatedAt: now,
+  });
+  await audit(ctx, approverId || "system", approverId ? "duty_week.approve" : "duty_week.auto_approve", { weekStart, published: published.length, removed }, now);
+
+  const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active" && isStaffDirectoryUser(row));
+  for (const row of published) {
+    const userIds = dutyPushRecipientIds({
+      departmentIds: row.departmentIds,
+      participantUserIds: row.participantUserIds,
+      unitUserIds: row.unitUserIds,
+      users,
+    });
+    if (!userIds.length) continue;
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
+      userIds,
+      title: row.published ? "Công tác đã cập nhật" : "Công tác mới",
+      body: String(row.title || row.content || "").trim(),
+      kind: "duty",
+      sourceType: "duty_assigned",
+      sourceId: String(row._id),
+    });
+  }
+  if (record?.submittedBy) {
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
+      userIds: [record.submittedBy],
+      title: approverId ? "Lịch công tác đã được duyệt" : "Lịch công tác đã được duyệt tự động",
+      body: approverId ? `Tuần ${weekLabel(weekStart)}` : `Tuần ${weekLabel(weekStart)} · Duyệt tự động bởi hệ thống lúc 18:00`,
+      kind: "duty",
+      sourceType: "duty_week_approved",
+      sourceId: weekStart,
+    });
+  }
+  return { approvedAt: now, published: published.length, removed };
+}
+
+/**
+ * BGH approves the whole week in one go. `submittedAt` pins the exact submission
+ * the reviewer looked at; any edit since then reopens the week and fails here.
+ */
 export const approve = mutation({
   args: { weekStart: v.string(), submittedAt: v.number() },
   handler: async (ctx, args) => {
     const { user } = await requireReviewer(ctx);
     const weekStart = assertWeekStart(args.weekStart);
-    const { rows, record } = await loadWeek(ctx, weekStart);
+    const record = await loadDutyWeekRecord(ctx, weekStart);
     if (record?.status !== "submitted") throw new Error("DUTY_WEEK_NOT_SUBMITTED");
     if (record.submittedAt !== args.submittedAt) throw new Error("DUTY_WEEK_CHANGED");
-    const now = Date.now();
-    const published: DutyApprovalRow[] = [];
-    let removed = 0;
-    for (const row of rows) {
-      const change = approvalPatchForDuty(row, weekStart, now);
-      if (!change) continue;
-      await ctx.db.patch(row._id as any, change.patch);
-      if (change.kind === "removed") removed += 1;
-      else published.push(row);
-    }
-    await writeRecord(ctx, weekStart, record, {
-      status: "approved",
-      approvedBy: String(user._id),
-      approvedAt: now,
-      returnNote: undefined,
-      updatedBy: String(user._id),
-      updatedAt: now,
-    });
-    await audit(ctx, String(user._id), "duty_week.approve", { weekStart, published: published.length, removed }, now);
+    return await publishWeek(ctx, weekStart, String(user._id));
+  },
+});
 
-    const users = (await ctx.db.query("users").collect()).filter((row: any) => row.status === "active" && isStaffDirectoryUser(row));
-    for (const row of published) {
-      const userIds = dutyPushRecipientIds({
-        departmentIds: row.departmentIds,
-        participantUserIds: row.participantUserIds,
-        unitUserIds: row.unitUserIds,
-        users,
-      });
-      if (!userIds.length) continue;
-      await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
-        userIds,
-        title: row.published ? "Công tác đã cập nhật" : "Công tác mới",
-        body: String(row.title || row.content || "").trim(),
-        kind: "duty",
-        sourceType: "duty_assigned",
-        sourceId: String(row._id),
-      });
+/** Tự duyệt 18:00 (owner 2026-12-21): weeks still submitted at their 18:00 deadline. convex/crons.ts. */
+export const autoApproveSubmitted = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const waiting = await ctx.db.query("dutyWeeks").withIndex("by_status", (q: any) => q.eq("status", "submitted")).collect();
+    let approved = 0;
+    for (const record of waiting) {
+      if (!isAutoApproveDue(record.submittedAt, now)) continue;
+      await publishWeek(ctx, String(record.weekStart), null);
+      approved += 1;
     }
-    if (record.submittedBy) {
-      await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
-        userIds: [record.submittedBy],
-        title: "Lịch công tác đã được duyệt",
-        body: `Tuần ${weekLabel(weekStart)}`,
-        kind: "duty",
-        sourceType: "duty_week_approved",
-        sourceId: weekStart,
-      });
-    }
-    return { approvedAt: now, published: published.length, removed };
+    return { approved };
   },
 });
 

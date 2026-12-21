@@ -89,6 +89,14 @@ export const SYSTEM_ROLES: { key: SystemRole; name: string }[] = [
   { key: "nanny", name: "Bảo mẫu" },
 ];
 
+/**
+ * Roles offered for new accounts (góp ý tập huấn 2026-12-21): the school's bảo mẫu are its teachers, so
+ * "Bảo mẫu" is no longer assigned — teachers are picked as bảo mẫu in Bán trú → Phân công. Existing
+ * "nanny" accounts keep working (and keep their role when edited).
+ */
+export const ASSIGNABLE_ROLES = SYSTEM_ROLES.filter((role) => role.key !== "nanny");
+export const NANNY_ROLE_RETIRED = "NANNY_ROLE_RETIRED";
+
 export function isSystemRole(role: string): role is SystemRole {
   return role === "admin" || role === "moderator" || role === "user" || role === "nanny";
 }

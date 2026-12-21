@@ -32,5 +32,5 @@ Thông báo của bước duyệt công việc:
 - Người nhận: **Mới phân công** chỉ khi công việc đã được duyệt đủ.
 
 ::: tip
-Cài ứng dụng LVT CRM trên điện thoại (nếu nhà trường cung cấp) để nhận thông báo đẩy ngay cả khi không mở trình duyệt.
+Cài ứng dụng của trường trên điện thoại (nếu nhà trường cung cấp) để nhận thông báo đẩy ngay cả khi không mở trình duyệt.
 :::

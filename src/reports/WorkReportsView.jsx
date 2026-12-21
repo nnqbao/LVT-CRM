@@ -60,7 +60,7 @@ function statusLabel(status) {
   return ({
     approved: 'Đã duyệt', pending: 'Chờ duyệt', unassigned: 'Chưa chỉ định',
     completed: 'Đã hoàn thành', completed_late: 'Hoàn thành trễ',
-    overdue: 'Quá hạn chưa hoàn thành',
+    overdue: 'Quá hạn chưa hoàn thành', duty: 'Công tác',
   })[status] || 'Đang thực hiện';
 }
 /**
@@ -79,7 +79,10 @@ function statusSummary(status, scope) {
   };
   return labels[status] || statusLabel(status);
 }
-function eventTime(event) { return `Hạn ${event.deadline}`; }
+function eventTime(event) {
+  if (event.kind === 'duty') return [event.startDate === event.endDate ? event.startDate : `${event.startDate} → ${event.endDate}`, event.documentName].filter(Boolean).join(' · ');
+  return `Hạn ${event.deadline}`;
+}
 function PersonAvatar({ name }) {
   const initials = String(name || '?')
     .split(/\s+/)
@@ -97,7 +100,7 @@ function CalendarEvent({ event, compact = false, onSelect }) {
     <button type="button" className={`report-event ${compact ? 'compact' : ''} status-${event.status}`} onClick={() => onSelect(event)} title={`${event.content} · ${eventTime(event)}${qualityLabel}`}>
       <span className="report-event-time">{event.kindLabel}{qualityLabel}</span>
       <strong>{event.content}</strong>
-      {!compact ? <span className="report-event-location">⌖ {event.departmentName}</span> : null}
+      {!compact && event.departmentName ? <span className="report-event-location">⌖ {event.departmentName}</span> : null}
     </button>
   );
 }
@@ -202,14 +205,20 @@ function EventDetail({ event, personName, onClose }) {
     <button type="button" className="report-detail-close" onClick={onClose} aria-label="Đóng chi tiết">×</button>
     <span className={`report-detail-status status-${event.status}`}>{eventStatusLabel(event)}</span>
     <h3 className="report-work-document-name" title={event.content}>{event.content}</h3>
-    <dl>
+    {event.kind === 'duty' ? <dl>
+      <div><dt>Nhân sự</dt><dd>{personName}</dd></div>
+      <div><dt>Loại</dt><dd>{event.kindLabel}</dd></div>
+      <div><dt>Ngày</dt><dd>{event.startDate === event.endDate ? event.startDate : `${event.startDate} → ${event.endDate}`}</dd></div>
+      {event.documentName ? <div><dt>Thời gian</dt><dd>{event.documentName}</dd></div> : null}
+      {event.departmentName ? <div><dt>Địa điểm</dt><dd>{event.departmentName}</dd></div> : null}
+    </dl> : <dl>
       <div><dt>Nhân sự</dt><dd>{personName}</dd></div>
       <div><dt>Loại công việc</dt><dd>{event.kindLabel}</dd></div>
       <div><dt>Hạn hoàn thành</dt><dd>{event.deadline}</dd></div>
       {event.qualityPercent != null ? <div><dt>Chất lượng</dt><dd>{event.qualityPercent}%</dd></div> : null}
       <div><dt>Tổ / Phòng ban</dt><dd>{event.departmentName}</dd></div>
       <div><dt>Công văn</dt><dd className="report-work-document-name" title={event.documentName}>{event.documentName}</dd></div>
-    </dl>
+    </dl>}
   </aside>;
 }
 
@@ -263,10 +272,10 @@ export default function WorkReportsView() {
   }, [data?.people]);
 
   return <section className="duty-reports-view work-reports-view">
-    {data === undefined ? <div className="report-loading"><span /><p>Đang dựng lịch công việc…</p></div> : <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}`}>
+    {data === undefined ? <div className="report-loading"><span /><p>Đang dựng lịch công việc và công tác…</p></div> : <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}`}>
       <aside className="report-people-panel">
         <div className="report-panel-heading"><span>Nhân sự</span><strong>{data.people.length}</strong></div>
-        <p>{data.people.length > 1 ? 'Chọn một người để xem lịch công việc.' : 'Lịch công việc của bạn.'}</p>
+        <p>{data.people.length > 1 ? 'Chọn một người để xem công việc và công tác.' : 'Công việc và công tác của bạn.'}</p>
         <div className="report-people-list">
           {peopleGroups.map((group) => <section className="report-people-group" key={group.departmentName}>
             <header><span>{group.departmentName}</span><small>{group.people.length}</small></header>
@@ -283,14 +292,16 @@ export default function WorkReportsView() {
       <main className="report-calendar-panel">
         <div className="report-calendar-toolbar">
           <button type="button" className="report-panel-toggle" onClick={() => setPeopleCollapsed((collapsed) => !collapsed)} aria-label={peopleCollapsed ? 'Hiện cột nhân sự' : 'Ẩn cột nhân sự'} aria-expanded={!peopleCollapsed} title={peopleCollapsed ? 'Hiện cột nhân sự' : 'Ẩn cột nhân sự'}><span aria-hidden="true">{peopleCollapsed ? '›' : '‹'}</span><small>{peopleCollapsed ? 'Nhân sự' : 'Ẩn nhân sự'}</small></button>
-          <div className="report-calendar-title"><span>Lịch công việc của {data.selectedUserName}</span><h3>{range.title}</h3></div>
+          <div className="report-calendar-title"><span>Công việc và công tác của {data.selectedUserName}</span><h3>{range.title}</h3></div>
           <div className="report-toolbar-actions">
             <div className="report-period-nav"><button type="button" onClick={() => movePeriod(-1)} aria-label="Kỳ trước">‹</button><button type="button" className="today-button" onClick={() => setAnchor(new Date())}>Hôm nay</button><button type="button" onClick={() => movePeriod(1)} aria-label="Kỳ sau">›</button></div>
             <div className="report-mode-switch">{VIEW_OPTIONS.map(([id, label]) => <button type="button" className={mode === id ? 'active' : ''} key={id} onClick={() => setMode(id)}>{label}</button>)}</div>
           </div>
         </div>
         <div className="report-summary-row work-report-summary">
-          <div><strong>{events.length}</strong><span>Mục công việc trong kỳ</span></div>
+          {/* Góp ý tập huấn 2026-12-21: công việc + công tác in one calendar, công tác in its own colour. */}
+          <div><strong>{events.filter((e) => e.kind !== 'duty').length}</strong><span>Mục công việc trong kỳ</span></div>
+          <div className="status-duty"><strong>{events.filter((e) => e.kind === 'duty').length}</strong><span>Công tác trong kỳ</span></div>
           {data.kpi ? (
             <>
               <div><strong>{data.kpi.total}</strong><span>Tổng giao cho cá nhân</span></div>
@@ -307,7 +318,7 @@ export default function WorkReportsView() {
         </div>
         <div className="report-calendar-stage">
           {mode === 'week' ? <WeekCalendar range={range} events={events} onSelect={setSelectedEvent} /> : mode === 'month' ? <MonthCalendar anchor={anchor} events={events} onSelect={setSelectedEvent} /> : <PeriodCalendar mode={mode} anchor={anchor} events={events} onSelect={setSelectedEvent} />}
-          {!events.length ? <div className="report-empty-overlay"><span>✦</span><strong>Kỳ này đang trống lịch</strong><small>Hãy chuyển sang kỳ khác để xem công việc.</small></div> : null}
+          {!events.length ? <div className="report-empty-overlay"><span>✦</span><strong>Kỳ này đang trống lịch</strong><small>Hãy chuyển sang kỳ khác để xem công việc và công tác.</small></div> : null}
         </div>
       </main>
       <EventDetail event={selectedEvent} personName={data.selectedUserName} onClose={() => setSelectedEvent(null)} />

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { OFF_TOPIC_REPLY, detectDate, detectIntent, searchGuide } from '../src/assistant/assistantEngine.js';
+
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const index = JSON.parse(read('src/assistant/guideIndex.json'));
+
+test('Trợ lý: intents and days are read by rules (no AI)', () => {
+  assert.equal(detectIntent('Hôm nay tôi có công tác gì không?'), 'duty');
+  assert.equal(detectIntent('hôm nay tôi có việc gì'), 'work');
+  assert.equal(detectIntent('thực đơn hôm nay là gì'), 'menu');
+  assert.equal(detectIntent('hôm nay ăn gì'), 'menu');
+  assert.equal(detectIntent('hôm nay tôi có bị ghi nhận lỗi gì không'), 'fault');
+  assert.equal(detectIntent('ngày mai có họp gì không'), 'duty');
+  assert.equal(detectIntent('làm sao tạo công việc'), 'help');
+  assert.equal(detectIntent('xin chào'), 'greeting');
+  assert.equal(detectDate('ngày mai có họp gì', '2026-12-21').date, '2026-12-22');
+  assert.equal(detectDate('ngày 25/12 tôi có công tác gì', '2026-12-21').date, '2026-12-25');
+  assert.equal(detectDate('hôm nay', '2026-12-21').date, '2026-12-21');
+});
+
+test('Trợ lý: how-to questions find the guide topic; off-topic chat gets the fixed reply', () => {
+  assert.equal(searchGuide('làm sao tạo công việc', index)[0].id, 'cv-tao-cong-viec');
+  assert.equal(searchGuide('đổi mật khẩu ở đâu', index)[0].id, 'doi-mat-khau');
+  assert.equal(searchGuide('làm sao chia sẻ văn bản', index)[0].id, 'vb-so-van-ban');
+  assert.ok(searchGuide('làm sao gửi duyệt công việc', index).some((t) => t.id === 'cv-van-thu-gui-duyet'));
+  for (const q of ['bạn có thích bóng đá không', 'hôm nay trời đẹp quá', 'kể chuyện cười đi']) assert.deepEqual(searchGuide(q, index), [], q);
+  assert.equal(OFF_TOPIC_REPLY, 'Xin lỗi bạn, tôi chỉ có thể trả lời các câu hỏi trong hệ thống Lê Văn Tám DMS');
+  assert.ok(!index.some((t) => /^(lh-|cn-|dd-)/.test(t.id)), 'hidden Lớp học / Điểm danh topics are not offered');
+  // The person's own data only, approved công tác only.
+  const server = read('convex/assistant.ts');
+  assert.match(server, /loadPublicDutiesOverlapping/);
+  assert.match(server, /withIndex\("by_target", \(q\) => q\.eq\("targetUserId", me\)/);
+  assert.doesNotMatch(read('src/assistant/AssistantWidget.jsx'), /anyApi\.ai\b|runClaude/, 'never calls AI');
+});
+
+test('Trợ lý: tuần này / tuần sau / tháng này periods', async () => {
+  const { detectPeriod } = await import('../src/assistant/assistantEngine.js');
+  assert.deepEqual(detectPeriod('tuần này tôi có công tác gì', '2026-12-23'), { start: '2026-12-21', end: '2026-12-27', label: 'tuần này', single: false });
+  assert.equal(detectPeriod('tuần sau có họp gì', '2026-12-23').start, '2026-12-28');
+  assert.deepEqual(detectPeriod('tháng này có việc gì', '2026-12-23'), { start: '2026-12-01', end: '2026-12-31', label: 'tháng này', single: false });
+  assert.equal(detectPeriod('tháng sau', '2026-12-23').end, '2027-01-31');
+  assert.equal(detectPeriod('hôm nay', '2026-12-23').single, true);
+  assert.equal(detectIntent('tuần này tôi có gì'), 'day');
+  assert.match(read('convex/assistant.ts'), /\(Date\.parse\(last\) - Date\.parse\(first\)\) \/ 86400000 > 62/, 'a period is at most about two months');
+});
+
+test('Trợ lý: "có việc nào chờ duyệt / quá hạn / đã duyệt" counts work by status, "làm sao duyệt" stays a how-to', () => {
+  assert.equal(detectIntent('có việc nào đang chờ duyệt ko'), 'work_pending');
+  assert.equal(detectIntent('có bao nhiêu việc quá hạn'), 'work_overdue');
+  assert.equal(detectIntent('tháng này tôi có bao nhiêu việc đã duyệt'), 'work_done');
+  assert.equal(detectIntent('có việc nào bị trả lại không'), 'work_returned');
+  assert.equal(detectIntent('làm sao duyệt công việc'), 'help');
+  assert.equal(detectIntent('duyệt hoàn thành ở đâu'), 'help');
+  const widget = read('src/assistant/AssistantWidget.jsx');
+  assert.match(widget, /pending: \(t\) => t\.status === 'pending_completion'/);
+  assert.match(widget, /\(work\.approvals \|\| \[\]\)\.filter\(\(d\) => d\.awaitingMyDecision\)/);
+});

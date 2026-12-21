@@ -125,7 +125,7 @@ test('Sổ văn bản: numbering per book and year, never reused; trích yếu r
   const src = read('convex/officeRegister.ts');
   // Deleted rows still count, so their số are never handed out again.
   assert.match(src, /const seq = nextRegisterSeq\(await bookRows\(ctx, input\.direction, input\.year\)\)/);
-  assert.match(src, /canReadRegister\(actor\) \|\| \(row\.isPublic && actor\.role !== "nanny"\)/);
+  assert.match(src, /canReadRegister\(actor\) \|\|\s*\(row\.isPublic && actor\.role !== "nanny"\)/);
 });
 
 test('Hồ sơ công khai: văn thư write, every staff member reads, never Bảo mẫu', () => {
@@ -144,11 +144,11 @@ test('Hồ sơ công khai: văn thư write, every staff member reads, never Bả
 
 test('private files: register / records go through the staged gateway upload and authorized download', () => {
   const http = read('convex/fileHttp.ts');
-  assert.match(http, /purpose === "register" \? api\.officeRegister : purpose === "records" \? api\.publicRecords/);
+  assert.match(http, /purpose === "register"\s*\? api\.officeRegister\s*: purpose === "records"\s*\? api\.publicRecords/);
   assert.match(http, /api\.officeRegister\.authorizeFileDownload/);
   assert.match(http, /api\.publicRecords\.authorizeFileDownload/);
   const gateway = read('scripts/serve-production.mjs');
-  assert.match(gateway, /\['people-review', 'register', 'records'\]\.includes\(requestedPurpose\)/);
+  assert.match(gateway, /\['people-review', 'register', 'records', 'boarding-eval'\]\.includes\(requestedPurpose\)/);
   assert.match(gateway, /anyApi\.officeRegister\.authorizeFileUpload/);
   // Extraction keeps the bytes in memory (stdin/stdout only).
   const extract = read('scripts/lib/document-extract.mjs');
@@ -160,4 +160,42 @@ test('private files: register / records go through the staged gateway upload and
       assert.match(src, new RegExp(`export const ${fn} = mutation`), `${name}.${fn}`);
     }
   }
+});
+
+test('Sổ văn bản chia sẻ (góp ý tập huấn 2026-12-21): văn thư shares with a person / Tổ / Phòng ban; only they read it', () => {
+  const src = read('convex/officeRegister.ts');
+  const setShares = src.slice(src.indexOf('export const setShares = mutation'));
+  assert.match(setShares, /const actor = await writerOrThrow\(ctx\);/);
+  assert.match(setShares, /doc\.role !== "nanny"/, 'never shared with a Bảo mẫu');
+  assert.match(src, /export async function sharedEntryIdsFor/);
+  assert.match(src, /user\.role === "nanny"\) return new Set<string>\(\)/);
+  assert.match(src, /\(await sharedEntryIdsFor\(ctx, actor\.user\)\)\.has\(String\(row\._id\)\)/, 'file download allowed for the people it is shared with');
+  assert.equal(isPrimaryMenuVisible('register', { hasSharedRegister: true }), true);
+  assert.equal(isPrimaryMenuVisible('register', {}), false);
+  assert.match(read('src/main.jsx'), /<RegisterPage sharedOnly=\{!session\.canReadRegister\} \/>/);
+});
+
+test('Hồ sơ công khai tabs (góp ý tập huấn 2026-12-21): văn thư add / rename / reorder / remove; hồ sơ from Sổ văn bản Công khai', async () => {
+  const { mergeCategories, isRecordCategory } = await import('../convex/publicRecordsPolicy.ts');
+  const tabs = mergeCategories([
+    { key: 'minutes', name: 'Biên bản', order: 0, active: true },
+    { key: 'cat_abcdefghij12', name: 'Kế hoạch', order: 1, active: true },
+    { key: 'conference', name: 'x', order: 5, active: false },
+  ]);
+  assert.deepEqual(tabs.map((t) => t.key), ['minutes', 'achievement', 'cat_abcdefghij12'], 'original order kept, removed tab hidden');
+  assert.equal(tabs[0].name, 'Biên bản');
+  assert.ok(isRecordCategory('cat_abcdefghij12'));
+  assert.equal(isRecordCategory('cat_x'), false);
+  const src = read('convex/publicRecords.ts');
+  for (const fn of ['createCategory', 'renameCategory', 'moveCategory', 'removeCategory']) {
+    const body = src.slice(src.indexOf(`export const ${fn} = mutation`));
+    assert.match(body.slice(0, 300), /await writerOrThrow\(ctx\)/, fn);
+  }
+  // Góp ý tập huấn 2026-12-21: removing a tab moves its hồ sơ to "Chưa phân loại".
+  assert.match(src, /if \(row\.recordCategory !== args\.key\) continue;\s*await ctx\.db\.patch\(row\._id, \{ recordCategory: undefined \}\);/);
+  // Hồ sơ come only from Sổ văn bản entries marked Công khai; "Thêm hồ sơ" picks them into a tab.
+  const assign = src.slice(src.indexOf('export const assignToCategory'));
+  assert.match(assign, /await writerOrThrow\(ctx\)/);
+  assert.match(assign, /if \(!row \|\| !row\.active \|\| !row\.isPublic\) throw new Error\(RECORDS_INVALID\)/);
+  assert.doesNotMatch(read('src/register/RecordsPage.jsx'), /publicRecords\.create(?!Category)/, 'no new hồ sơ from this menu');
 });

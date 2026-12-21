@@ -30,7 +30,7 @@ export const INVALID_PUBLIC_KEY = "INVALID_PUBLIC_KEY";
  * PASSKEY_RP_ID on the deployment.
  */
 export const DEFAULT_RP_ID = "lvt.vscgroup.io.vn";
-export const RP_NAME = "CRM Lê Văn Tám";
+export const RP_NAME = "THCS Lê Văn Tám DMS";
 
 /**
  * Origins accepted in WebAuthn clientDataJSON:

@@ -68,7 +68,8 @@ test('every tutorial video ships with a poster and chapter metadata, and the gui
   const routes = read('src/navigationRoutes.js');
   const anchorBlock = routes.slice(routes.indexOf('const GUIDE_ANCHORS'), routes.indexOf('});', routes.indexOf('const GUIDE_ANCHORS')));
   const anchors = Object.fromEntries([...anchorBlock.matchAll(/^\s+'?([a-z-]+)'?: '([a-z0-9-]+)',$/gm)].map((m) => [m[1], m[2]]));
-  const noVideo = new Set(['profile', 'settings', 'change-password', 'devices', 'design-library']);
+  // Thiết lập AI is for the two Super Admins only: text guide, no tutorial video.
+  const noVideo = new Set(['profile', 'settings', 'change-password', 'devices', 'design-library', 'ai-settings']);
   const helpTopics = Object.entries(anchors).filter(([menu]) => !noVideo.has(menu)).map(([, topic]) => topic);
   assert.ok(helpTopics.length >= 20, `found ${helpTopics.length} help anchors`);
   for (const topic of helpTopics) {

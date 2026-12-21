@@ -15,8 +15,11 @@ import {
 } from "./lib";
 import {
   canAssignWorkDepartment,
+  canAssignViaUnit,
   canAssignWorkToUser,
   canCreateWorkDocuments,
+  workSourceKind,
+  type UnitLead,
   canReviewWorkCompletion,
   canSeeArchivedWork,
   canSeeLiveWork,
@@ -33,6 +36,7 @@ import {
   workListTitle,
 } from "./assignmentPolicy";
 import { planWorkItems, type PlannedWorkItem } from "./workAssignmentPlan";
+import { isAutoApproveDue } from "./autoApprovePolicy";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -444,9 +448,27 @@ function assignmentTypeOf(item: any): "department" | "individual" {
   return item?.assignmentType === "individual" ? "individual" : "department";
 }
 
+/** Phòng ban where the user is Trưởng or Phó phòng, with the members (active units only). */
+async function loadUnitLeads(ctx: any, userId: string): Promise<UnitLead[]> {
+  const units = (await ctx.db.query("units").collect()).filter(
+    (unit: any) => unit.active && (unit.headUserId === userId || (unit.deputyUserIds || []).includes(userId)),
+  );
+  const leads: UnitLead[] = [];
+  for (const unit of units) {
+    const members = await ctx.db.query("unitMembers").withIndex("by_unit", (q: any) => q.eq("unitId", unit._id)).collect();
+    const memberIds = members.map((row: any) => String(row.userId));
+    if (!memberIds.includes(userId)) continue;
+    leads.push({ unitId: String(unit._id), isHead: unit.headUserId === userId, memberIds, headId: unit.headUserId, deputyIds: unit.deputyUserIds || [] });
+  }
+  return leads;
+}
+
 async function requireWorkWrite(ctx: any) {
-  const base = await assignmentCreatorOrThrow(ctx, canCreateWorkDocuments);
-  const actor = { ...base, departmentScope: moderatorDepartmentScope(base.user) };
+  // Trưởng / Phó phòng may create work for their Phòng ban even below 2★ (góp ý tập huấn 2026-12-21).
+  const base = await assignmentCreatorOrThrow(ctx, () => true);
+  const unitLeads = base.isOps ? [] : await loadUnitLeads(ctx, String(base.user._id));
+  if (!canCreateWorkDocuments(base.user.role, base.level) && !unitLeads.length) throw new Error("ASSIGNMENT_CREATE_FORBIDDEN");
+  const actor = { ...base, unitLeads, departmentScope: moderatorDepartmentScope(base.user) };
   if (actor.isOps) return actor;
   const menuAccess = await resolveUserMenuAccess(ctx, actor.user);
   if ((menuAccess.work || "hidden") === "hidden") {
@@ -489,9 +511,16 @@ async function documentInActorScope(ctx: any, scope: string | null, document: an
 
 /** Non-ops creator → target rule (BGH: any department, lower level; others: same department, lower level). */
 function actorCanAssignUser(
-  actor: { user: any; level: number; positions: any[] },
+  actor: { user: any; level: number; positions: any[]; unitLeads?: UnitLead[] },
   target: any,
 ) {
+  // Phòng ban leaders: never admin/mod accounts, never Ban giám hiệu above the leader.
+  const targetLevel = activePositionLevel(target, actor.positions);
+  if (
+    !isOperationalManagerRole(target.role) &&
+    (targetLevel < 4 || actor.level > targetLevel) &&
+    canAssignViaUnit(String(actor.user._id), String(target._id), actor.unitLeads || [])
+  ) return true;
   return canAssignWorkToUser(
     {
       _id: String(actor.user._id),
@@ -505,6 +534,41 @@ function actorCanAssignUser(
       departmentId: target.departmentId,
     },
   );
+}
+
+/** "unit" when some assignee is reachable only through the creator's Phòng ban leadership. */
+function documentSourceFor(
+  actor: { user: any; isOps: boolean; level: number; positions: any[]; unitLeads?: UnitLead[] },
+  assignments: Array<{ type: string; userIds?: string[] }>,
+  usersById: Map<string, any>,
+) {
+  let viaUnit = false;
+  if (!actor.isOps && (actor.unitLeads || []).length) {
+    for (const assignment of assignments) {
+      if (assignment.type !== "individual") continue;
+      for (const id of assignment.userIds || []) {
+        const target = usersById.get(String(id));
+        if (!target) continue;
+        const asTeam = canAssignWorkToUser(
+          { _id: String(actor.user._id), role: String(actor.user.role || ""), level: actor.level, departmentId: actor.user.departmentId },
+          { _id: String(target._id), level: activePositionLevel(target, actor.positions), departmentId: target.departmentId },
+        );
+        if (!asTeam) viaUnit = true;
+      }
+    }
+  }
+  return workSourceKind({ creatorIsOps: actor.isOps, creatorLevel: actor.level, viaUnit });
+}
+
+/** Source of an existing document (older rows: from the creator's role / level). */
+function workSourceOf(document: any, creator: any, positions: any[]): "bgh" | "department" | "unit" {
+  if (document.sourceKind === "bgh" || document.sourceKind === "department" || document.sourceKind === "unit") return document.sourceKind;
+  if (!creator) return "bgh";
+  return workSourceKind({
+    creatorIsOps: isOperationalManagerRole(creator.role),
+    creatorLevel: activePositionLevel(creator, positions),
+    viaUnit: false,
+  });
 }
 
 async function assertWorkAssignmentsForActor(
@@ -987,6 +1051,7 @@ async function documentView(
       creatorRole: creator?.role,
     }),
     approvalLocked: isWorkApprovalLocked(document),
+    autoApprovedAt: document.autoApprovedAt ?? null,
     submittedAt: document.submittedAt ?? document.createdAt,
     decidedAt: workApprovalDecidedAt(document),
     returnReason: workReturnReason(document),
@@ -1471,6 +1536,7 @@ export const createDocument = mutation({
       assignments: storedAssignments(assignments),
       ...approval,
       submittedAt: now,
+      sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(await ctx.db.query("users").collect())),
       active: true,
       createdBy: actor.user._id,
       updatedBy: actor.user._id,
@@ -1665,6 +1731,11 @@ export const updateDocument = mutation({
       assignments: storedAssignments(assignments),
       ...approval,
       ...(approval.requiresApproval ? { submittedAt: now } : {}),
+      // An edit replaces any earlier system approval (it goes through the rules again).
+      autoApprovedAt: undefined,
+      ...(String(document.createdBy) === String(actor.user._id)
+        ? { sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(await ctx.db.query("users").collect())) }
+        : {}),
       // "Đã chỉnh sửa bởi …": set on every successful edit only (not create/approve/reject).
       lastEditedBy: String(actor.user._id),
       lastEditedAt: now,
@@ -2016,6 +2087,51 @@ export const approveDocument = mutation({
       title: "Công việc mới",
       body: title,
     });
+  },
+});
+
+/**
+ * Tự duyệt 18:00 (owner 2026-12-21): a document still waiting for Ban Giám hiệu at 18:00 of the day it
+ * was submitted (next day when submitted after 18:00) is released by the system. Run by convex/crons.ts.
+ * Returned (rejected) documents and edits since are untouched: only status "pending" with no return.
+ */
+export const autoApprovePending = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const pending = await ctx.db
+      .query("officeDocuments")
+      .withIndex("by_status_active", (q) => q.eq("status", "pending").eq("active", true))
+      .collect();
+    let released = 0;
+    for (const document of pending) {
+      if ((document.rejectedByUserIds || []).length) continue;
+      if (!isAutoApproveDue(document.submittedAt ?? document.createdAt, now)) continue;
+      await ctx.db.patch(document._id, { status: "approved", autoApprovedAt: now, updatedAt: now });
+      await ctx.db.insert("auditLogs", {
+        actorUserId: "system",
+        action: "work.document.auto_approve",
+        details: JSON.stringify({ documentId: document._id }),
+        at: now,
+      });
+      const title = workListTitle(document);
+      await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
+        userIds: [String(document.createdBy)],
+        title: "Công việc đã được duyệt tự động",
+        body: `${title} · Duyệt tự động bởi hệ thống lúc 18:00`,
+        kind: "work",
+        sourceType: "work_approved",
+        sourceId: String(document._id),
+      });
+      await notifyWorkAssignees(ctx, {
+        assignments: documentAssignments(document),
+        documentId: String(document._id),
+        title: "Công việc mới",
+        body: title,
+      });
+      released += 1;
+    }
+    return { released };
   },
 });
 
@@ -2571,6 +2687,11 @@ export const listMine = query({
         const myCompletion = completionView(item, String(access.user._id), catalogData);
         myWorkItems.push({
           _id: item._id,
+          source: workSourceOf(
+            document,
+            catalogData.activeUsers.find((user: any) => String(user._id) === String(document.createdBy)),
+            catalogData.positions,
+          ),
           type,
           content: item.content,
           deadline: item.deadline,
@@ -2644,7 +2765,7 @@ export const listMine = query({
         userId: access.user._id,
         level: access.level,
         isAdmin: access.isAdmin,
-        canCreate: canCreateWorkDocuments(access.user.role, access.level),
+        canCreate: canCreateWorkDocuments(access.user.role, access.level) || (await loadUnitLeads(ctx, String(access.user._id))).length > 0,
         assignerMode: WORK_ASSIGNER_MODE_ADMIN_MOD,
         assignableUsers: [],
         approvals: approvalViews.sort(
@@ -2860,7 +2981,7 @@ export const badge = query({
     const access = await requireWorkAccess(ctx);
     const assignerMode = await getWorkAssignerMode(ctx);
     const visibilityMode = await getWorkVisibilityMode(ctx);
-    const canCreate = canCreateWorkDocuments(access.user.role, access.level);
+    const canCreate = canCreateWorkDocuments(access.user.role, access.level) || (await loadUnitLeads(ctx, String(access.user._id))).length > 0;
     const [documents, workItems, personalTasks] = await Promise.all([
       ctx.db.query("officeDocuments").collect(),
       ctx.db.query("workItems").collect(),

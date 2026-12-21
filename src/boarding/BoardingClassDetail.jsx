@@ -361,6 +361,65 @@ export default function BoardingClassDetail({ classId, schoolYearId, classes, on
 
 /** Pick students from the whole-school list (search by name or main class); no regular-class screens. */
 function AddStudentsDialog({ classId, className, schoolYearId, onClose, onDone }) {
+  const [mode, setMode] = useState('pick');
+  if (mode === 'new') return <NewStudentDialog classId={classId} className={className} onClose={onClose} onDone={onDone} onBack={() => setMode('pick')} />;
+  return <PickStudentsDialog classId={classId} className={className} schoolYearId={schoolYearId} onClose={onClose} onDone={onDone} onNew={() => setMode('new')} />;
+}
+
+/**
+ * Học sinh mới (góp ý tập huấn 2026-12-21: Lớp học is hidden, Bán trú keeps the student list): họ tên,
+ * lớp chính (6/1…), ngày sinh, giới tính; created and added to this lớp bán trú at once.
+ */
+function NewStudentDialog({ classId, className, onClose, onDone, onBack }) {
+  const createStudent = useMutation(anyApi.boardingMeals.createStudentInClass);
+  const [form, setForm] = useState({ fullName: '', mainClass: '', dateOfBirth: '', gender: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  return (
+    <BoardingModal
+      title={`Học sinh mới vào ${className}`}
+      subtitle="Dùng khi học sinh chưa có trong danh sách của trường. Lớp chính ghi dạng 6/1."
+      busy={busy}
+      error={error}
+      onClose={onClose}
+      submitLabel="Tạo và thêm vào lớp"
+      onSubmit={async () => {
+        if (!form.fullName.trim() || !/^\s*(lớp\s*)?\d{1,2}\s*[/.-]\s*\d{1,2}\s*$/iu.test(form.mainClass)) {
+          setError('Cần họ tên và lớp chính dạng 6/1.');
+          return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+          await createStudent({ classId, fullName: form.fullName, mainClass: form.mainClass, dateOfBirth: form.dateOfBirth || undefined, gender: form.gender || undefined });
+          onDone(`Đã tạo học sinh ${form.fullName.trim()} và thêm vào lớp.`);
+        } catch (err) {
+          setError(messageFor(err));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <button type="button" className="bt-link-button" onClick={onBack}>← Chọn học sinh đã có</button>
+      <label className="bt-field">Họ và tên<input required maxLength={120} value={form.fullName} onChange={set('fullName')} /></label>
+      <div className="bt-inline-row">
+        <label className="bt-field">Lớp chính<input required placeholder="6/1" maxLength={10} value={form.mainClass} onChange={set('mainClass')} /></label>
+        <label className="bt-field">Ngày sinh<input type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} /></label>
+        <label className="bt-field">
+          Giới tính
+          <select value={form.gender} onChange={set('gender')}>
+            <option value="">—</option>
+            <option value="Nam">Nam</option>
+            <option value="Nữ">Nữ</option>
+          </select>
+        </label>
+      </div>
+    </BoardingModal>
+  );
+}
+
+function PickStudentsDialog({ classId, className, schoolYearId, onClose, onDone, onNew }) {
   const students = useQuery(anyApi.boardingMeals.studentPicker, { schoolYearId });
   const addMembers = useMutation(anyApi.boardingMeals.addMembers);
   const [search, setSearch] = useState('');
@@ -404,6 +463,7 @@ function AddStudentsDialog({ classId, className, schoolYearId, onClose, onDone }
         }
       }}
     >
+      <button type="button" className="bt-link-button" onClick={onNew}>+ Học sinh mới (chưa có trong danh sách)</button>
       <input
         type="search"
         className="bt-search"
@@ -476,10 +536,8 @@ function MealReport({ data, classId, date, onToast }) {
     <section className="bt-panel">
       <p className={open ? 'bt-muted' : 'bt-lock'}>
         {data.day.mealState === 'open'
-          ? `Báo nghỉ trước ${data.day.cutoff} ngày ${formatVnDate(date)}. Em nào nghỉ thì bấm “Nghỉ” — suất ăn của em đó được trừ ra.`
-          : data.day.mealState === 'past'
-            ? 'Ngày đã qua — chỉ xem. Quản lý bán trú sửa được nếu cần.'
-            : `Đã quá giờ chốt ${data.day.cutoff}. Chỉ Quản lý bán trú sửa được.`}
+          ? `Ngày ${formatVnDate(date)}: em nào không ăn thì bấm “Nghỉ” — suất ăn của em đó được trừ ra.`
+          : 'Chỉ Quản lý bán trú chốt ăn / không ăn. Bạn xem được danh sách, điểm danh cuối buổi vẫn làm như cũ.'}
       </p>
       <p className="bt-report-total">
         Ăn <b>{eating.length}</b> / {data.members.length} · Báo nghỉ <b>{cancelled.size}</b>

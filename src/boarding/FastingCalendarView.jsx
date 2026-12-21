@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
-import { fridaysBetween, lentDaysBetween, lunarDaysBetween, solarToLunar } from '../lib/fastingCalendar.js';
+import { fridaysBetween, lentDaysBetween, solarToLunar } from '../lib/fastingCalendar.js';
 import { RELIGION_LABELS, formatVnDate } from './boardingMealLabels.js';
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -61,7 +61,9 @@ function MonthGrid({ month, selected, from, to, onToggle }) {
 export default function FastingCalendarView({ schoolYearId, canManage }) {
   const data = useQuery(anyApi.boardingMeals.fastingCalendars, schoolYearId ? { schoolYearId } : 'skip');
   const save = useMutation(anyApi.boardingMeals.setFastingCalendar);
-  const [religion, setReligion] = useState('buddhist');
+  // Chay Phật giáo now follows the lunar calendar by itself (1-15 / 14-30, góp ý tập huấn 2026-12-21):
+  // only the Công giáo days are set here.
+  const religion = 'catholic';
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
@@ -95,32 +97,19 @@ export default function FastingCalendarView({ schoolYearId, canManage }) {
         <div>
           <h3>Lịch ngày chay</h3>
           <p className="bt-muted">
-            Học sinh chọn “Chay {RELIGION_LABELS[religion]}” sẽ ăn thực đơn chay vào các ngày được chọn ở đây. Năm học {formatVnDate(data.startDate)} – {formatVnDate(data.endDate)}.
+            Học sinh chọn “Chay Công giáo” sẽ ăn thực đơn chay Công giáo vào các ngày được chọn ở đây ({draft.catholic.size} ngày). Năm học {formatVnDate(data.startDate)} – {formatVnDate(data.endDate)}.
           </p>
-        </div>
-        <div className="bt-segment" role="tablist" aria-label="Tôn giáo">
-          {Object.entries(RELIGION_LABELS).map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={religion === key} onClick={() => setReligion(key)}>
-              {label} ({draft[key].size})
-            </button>
-          ))}
+          <p className="bt-muted">
+            Chay Phật giáo tự tính theo âm lịch: <b>1-15</b> ăn chay mùng 1 và rằm; <b>14-30</b> ăn chay ngày 14 và 30 (tháng âm chỉ có 29 ngày thì chỉ ngày 14). Không cần chọn ngày.
+          </p>
         </div>
       </div>
 
       {canManage ? (
         <div className="bt-quick">
           <span>Chọn nhanh:</span>
-          {religion === 'buddhist' ? (
-            <>
-              <button type="button" onClick={() => addAll(lunarDaysBetween(data.startDate, data.endDate, [1, 15]))}>Mùng 1 và rằm (15)</button>
-              <button type="button" onClick={() => addAll(lunarDaysBetween(data.startDate, data.endDate, [14, 15, 1, 30]))}>Mùng 1, 14, 15, 30</button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => addAll(fridaysBetween(data.startDate, data.endDate))}>Mọi thứ Sáu</button>
-              <button type="button" onClick={() => addAll(lentDaysBetween(data.startDate, data.endDate))}>Thứ Tư Lễ Tro và các thứ Sáu Mùa Chay</button>
-            </>
-          )}
+          <button type="button" onClick={() => addAll(fridaysBetween(data.startDate, data.endDate))}>Mọi thứ Sáu</button>
+          <button type="button" onClick={() => addAll(lentDaysBetween(data.startDate, data.endDate))}>Thứ Tư Lễ Tro và các thứ Sáu Mùa Chay</button>
           <button type="button" className="bt-danger" onClick={() => setSelected(new Set())}>Bỏ chọn hết</button>
           <button
             type="button"

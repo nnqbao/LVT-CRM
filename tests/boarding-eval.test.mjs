@@ -30,7 +30,8 @@ test('server: every function checks the actor; writes need Quản lý; no automa
   const exports = [...src.matchAll(/export const (\w+) = (query|mutation)\(\{([\s\S]*?)\n\}\);/g)];
   for (const [, name, kind, body] of exports) {
     if (name === 'access') continue;
-    assert.match(body, kind === 'mutation' ? /evalActorOrThrow\(ctx, true\)/ : /evalActorOrThrow\(ctx\)/, `${name} guarded`);
+    // Queries read (evalActorOrThrow(ctx)); the upload gate is a query that needs edit rights.
+    assert.match(body, kind === 'mutation' || name === 'authorizeFileUpload' ? /evalActorOrThrow\(ctx, true\)/ : /evalActorOrThrow\(ctx\)/, `${name} guarded`);
   }
   assert.doesNotMatch(src, />=\s*80|< 80/, 'the decision is the manager’s, not a threshold');
   assert.match(src, /criterionLabel: criterion\.label,[\s\S]*points: criterion\.points/, 'events snapshot the criterion');

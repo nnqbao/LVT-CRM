@@ -248,14 +248,14 @@ export default function IntroductionPage() {
   const [zoomed, setZoomed] = useState(null);
   const role = ROLES.find((item) => item.id === roleId) || ROLES[0];
   useReveal();
-  useEffect(() => { document.title = 'Giới thiệu · CRM Lê Văn Tám'; }, []);
+  useEffect(() => { document.title = 'Giới thiệu · THCS Lê Văn Tám DMS'; }, []);
 
   return (
     <div className="intro-page">
       <header className="intro-top">
         <a className="intro-brand" href="#dau-trang">
           <img src="/assets/logo-thcs-le-van-tam.png" alt="" />
-          <span><strong>CRM Lê Văn Tám</strong><small>Trường THCS Lê Văn Tám</small></span>
+          <span><strong>THCS Lê Văn Tám DMS</strong><small>Trường THCS Lê Văn Tám</small></span>
         </a>
         <nav className="intro-nav" aria-label="Các phần của trang">
           {NAV.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
@@ -268,7 +268,7 @@ export default function IntroductionPage() {
             <p className="intro-eyebrow">Hệ thống quản lý công tác nội bộ</p>
             <h1>Lịch, việc, lớp học và trao đổi của cả trường trong một ứng dụng</h1>
             <p className="intro-lede">
-              Trường THCS Lê Văn Tám dùng CRM Lê Văn Tám để thay cho giấy tờ, tin nhắn rời rạc và bảng tính.
+              Trường THCS Lê Văn Tám dùng hệ thống THCS Lê Văn Tám DMS để thay cho giấy tờ, tin nhắn rời rạc và bảng tính.
               Ban Giám hiệu duyệt, Văn thư điều phối, giáo viên nhận việc và báo kết quả, trên máy tính lẫn điện thoại.
             </p>
             <div className="intro-hero-actions">

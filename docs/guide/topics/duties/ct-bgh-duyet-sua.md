@@ -25,7 +25,7 @@ Duyệt lịch tuần Văn thư đã nộp, hoặc sửa ngay một công tác m
 ![Sửa công tác (Ban Giám hiệu): 1 ghi chú áp dụng ngay, 2 Lịch sử chỉnh sửa, 3 Lưu thay đổi](ct-bgh-sua)
 
 ::: tip
-Chỉ cần **một** người trong Ban Giám hiệu duyệt là tuần có hiệu lực.
+Chỉ cần **một** người trong Ban Giám hiệu duyệt là tuần có hiệu lực. Nếu đến **18:00** ngày nộp (nộp sau 18:00 thì 18:00 hôm sau) vẫn chưa ai duyệt, hệ thống tự duyệt và ghi **Duyệt tự động bởi hệ thống lúc 18:00**.
 :::
 
 ::: note

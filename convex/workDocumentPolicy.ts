@@ -39,6 +39,8 @@ export type WorkDocumentDecisionState = {
   approvedByUserIds?: unknown[];
   rejectedByUserIds?: unknown[];
   approvalDecisions?: WorkApprovalDecision[] | null;
+  /** System approval at 18:00 (autoApprovePolicy) — counts as an approval for the lock. */
+  autoApprovedAt?: number | null;
 };
 
 function ids(values: unknown[] | null | undefined) {
@@ -127,7 +129,7 @@ export function isEligibleWorkApprover(user: {
 
 /** First approval permanently locks edit/delete (independent of aggregate status). */
 export function isWorkApprovalLocked(document: WorkDocumentDecisionState) {
-  return ids(document.approvedByUserIds).length > 0;
+  return ids(document.approvedByUserIds).length > 0 || Boolean(document.autoApprovedAt);
 }
 
 /**

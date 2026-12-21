@@ -45,6 +45,31 @@ export async function uploadRegisterFile(fetchAccessToken, file, purpose = 'regi
   return result;
 }
 
+/** Tóm tắt AI of a Sổ văn bản entry: the gateway reads the stored file and Convex writes the summary. */
+export async function summarizeRegisterEntry(fetchAccessToken, entryId) {
+  const response = await fetch(`/api/register/summarize/${encodeURIComponent(entryId)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await bearer(fetchAccessToken)}` },
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || `SUMMARY_FAILED:${response.status}`);
+  return result;
+}
+
+const AI_ERRORS = {
+  AI_BUDGET_EXCEEDED: 'Đã hết hạn mức chi phí AI của tháng. Super Admin có thể tăng hạn mức ở Thiết lập AI.',
+  AI_NOT_CONFIGURED: 'AI chưa được gắn API key. Liên hệ Super Admin.',
+  AI_CALL_FAILED: 'Không gọi được AI lúc này. Vui lòng thử lại sau.',
+  AI_REFUSED: 'AI không tóm tắt được văn bản này.',
+  EXTRACT_EMPTY: 'Không đọc được chữ trong tệp (bản scan quá mờ?), nên chưa tóm tắt được.',
+  EXTRACT_FAILED: 'Không đọc được tệp để tóm tắt.',
+};
+
+export function aiErrorText(error) {
+  const code = String(error?.message || '');
+  return AI_ERRORS[code] || 'Chưa tạo được tóm tắt AI. Vui lòng thử lại.';
+}
+
 /** After the mutation: keep (committed) or discard the staged object. Failures here are logged only. */
 export async function settleRegisterUpload(fetchAccessToken, cleanupToken, committed) {
   if (!cleanupToken) return;
@@ -66,6 +91,11 @@ export async function openRegisterFile(fetchAccessToken, entryId, fileName) {
 /** Hồ sơ công khai: minh chứng of a record. */
 export async function openRecordFile(fetchAccessToken, recordId, fileName) {
   await openPrivateFile(fetchAccessToken, `/api/records/files/${encodeURIComponent(recordId)}`, fileName);
+}
+
+/** Đánh giá bán trú: hình minh chứng of a violation. */
+export async function openBoardingEvalPhoto(fetchAccessToken, eventId, fileName) {
+  await openPrivateFile(fetchAccessToken, `/api/boarding-eval/files/${encodeURIComponent(eventId)}`, fileName);
 }
 
 async function openPrivateFile(fetchAccessToken, path, fileName) {

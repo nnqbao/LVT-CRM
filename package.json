@@ -15,7 +15,7 @@
     "typecheck:convex-codegen": "./scripts/lvt-convex-local-env.sh sandbox ./node_modules/.bin/convex codegen --typecheck enable",
     "convex:dev": "./scripts/lvt-convex-local-env.sh sandbox ./node_modules/.bin/convex dev",
     "convex:deploy": "./scripts/lvt-convex-local-env.sh prod ./node_modules/.bin/convex deploy",
-    "guide:build": "node scripts/build-guide.mjs",
+    "guide:build": "node scripts/build-guide.mjs && node scripts/build-assistant-index.mjs",
     "guide:shots": "node scripts/guide-shots/run.mjs",
     "guide:videos": "node scripts/guide-videos/run.mjs",
     "guide:voice": "node scripts/guide-videos/align-voice.mjs",
@@ -23,6 +23,7 @@
     "guide:videos:publish": "node scripts/guide-videos/publish.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@auth/core": "0.41.3",
     "@convex-dev/auth": "^0.0.94",
     "@fontsource-variable/montserrat": "^5.3.0",

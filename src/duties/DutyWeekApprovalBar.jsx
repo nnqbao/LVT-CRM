@@ -69,6 +69,14 @@ function ReturnDialog({ week, pending, onCancel, onConfirm }) {
   );
 }
 
+/** Tự duyệt 18:00 (owner 2026-12-21) shows as approved by the system, never as a BGH member. */
+function approvedText(week) {
+  if (week.autoApprovedAt) return `Duyệt tự động bởi hệ thống lúc 18:00 (${formatWeekMoment(week.autoApprovedAt)}).`;
+  return week.approvedAt
+    ? `${week.approvedByName || 'Ban Giám hiệu'} duyệt ${formatWeekMoment(week.approvedAt)}.`
+    : 'Lịch tuần này đã có hiệu lực.';
+}
+
 function managerCopy(week) {
   const range = formatWeekRange(week.weekStart);
   const missing = week.missingParticipants
@@ -94,9 +102,7 @@ function managerCopy(week) {
       };
     case 'approved':
       return {
-        text: week.approvedAt
-          ? `${week.approvedByName || 'Ban Giám hiệu'} duyệt ${formatWeekMoment(week.approvedAt)}.`
-          : 'Lịch tuần này đã có hiệu lực.',
+        text: approvedText(week),
         hint: 'Giáo viên đang thấy lịch này. Sửa lịch sẽ cần Ban Giám hiệu duyệt lại.',
       };
     case 'approved_changed':
@@ -114,7 +120,7 @@ function reviewerCopy(week) {
     case 'submitted':
       return {
         text: `${week.submittedByName || 'Văn thư'} nộp ${formatWeekMoment(week.submittedAt)}.`,
-        hint: `Duyệt một lần cho cả tuần ${formatWeekRange(week.weekStart)} (${week.changeCount} thay đổi).`,
+        hint: `Duyệt một lần cho cả tuần ${formatWeekRange(week.weekStart)} (${week.changeCount} thay đổi). Chưa duyệt trước 18:00 thì hệ thống tự duyệt.`,
       };
     case 'returned':
       return {
@@ -122,12 +128,7 @@ function reviewerCopy(week) {
         hint: 'Văn thư đang sửa lại.',
       };
     case 'approved':
-      return {
-        text: week.approvedAt
-          ? `${week.approvedByName || 'Ban Giám hiệu'} duyệt ${formatWeekMoment(week.approvedAt)}.`
-          : 'Lịch tuần này đã có hiệu lực.',
-        hint: '',
-      };
+      return { text: approvedText(week), hint: '' };
     case 'approved_changed':
       return { text: 'Văn thư đang sửa lịch đã duyệt.', hint: 'Giáo viên vẫn xem bản cũ cho tới khi lịch được nộp và duyệt lại.' };
     case 'draft':

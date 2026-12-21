@@ -8,12 +8,13 @@
  * Regular classes (Lớp học) are never listed: the student picker shows the whole-school student list.
  */
 import { v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { currentUserOrThrow, getStringSystemSetting, resolveUserMenuAccess, type DbCtx } from "./lib";
 import { writeAudit } from "./homeroomContext";
 import { vietnamDateFromUtcMs } from "./homeroomTime";
 import { pickSchoolYearForDate } from "./supervisorAttendancePolicy";
+import { lunarDayOf } from "./lunarCalendar";
 import {
   BOARDING_CLASS_DUPLICATE,
   BOARDING_CLASS_HAS_STUDENTS,
@@ -167,6 +168,12 @@ async function mainClassNames(ctx: DbCtx, schoolYearId: string, studentIds: stri
   return out;
 }
 
+/** The Phân công slot of one row: stored kind, else (older rows) from the account role. */
+function rowKind(row: { kind?: string }, person?: { kind: "nanny" | "teacher" }): "nanny" | "teacher" {
+  if (row.kind === "nanny" || row.kind === "teacher") return row.kind;
+  return person?.kind || "teacher";
+}
+
 /** Name and Phân công slot (giáo viên phụ trách / bảo mẫu) of each assigned person. */
 async function staffPeople(ctx: DbCtx, userIds: string[]) {
   const out = new Map<string, { name: string; kind: "nanny" | "teacher" }>();
@@ -295,7 +302,7 @@ export const overview = query({
             .map((staff) => ({
               userId: String(staff.userId),
               name: people.get(String(staff.userId))?.name || "",
-              kind: people.get(String(staff.userId))?.kind || "teacher",
+              kind: rowKind(staff, people.get(String(staff.userId))),
             })),
         }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true })),
@@ -360,7 +367,7 @@ export const classDetail = query({
             allergyNote: member.allergyNote || "",
             extraChayDates: member.extraChayDates || [],
             noChayDates: member.noChayDates || [],
-            menuToday: mealMenuOn(member, date, sets),
+            menuToday: mealMenuOn(member, date, sets, lunarDayOf(date)),
           };
         })
         .sort(
@@ -471,6 +478,7 @@ export const dayList = query({
     const cutoff = await mealCutoff(ctx);
     const calendars = await calendarsFor(ctx, yearId);
     const sets = { buddhist: new Set(calendars.buddhist), catholic: new Set(calendars.catholic) };
+    const lunarToday = lunarDayOf(args.date);
     const mainClass = await mainClassNames(ctx, yearId, members.map((m) => String(m.studentId)));
     const classById = new Map(classes.map((row) => [String(row._id), row]));
     const totals = { members: 0, cancelled: 0, absent: 0, total: 0, normal: 0, buddhist: 0, catholic: 0 };
@@ -490,7 +498,7 @@ export const dayList = query({
     for (const member of members) {
       const student = await ctx.db.get(member.studentId as any);
       if (!student) continue;
-      const menu = mealMenuOn(member, args.date, sets);
+      const menu = mealMenuOn(member, args.date, sets, lunarToday);
       const day = dayByClass.get(String(member.classId));
       const cancelled = Boolean(day?.cancelledStudentIds.includes(String(member.studentId)));
       const absent = Boolean(day?.absentStudentIds.includes(String(member.studentId)));
@@ -531,6 +539,17 @@ export const dayList = query({
       )
     ).flat();
     const staffNames = await userNames(ctx, staffRows.map((row) => String(row.userId)));
+    const staffKinds = await staffPeople(ctx, staffRows.map((row) => String(row.userId)));
+    // Báo cơm Excel (góp ý tập huấn 2026-12-21): a lớp is named by its giáo viên phụ trách's full name;
+    // a lớp nobody is assigned to keeps its own name.
+    const teacherLabel = (classId: string, fallback: string) =>
+      staffRows
+        .filter((staff) => String(staff.classId) === classId && rowKind(staff, staffKinds.get(String(staff.userId))) === "teacher")
+        .map((staff) => staffKinds.get(String(staff.userId))?.name || "")
+        .filter(Boolean)
+        .join(" – ") || fallback;
+    const labelByName = new Map(classes.map((row) => [row.name, teacherLabel(String(row._id), row.name)]));
+    for (const row of rows) (row as any).classLabel = labelByName.get(row.className) || row.className;
     const byClass = classes
       .map((row) => {
         const list = rows.filter((r) => r.className === row.name);
@@ -539,6 +558,7 @@ export const dayList = query({
         return {
           classId: String(row._id),
           className: row.name,
+          classLabel: labelByName.get(row.name) || row.name,
           room: row.room || "",
           staff: staffRows
             .filter((staff) => String(staff.classId) === String(row._id))
@@ -638,25 +658,49 @@ export const removeClass = mutation({
 
 /** Replace the people assigned to a lớp (giáo viên phụ trách and/or bảo mẫu, at least one). */
 export const setClassStaff = mutation({
-  args: { classId: v.string(), userIds: v.array(v.string()) },
+  args: {
+    classId: v.string(),
+    // Góp ý tập huấn 2026-12-21: the two groups are chosen from the same teachers.
+    teacherIds: v.optional(v.array(v.string())),
+    nannyIds: v.optional(v.array(v.string())),
+    /** Older clients: one list, slot from the account role. */
+    userIds: v.optional(v.array(v.string())),
+  },
   handler: async (ctx, args) => {
     const actor = await boardingActorOrThrow(ctx);
     assertManager(actor);
     const row = await classOrThrow(ctx, args.classId);
-    const wanted = [...new Set(args.userIds.map((id) => id.trim()).filter(Boolean))];
-    if (!wanted.length) throw new Error(BOARDING_STAFF_REQUIRED);
-    if (wanted.length > 10) throw new Error(BOARDING_STAFF_INVALID);
-    const allowed = new Set((await staffCandidates(ctx)).map((user) => user._id));
-    if (wanted.some((id) => !allowed.has(id))) throw new Error(BOARDING_STAFF_INVALID);
+    const clean = (ids?: string[]) => [...new Set((ids || []).map((id) => id.trim()).filter(Boolean))];
+    const candidates = await staffCandidates(ctx);
+    const wanted = new Map<string, "teacher" | "nanny">();
+    if (args.teacherIds || args.nannyIds) {
+      for (const id of clean(args.teacherIds)) wanted.set(id, "teacher");
+      // Someone ticked in both groups of the same lớp counts as giáo viên phụ trách.
+      for (const id of clean(args.nannyIds)) if (!wanted.has(id)) wanted.set(id, "nanny");
+    } else {
+      for (const id of clean(args.userIds)) wanted.set(id, candidates.find((user) => user._id === id)?.kind || "teacher");
+    }
+    if (!wanted.size) throw new Error(BOARDING_STAFF_REQUIRED);
+    if (wanted.size > 20) throw new Error(BOARDING_STAFF_INVALID);
+    const allowed = new Set(candidates.map((user) => user._id));
+    if ([...wanted.keys()].some((id) => !allowed.has(id))) throw new Error(BOARDING_STAFF_INVALID);
     const current = await ctx.db.query("boardingClassStaff").withIndex("by_class", (q) => q.eq("classId", String(row._id))).collect();
-    for (const staff of current) if (!wanted.includes(String(staff.userId))) await ctx.db.delete(staff._id);
+    for (const staff of current) {
+      const kind = wanted.get(String(staff.userId));
+      if (!kind) await ctx.db.delete(staff._id);
+      else if (staff.kind !== kind) await ctx.db.patch(staff._id, { kind });
+    }
     const now = Date.now();
-    for (const userId of wanted) {
+    for (const [userId, kind] of wanted) {
       if (!current.some((staff) => String(staff.userId) === userId)) {
-        await ctx.db.insert("boardingClassStaff", { classId: String(row._id), userId, createdBy: actor.userId, createdAt: now });
+        await ctx.db.insert("boardingClassStaff", { classId: String(row._id), userId, kind, createdBy: actor.userId, createdAt: now });
       }
     }
-    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.class_staff_set", details: JSON.stringify({ classId: row._id, userIds: wanted }) });
+    await writeAudit(ctx, {
+      actorUserId: actor.userId,
+      action: "boarding.class_staff_set",
+      details: JSON.stringify({ classId: row._id, teachers: [...wanted].filter(([, k]) => k === "teacher").length, nannies: [...wanted].filter(([, k]) => k === "nanny").length }),
+    });
   },
 });
 
@@ -805,11 +849,114 @@ export const setFastingCalendar = mutation({
 
 /* --------------------------- Excel import (school file) --------------------------- */
 
+/** "6/1", "Lớp 6-1" → { grade: 6, number: 1 }; null when it is not a lớp chính name. */
+function parseMainClass(value: string): { grade: number; number: number } | null {
+  const m = matchClassName(value).match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (!m) return null;
+  const grade = Number(m[1]);
+  const number = Number(m[2]);
+  if (grade < 1 || grade > 12 || number < 1) return null;
+  return { grade, number };
+}
+
+/**
+ * Creates a student with their lớp chính for the school year (góp ý tập huấn 2026-12-21: Lớp học is
+ * hidden, Bán trú keeps the list and re-imports it every school year). The lớp chính is created when
+ * that year does not have it yet. Quản lý bán trú only (callers check).
+ */
+async function createSchoolStudent(
+  ctx: MutationCtx,
+  actor: Actor,
+  year: any,
+  input: { className: string; fullName: string; dateOfBirth?: string; gender?: string },
+  cache?: Map<string, string>,
+) {
+  const parsed = parseMainClass(input.className);
+  const fullName = String(input.fullName || "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!parsed || !fullName || fullName.length > 120) throw new Error(BOARDING_STUDENT_INVALID);
+  const yearId = String(year._id);
+  const key = `${parsed.grade}/${parsed.number}`;
+  const now = Date.now();
+  let classId = cache?.get(key);
+  if (!classId) {
+    const existing = (await ctx.db.query("homeroomClasses").withIndex("by_year", (q) => q.eq("schoolYearId", yearId)).collect()).find(
+      (row) => matchClassName(row.name) === key,
+    );
+    if (existing) classId = String(existing._id);
+    else {
+      const [a, b] = String(year.name || "").split("-");
+      classId = String(
+        await ctx.db.insert("homeroomClasses", {
+          schoolYearId: yearId,
+          code: `${(a || "").slice(2)}${(b || "").slice(2)}-${parsed.grade}-${parsed.number}`,
+          name: `Lớp ${parsed.grade}-${parsed.number}`,
+          gradeLevel: parsed.grade,
+          status: "active",
+          createdBy: actor.userId,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    cache?.set(key, classId);
+  }
+  let studentCode = "";
+  for (let i = 0; i < 5 && !studentCode; i += 1) {
+    const code = `BT${crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+    if (!(await ctx.db.query("students").withIndex("by_code", (q) => q.eq("studentCode", code)).first())) studentCode = code;
+  }
+  const dob = /^\d{4}-\d{2}-\d{2}$/.test(String(input.dateOfBirth || "")) ? input.dateOfBirth : undefined;
+  const gender = /^n[ữu]/iu.test(String(input.gender || "").trim()) ? "Nữ" : /^nam/iu.test(String(input.gender || "").trim()) ? "Nam" : undefined;
+  const studentId = await ctx.db.insert("students", {
+    studentCode,
+    fullName,
+    dateOfBirth: dob,
+    gender,
+    status: "active",
+    createdBy: actor.userId,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await ctx.db.insert("classEnrollments", {
+    studentId: String(studentId),
+    classId,
+    schoolYearId: yearId,
+    startDate: vietnamNow().today,
+    status: "active",
+    createdBy: actor.userId,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return String(studentId);
+}
+
+/** Quản lý bán trú adds one new student straight into a lớp bán trú (họ tên + lớp chính). */
+export const createStudentInClass = mutation({
+  args: { classId: v.string(), fullName: v.string(), mainClass: v.string(), dateOfBirth: v.optional(v.string()), gender: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const actor = await boardingActorOrThrow(ctx);
+    assertManager(actor);
+    const row = await classOrThrow(ctx, args.classId);
+    const year = await ctx.db.get(row.schoolYearId as any);
+    if (!year) throw new Error(BOARDING_YEAR_NOT_FOUND);
+    const studentId = await createSchoolStudent(ctx, actor, year, {
+      className: args.mainClass,
+      fullName: args.fullName,
+      dateOfBirth: args.dateOfBirth,
+      gender: args.gender,
+    });
+    await insertMember(ctx, actor, row, studentId);
+    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.student_created", details: JSON.stringify({ classId: row._id, studentId }) });
+    return studentId;
+  },
+});
+
 const importRow = v.object({
   row: v.number(),
   className: v.string(),
   fullName: v.string(),
   dateOfBirth: v.string(),
+  gender: v.optional(v.string()),
   diet: v.string(),
   allergyNote: v.string(),
   review: v.boolean(),
@@ -835,6 +982,11 @@ export const importRoster = mutation({
     commit: v.boolean(),
     /** Write only these sheets (the browser commits the file a few sheets per call); all are still matched. */
     commitSheets: v.optional(v.array(v.string())),
+    /**
+     * Góp ý tập huấn 2026-12-21 (Lớp học hidden, the list lives in Bán trú): a student not found is
+     * created with their lớp chính for that school year. Older clients omit it and only match.
+     */
+    createMissing: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const actor = await boardingActorOrThrow(ctx);
@@ -882,7 +1034,11 @@ export const importRoster = mutation({
     const boardingNameById = new Map(boardingClasses.map((row) => [String(row._id), row.name]));
 
     const seen = new Map<string, string>(); // studentId → sheet
+    const seenNew = new Map<string, string>(); // class|name|dob of a student to create → sheet
+    const createdStudents = new Map<string, string>(); // same key → new studentId (this call)
     const report = [];
+    const mainClassCache = new Map<string, string>(); // class key → homeroomClasses id (this year)
+    for (const row of classes) mainClassCache.set(matchClassName(row.name), String(row._id));
     let created = 0;
     let added = 0;
     for (const sheet of args.sheets) {
@@ -897,7 +1053,11 @@ export const importRoster = mutation({
         const narrowed = candidates.length > 1 && row.dateOfBirth ? candidates.filter((c) => c.dob === row.dateOfBirth) : candidates;
         let status: string;
         let studentId = "";
-        if (!narrowed.length) status = "not_found";
+        const newKey = `${matchClassName(row.className)}|${foldedName(row.fullName)}|${row.dateOfBirth}`;
+        if (!narrowed.length && args.createMissing && parseMainClass(row.className)) {
+          status = seenNew.has(newKey) ? "duplicate" : "new";
+          if (!seenNew.has(newKey)) seenNew.set(newKey, sheet.sheet);
+        } else if (!narrowed.length) status = "not_found";
         else if (narrowed.length > 1) status = "ambiguous";
         else {
           studentId = narrowed[0].studentId;
@@ -922,7 +1082,7 @@ export const importRoster = mutation({
         });
       }
       const writeThis = args.commit && (!args.commitSheets || args.commitSheets.includes(sheet.sheet));
-      if (writeThis && rows.some((row) => row.status === "ok")) {
+      if (writeThis && rows.some((row) => row.status === "ok" || row.status === "new")) {
         if (!target) {
           const clean = cleanClassInput({ name, room: sheet.room, gender: sheet.gender });
           const now = Date.now();
@@ -940,6 +1100,17 @@ export const importRoster = mutation({
           created += 1;
         }
         for (const row of rows) {
+          if (row.status === "new") {
+            const source = sheet.rows.find((r) => r.row === row.row)!;
+            const key = `${matchClassName(source.className)}|${foldedName(source.fullName)}|${source.dateOfBirth}`;
+            row.studentId = createdStudents.get(key) || (await createSchoolStudent(ctx, actor, year, source, mainClassCache));
+            createdStudents.set(key, row.studentId);
+            await insertMember(ctx, actor, target, row.studentId, { diet: row.diet, allergyNote: row.allergyNote });
+            memberOf.set(row.studentId, String(target._id));
+            row.status = "created";
+            added += 1;
+            continue;
+          }
           if (row.status !== "ok") continue;
           await insertMember(ctx, actor, target, row.studentId, { diet: row.diet, allergyNote: row.allergyNote });
           memberOf.set(row.studentId, String(target._id));
@@ -1239,3 +1410,178 @@ export async function leaveBoardingOnWithdraw(
     });
   }
 }
+
+/* ------------------------- góp ý tập huấn 2026-12-21: theo tháng ------------------------- */
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function monthBounds(month: string) {
+  if (!MONTH_RE.test(month)) throw new Error(BOARDING_DATE_INVALID);
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { first: `${month}-01`, last: `${month}-${String(last).padStart(2, "0")}` };
+}
+
+/** Lớp bán trú labelled by its giáo viên phụ trách's full names (else its own name). */
+async function teacherLabels(ctx: DbCtx, classes: any[]) {
+  const staffRows = (
+    await Promise.all(classes.map((row) => ctx.db.query("boardingClassStaff").withIndex("by_class", (q) => q.eq("classId", String(row._id))).collect()))
+  ).flat();
+  const people = await staffPeople(ctx, staffRows.map((row) => String(row.userId)));
+  const out = new Map<string, string>();
+  for (const row of classes) {
+    const names = staffRows
+      .filter((staff) => String(staff.classId) === String(row._id) && rowKind(staff, people.get(String(staff.userId))) === "teacher")
+      .map((staff) => people.get(String(staff.userId))?.name || "")
+      .filter(Boolean);
+    out.set(String(row._id), names.join(" – ") || row.name);
+  }
+  return out;
+}
+
+/**
+ * Excel tháng: every student who ate bán trú in the month, with how many days they were báo nghỉ
+ * (không ăn) and vắng at điểm danh cuối buổi, and which days. Same class scope as Báo cơm.
+ */
+export const monthReport = query({
+  args: { month: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await boardingActorOrThrow(ctx);
+    const { first, last } = monthBounds(args.month);
+    const years = await ctx.db.query("schoolYears").collect();
+    const year = pickSchoolYearForDate(years, first) || pickSchoolYearForDate(years, last);
+    if (!year) return { month: args.month, rows: [], classes: [] };
+    const yearId = String(year._id);
+    const classes = (
+      await ctx.db.query("boardingClasses").withIndex("by_year_active", (q) => q.eq("schoolYearId", yearId).eq("active", true)).collect()
+    ).filter((row) => canWorkOnClass(actor.role, actor.assignedClassIds, String(row._id)));
+    const classIds = new Set(classes.map((row) => String(row._id)));
+    const members = (
+      await ctx.db.query("boardingMembers").withIndex("by_year_active", (q) => q.eq("schoolYearId", yearId)).collect()
+    ).filter(
+      (m) =>
+        classIds.has(String(m.classId)) &&
+        (m.active || (m.endDate ? m.endDate >= first : false)) &&
+        (m.createdAt ? vietnamDateFromUtcMs(m.createdAt) <= last : true),
+    );
+    const days = (
+      await ctx.db.query("boardingClassDays").withIndex("by_year_date", (q) => q.eq("schoolYearId", yearId).gte("date", first).lte("date", last)).collect()
+    ).filter((row) => classIds.has(String(row.classId)));
+    const labels = await teacherLabels(ctx, classes);
+    const mainClass = await mainClassNames(ctx, yearId, members.map((m) => String(m.studentId)));
+    const classById = new Map(classes.map((row) => [String(row._id), row]));
+    const rows: any[] = [];
+    for (const member of members) {
+      const sid = ctx.db.normalizeId("students", String(member.studentId));
+      const student = sid ? await ctx.db.get(sid) : null;
+      if (!student) continue;
+      const mine = days.filter((d) => String(d.classId) === String(member.classId));
+      const cancelledDays = mine.filter((d) => d.cancelledStudentIds.includes(String(member.studentId))).map((d) => d.date).sort();
+      const absentDays = mine.filter((d) => d.absentStudentIds.includes(String(member.studentId))).map((d) => d.date).sort();
+      const boardingClass = classById.get(String(member.classId))!;
+      rows.push({
+        classId: String(member.classId),
+        classLabel: labels.get(String(member.classId)) || boardingClass.name,
+        room: boardingClass.room || "",
+        fullName: (student as any).fullName,
+        mainClass: mainClass.get(String(member.studentId)) || "",
+        diet: member.diet,
+        allergyNote: member.allergyNote || "",
+        cancelledDays,
+        absentDays,
+        leftOn: member.endDate || "",
+      });
+    }
+    rows.sort((a, b) => a.classLabel.localeCompare(b.classLabel, "vi") || a.mainClass.localeCompare(b.mainClass, "vi", { numeric: true }) || a.fullName.localeCompare(b.fullName, "vi"));
+    return {
+      month: args.month,
+      rows,
+      classes: classes
+        .map((row) => {
+          const mine = days.filter((d) => String(d.classId) === String(row._id));
+          return {
+            classLabel: labels.get(String(row._id)) || row.name,
+            room: row.room || "",
+            members: rows.filter((r) => r.classId === String(row._id)).length,
+            attendanceDays: mine.filter((d) => d.attendanceAt).length,
+            absences: mine.reduce((n, d) => n + d.absentStudentIds.length, 0),
+            cancellations: mine.reduce((n, d) => n + d.cancelledStudentIds.length, 0),
+          };
+        })
+        .sort((a, b) => a.classLabel.localeCompare(b.classLabel, "vi")),
+    };
+  },
+});
+
+/** Thực đơn of a whole month (everyone with a Bán trú role reads it). */
+export const menuMonth = query({
+  args: { month: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await boardingActorOrThrow(ctx);
+    const { first, last } = monthBounds(args.month);
+    const rows = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.gte("date", first).lte("date", last)).collect();
+    const byDate = new Map(rows.map((row) => [row.date, row]));
+    const days = [];
+    for (let date = first; date <= last; date = addDays(date, 1)) {
+      const row = byDate.get(date);
+      days.push({ date, normal: row?.normal || "", buddhist: row?.buddhist || "", catholic: row?.catholic || "", dessert: row?.dessert || "" });
+    }
+    return { month: args.month, days, canEdit: actor.role === "manager" };
+  },
+});
+
+/**
+ * Import thực đơn from the VSC Excel template (parsed in the browser: one row per day). Quản lý only;
+ * a day in the file replaces that day's menu, days not in the file stay as they are.
+ */
+export const importMenus = mutation({
+  args: {
+    rows: v.array(
+      v.object({ date: v.string(), normal: v.string(), buddhist: v.string(), catholic: v.string(), dessert: v.string() }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const actor = await boardingActorOrThrow(ctx);
+    assertManager(actor);
+    if (!args.rows.length || args.rows.length > 93) throw new Error(BOARDING_DATE_INVALID);
+    const seen = new Set<string>();
+    for (const row of args.rows) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || seen.has(row.date)) throw new Error(BOARDING_DATE_INVALID);
+      seen.add(row.date);
+    }
+    const now = Date.now();
+    for (const row of args.rows) {
+      const patch = {
+        normal: cleanMenuText(row.normal),
+        buddhist: cleanMenuText(row.buddhist),
+        catholic: cleanMenuText(row.catholic),
+        dessert: cleanMenuText(row.dessert),
+        updatedBy: actor.userId,
+        updatedAt: now,
+      };
+      const existing = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", row.date)).first();
+      if (existing) await ctx.db.patch(existing._id, patch);
+      else await ctx.db.insert("boardingMenus", { date: row.date, ...patch });
+    }
+    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.menus_imported", details: JSON.stringify({ days: args.rows.length }) });
+    return { saved: args.rows.length };
+  },
+});
+
+/**
+ * One-off (góp ý tập huấn 2026-12-21): students on the old "Chay Phật giáo" diet move to Chay Phật giáo
+ * 1-15 (mùng 1 và rằm), the school's majority. Safe to run again.
+ */
+export const migrateBuddhistDiet = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("boardingMembers").collect();
+    let moved = 0;
+    for (const row of rows) {
+      if (row.diet !== "buddhist") continue;
+      await ctx.db.patch(row._id, { diet: "buddhist_1_15", updatedAt: Date.now() });
+      moved += 1;
+    }
+    return { moved };
+  },
+});

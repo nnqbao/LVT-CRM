@@ -1,7 +1,8 @@
 // Read the school's Bán trú list (one sheet per lớp bán trú, title row "DANH SÁCH LỚP BÁN TRÚ NAM
 // <phòng> <THẦY/CÔ …>", header "STT | Lớp | Họ và tên | Ngày sinh | Giới tính | ĐT BA | ĐT MẸ | Ghi chú")
 // into rows for boardingMeals.importRoster. Phone numbers are not read: the school already keeps
-// them in Lớp học. The server matches each row to an existing student and creates nobody.
+// them in Lớp học. The server matches each row to an existing student; since góp ý tập huấn 2026-12-21
+// (Lớp học hidden) a student not found is created with their lớp chính.
 import * as XLSX from 'xlsx';
 import { parseSchoolNote, parseSheetDate, parseSheetTitle } from '../../convex/boardingPolicy';
 
@@ -36,6 +37,7 @@ export function parseBoardingWorkbook(workbook) {
     const cClass = col(/^lớp/, 1);
     const cName = col(/họ.*tên/, 2);
     const cDob = col(/ngày\s*sinh/, 3);
+    const cGender = col(/giới\s*tính/, -1);
     const cNote = col(/ghi chú/, -1);
     const title = rows.slice(0, headerIndex).flat().map(String).find((cell) => /DANH SÁCH/i.test(cell)) || '';
     const parsedTitle = parseSheetTitle(title);
@@ -49,6 +51,7 @@ export function parseBoardingWorkbook(workbook) {
         className: String(row[cClass] ?? '').trim(),
         fullName,
         dateOfBirth: parseSheetDate(row[cDob]),
+        gender: cGender >= 0 ? String(row[cGender] ?? '').normalize('NFC').trim().slice(0, 10) : '',
         diet: note.diet,
         allergyNote: note.allergyNote,
         review: note.review,

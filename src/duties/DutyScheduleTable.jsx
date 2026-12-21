@@ -19,6 +19,8 @@ export default function DutyScheduleTable({
   onEditContent = null,
   onSelectEvent = null,
   draft = false,
+  // Lịch công tác cá nhân (góp ý tập huấn 2026-12-21): the sheet hides Thành phần, rosters were too long.
+  hideParticipants = false,
 }) {
   return (
     <article
@@ -30,13 +32,13 @@ export default function DutyScheduleTable({
       {draft ? <p className="lct-draft-mark">{SHARED_SCHEDULE_DRAFT_MARK}</p> : null}
       {/* On phones the sheet scrolls sideways inside this box; the Ngày column stays pinned. */}
       <div className="lct-table-scroll">
-      <table className="lct-table">
+      <table className={hideParticipants ? 'lct-table no-participants' : 'lct-table'}>
         <colgroup>
           <col className="lct-col-day" />
           <col className="lct-col-time" />
           <col className="lct-col-content" />
           <col className="lct-col-place" />
-          <col className="lct-col-people" />
+          {hideParticipants ? null : <col className="lct-col-people" />}
         </colgroup>
         <thead>
           <tr>
@@ -44,7 +46,7 @@ export default function DutyScheduleTable({
             <th>Thời gian</th>
             <th>Nội dung</th>
             <th>Địa điểm</th>
-            <th>Thành phần</th>
+            {hideParticipants ? null : <th>Thành phần</th>}
           </tr>
         </thead>
         <tbody>
@@ -108,7 +110,7 @@ export default function DutyScheduleTable({
                   </div>
                 </td>
                 <td>{row.location}</td>
-                <td>
+                {hideParticipants ? null : <td>
                   {row.participants || !editable ? (
                     row.participants
                   ) : (
@@ -123,7 +125,7 @@ export default function DutyScheduleTable({
                       + Thêm thành phần
                     </button>
                   )}
-                </td>
+                </td>}
               </tr>
             );
           })}

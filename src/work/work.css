@@ -2462,3 +2462,16 @@ fieldset.work-approver-block > legend b {
   font-weight: 700;
   cursor: pointer;
 }
+/* Tự duyệt 18:00 (owner 2026-12-21). */
+.work-approval-auto { margin: 6px 0 0; color: var(--lvt-ink-soft); font-size: 13px; }
+.work-approval-auto strong { color: var(--lvt-teal-text); }
+/* Việc được giao: three parts by who assigned (góp ý tập huấn 2026-12-21). */
+.work-source-group { display: grid; gap: 10px; }
+.work-source-group + .work-source-group { margin-top: 14px; }
+.work-source-heading { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--lvt-navy); font-size: 16px; }
+.work-source-heading span { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 12px; text-align: center; }
+/* Việc được giao: three parts by who assigned (góp ý tập huấn 2026-12-21). */
+.work-source-group { display: grid; gap: 10px; }
+.work-source-group + .work-source-group { margin-top: 14px; }
+.work-source-heading { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--lvt-navy); font-size: 16px; }
+.work-source-heading span { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 12px; text-align: center; }

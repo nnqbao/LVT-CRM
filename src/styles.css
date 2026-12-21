@@ -413,3 +413,16 @@ button { font: inherit; cursor: pointer; }
   html.work-file-preview-split .admin-view,
   html.work-file-preview-split .placeholder-view { padding: 20px 16px 35px; }
 }
+
+/* Phòng ban: Trưởng phòng / Phó phòng (UnitLeaders). */
+.unit-leaders { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 10px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--lvt-line); }
+.unit-leaders > label { display: grid; gap: 4px; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.unit-leaders select { min-height: 38px; padding: 0 8px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; font-weight: 400; }
+.unit-leaders fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.unit-leaders legend { margin-bottom: 4px; padding: 0; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.unit-deputy-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.unit-deputy-list label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface); color: var(--lvt-ink); font-size: 13px; cursor: pointer; }
+.unit-deputy-list label.is-on { border-color: var(--lvt-teal); background: var(--lvt-success-bg); color: var(--lvt-success-text); font-weight: 700; }
+.unit-deputy-list input { width: 15px; height: 15px; margin: 0; }
+.unit-leaders-empty { margin: 8px 0 0; font-size: 13px; }
+@media (max-width: 760px) { .unit-leaders { grid-template-columns: 1fr; } }

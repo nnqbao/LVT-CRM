@@ -6,10 +6,22 @@
  */
 
 export type BoardingRole = "manager" | "staff";
-export type Diet = "none" | "all_year" | "buddhist" | "catholic";
+/**
+ * Chay Phật giáo split by lunar days (góp ý tập huấn 2026-12-21): "buddhist_1_15" eats chay on lunar
+ * mùng 1 and rằm 15, "buddhist_14_30" on lunar 14 and 30 (a 29-day lunar month has no 30: only 14).
+ * Legacy "buddhist" (before the split) reads as 1-15.
+ */
+export type Diet = "none" | "all_year" | "buddhist_1_15" | "buddhist_14_30" | "catholic" | "buddhist";
 export type MealMenu = "normal" | "buddhist" | "catholic";
 
-export const DIETS: readonly Diet[] = ["none", "all_year", "buddhist", "catholic"];
+export const DIETS: readonly Diet[] = ["none", "all_year", "buddhist_1_15", "buddhist_14_30", "catholic"];
+
+/** Chay Phật giáo lunar days of a diet (empty for other diets). */
+export function buddhistLunarDays(diet: string): number[] {
+  if (diet === "buddhist_1_15" || diet === "buddhist") return [1, 15];
+  if (diet === "buddhist_14_30") return [14, 30];
+  return [];
+}
 export const RELIGIONS = ["buddhist", "catholic"] as const;
 export type Religion = (typeof RELIGIONS)[number];
 
@@ -74,11 +86,13 @@ export function mealMenuOn(
   member: { diet: string; extraChayDates?: string[]; noChayDates?: string[] },
   date: string,
   calendars: { buddhist: Set<string>; catholic: Set<string> },
+  lunarDay?: number,
 ): MealMenu {
   if ((member.noChayDates || []).includes(date)) return "normal";
   if ((member.extraChayDates || []).includes(date)) return member.diet === "catholic" ? "catholic" : "buddhist";
   if (member.diet === "all_year") return "buddhist";
-  if (member.diet === "buddhist" && calendars.buddhist.has(date)) return "buddhist";
+  const lunar = buddhistLunarDays(member.diet);
+  if (lunar.length && lunarDay !== undefined && lunar.includes(lunarDay)) return "buddhist";
   if (member.diet === "catholic" && calendars.catholic.has(date)) return "catholic";
   return "normal";
 }
@@ -162,11 +176,16 @@ export function parseSchoolNote(raw: string): { diet: Diet; allergyNote: string;
   take(/\b(?:bs|bổ sung)\s*(?:từ đầu năm|\d{1,2}\/\d{1,2}\/\d{4})/giu);
   take(/phục sinh/giu);
   if (take(/chay[\s,]*trường/giu)) diet = "all_year";
-  if (take(/chay[\s,]*đạo/giu) && diet === "none") diet = "buddhist";
+  if (take(/chay[\s,]*đạo/giu) && diet === "none") diet = "buddhist_1_15";
   const lunar = /chay((?:[\s,]*\d{1,2})+)/giu;
-  if (take(lunar) && diet === "none") diet = "buddhist";
+  const lunarMatch = text.match(/chay((?:[\s,]*\d{1,2})+)/iu);
+  if (take(lunar) && diet === "none") {
+    // "Chay 14, 30" alone → 14-30; anything with mùng 1 or rằm 15 → 1-15 (the school's majority).
+    const days = (lunarMatch?.[1].match(/\d{1,2}/g) || []).map(Number);
+    diet = !days.includes(1) && !days.includes(15) && (days.includes(14) || days.includes(30)) ? "buddhist_14_30" : "buddhist_1_15";
+  }
   if (take(/(?:^|[\s,])chay(?=[\s,]|$)/giu) && diet === "none") {
-    diet = "buddhist";
+    diet = "buddhist_1_15";
     review = true;
   }
   if (take(/(?:^|[\s,])(?:công giáo|cg)(?=[\s,]|$)/giu) && diet === "none") diet = "catholic";
@@ -201,18 +220,18 @@ export const BOARDING_ATTENDANCE_LOCKED = "BOARDING_ATTENDANCE_LOCKED";
 export const BOARDING_CUTOFF_INVALID = "BOARDING_CUTOFF_INVALID";
 export const BOARDING_MENU_TOO_LONG = "BOARDING_MENU_TOO_LONG";
 
-/** Báo cơm (cancel a meal) — owner rule 9: after the day's cut-off only Quản lý may change it. */
+/**
+ * Báo cơm (chốt ăn / không ăn): only Quản lý bán trú (góp ý tập huấn 2026-12-21, replaces the
+ * 09:00 cut-off for Nghiệp vụ). Nghiệp vụ bán trú only read it ("manager_only").
+ */
 export function mealEditState(
   role: BoardingRole | null,
-  date: string,
-  today: string,
-  nowTime: string,
-  cutoff: string,
-): "open" | "locked" | "past" {
-  if (role === "manager") return "open";
-  if (date < today) return "past";
-  if (date === today && nowTime >= cutoff) return "locked";
-  return "open";
+  _date: string,
+  _today: string,
+  _nowTime: string,
+  _cutoff: string,
+): "open" | "manager_only" {
+  return role === "manager" ? "open" : "manager_only";
 }
 
 /** Điểm danh cuối buổi: never ahead of time; Nghiệp vụ only today, Quản lý also earlier days. */

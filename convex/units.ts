@@ -170,6 +170,35 @@ export const addMember = mutation({
   },
 });
 
+/**
+ * Trưởng phòng (one) and Phó phòng (several) among the unit's current members.
+ * Display only: they grant nothing beyond ordinary membership.
+ */
+export const setLeaders = mutation({
+  args: { unitId: v.id("units"), headUserId: v.optional(v.string()), deputyUserIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const actor = await adminPermissionOrThrow(ctx, "units:write");
+    const unit = await ctx.db.get(args.unitId);
+    if (!unit?.active) throw new Error("INVALID_UNIT");
+    const members = new Set(
+      (await ctx.db.query("unitMembers").withIndex("by_unit", (q) => q.eq("unitId", args.unitId)).collect()).map((row) => String(row.userId)),
+    );
+    const headUserId = args.headUserId?.trim() || undefined;
+    const deputyUserIds = [...new Set(args.deputyUserIds.map((id) => id.trim()).filter(Boolean))].filter((id) => id !== headUserId);
+    if ((headUserId && !members.has(headUserId)) || deputyUserIds.some((id) => !members.has(id)) || deputyUserIds.length > 10) {
+      throw new Error("UNIT_LEADER_INVALID");
+    }
+    const now = Date.now();
+    await ctx.db.patch(args.unitId, { headUserId, deputyUserIds, updatedAt: now });
+    await ctx.db.insert("auditLogs", {
+      actorUserId: actor.user._id,
+      action: "unit.set_leaders",
+      details: JSON.stringify({ unitId: args.unitId, headUserId, deputyUserIds }),
+      at: now,
+    });
+  },
+});
+
 export const removeMember = mutation({
   args: { unitId: v.id("units"), userId: v.id("users") },
   handler: async (ctx, args) => {
@@ -180,6 +209,14 @@ export const removeMember = mutation({
       .collect();
     if (!rows.length) return;
     for (const row of rows) await ctx.db.delete(row._id);
+    // A leader who leaves the unit is no longer its Trưởng / Phó phòng.
+    const unit = await ctx.db.get(args.unitId);
+    if (unit && (unit.headUserId === String(args.userId) || (unit.deputyUserIds || []).includes(String(args.userId)))) {
+      await ctx.db.patch(args.unitId, {
+        headUserId: unit.headUserId === String(args.userId) ? undefined : unit.headUserId,
+        deputyUserIds: (unit.deputyUserIds || []).filter((id) => id !== String(args.userId)),
+      });
+    }
     const user = await ctx.db.get(args.userId);
     const now = Date.now();
     await ctx.db.insert("auditLogs", {

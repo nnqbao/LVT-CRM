@@ -16,14 +16,22 @@ export function AllergyBadge({ note }) {
   );
 }
 
+/**
+ * Góp ý tập huấn 2026-12-21: the list can fold away to keep the screen short, but the red header with
+ * the count stays visible when folded, and every student row keeps its own red badge.
+ */
 export function AllergyBanner({ items, context = '' }) {
   const list = (items || []).filter((item) => item.allergyNote);
   if (!list.length) return null;
   return (
-    <section className="bt-allergy-banner" role="alert" aria-label="Lưu ý dị ứng">
-      <h4>
-        <span aria-hidden="true">⚠</span> LƯU Ý DỊ ỨNG — {list.length} học sinh{context ? ` ${context}` : ''}
-      </h4>
+    <details className="bt-allergy-banner" role="alert" aria-label="Lưu ý dị ứng">
+      <summary>
+        <span className="bt-allergy-chevron" aria-hidden="true">›</span>
+        <h4>
+          <span aria-hidden="true">⚠</span> LƯU Ý DỊ ỨNG — {list.length} học sinh{context ? ` ${context}` : ''}
+        </h4>
+        <small className="bt-allergy-toggle-hint">Bấm để xem / thu gọn</small>
+      </summary>
       <ul>
         {list.map((item, i) => (
           <li key={`${item.fullName}-${i}`}>
@@ -33,6 +41,6 @@ export function AllergyBanner({ items, context = '' }) {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }

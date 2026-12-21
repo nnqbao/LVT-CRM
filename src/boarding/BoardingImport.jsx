@@ -10,8 +10,10 @@ import { AllergyBadge } from './AllergyAlert.jsx';
 const STATUS_LABELS = {
   ok: 'Sẽ thêm',
   added: 'Đã thêm',
+  new: 'Học sinh mới — sẽ tạo và thêm',
+  created: 'Đã tạo và thêm',
   already: 'Đã có trong lớp',
-  not_found: 'Không tìm thấy học sinh',
+  not_found: 'Không đọc được lớp chính (cần dạng 6/1)',
   ambiguous: 'Trùng tên, cần chọn tay',
   duplicate: 'Lặp ở sheet khác',
   other_class: 'Đang ở lớp bán trú khác',
@@ -20,8 +22,9 @@ const PROBLEM = new Set(['not_found', 'ambiguous', 'duplicate', 'other_class']);
 const COMMIT_BATCH = 6;
 
 /**
- * Nhập Excel: the school's own file (one sheet per lớp bán trú). Rows are matched to students
- * already in Lớp học by họ tên + lớp; nobody is created. Preview first, then add in batches.
+ * Nhập Excel: the school's own file (one sheet per lớp bán trú). Rows are matched to students by
+ * họ tên + lớp; a student not found is created with their lớp chính (góp ý tập huấn 2026-12-21:
+ * Lớp học is hidden and Bán trú keeps the list). Preview first, then add in batches.
  */
 export default function BoardingImport({ schoolYearId, onClose }) {
   const importRoster = useMutation(anyApi.boardingMeals.importRoster);
@@ -42,7 +45,7 @@ export default function BoardingImport({ schoolYearId, onClose }) {
       const result = await readBoardingFile(file);
       if (!result.sheets.length) throw new Error('Không thấy sheet nào có dòng tiêu đề “STT | Lớp | Họ và tên”.');
       setParsed(result);
-      setReport(await importRoster({ schoolYearId, sheets: result.sheets, commit: false }));
+      setReport(await importRoster({ schoolYearId, sheets: result.sheets, commit: false, createMissing: true }));
     } catch (err) {
       setParsed(null);
       setError(err instanceof Error && !/\[Request ID/.test(err.message) ? err.message : messageFor(err));
@@ -65,13 +68,14 @@ export default function BoardingImport({ schoolYearId, onClose }) {
           schoolYearId,
           sheets: parsed.sheets,
           commit: true,
+          createMissing: true,
           commitSheets: names.slice(i, i + COMMIT_BATCH),
         });
         created += last.created;
         added += last.added;
       }
       setDone({ created, added });
-      setReport(await importRoster({ schoolYearId, sheets: parsed.sheets, commit: false }));
+      setReport(await importRoster({ schoolYearId, sheets: parsed.sheets, commit: false, createMissing: true }));
     } catch (err) {
       setError(`${messageFor(err)} Đã thêm ${added} học sinh trước khi lỗi; nhập lại file sẽ chỉ thêm phần còn thiếu.`);
     } finally {
@@ -82,7 +86,7 @@ export default function BoardingImport({ schoolYearId, onClose }) {
 
   const all = report ? report.sheets.flatMap((s) => s.rows) : [];
   const count = (status) => all.filter((r) => r.status === status).length;
-  const toAdd = count('ok');
+  const toAdd = count('ok') + count('new');
   const problems = all.filter((r) => PROBLEM.has(r.status)).length;
   const review = all.filter((r) => r.review).length;
 

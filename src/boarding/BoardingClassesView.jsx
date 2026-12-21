@@ -24,7 +24,8 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
   const [openClassId, setOpenClassId] = useState('');
   const [dialog, setDialog] = useState(null); // { kind: 'class' | 'staff' | 'delete' | 'import', item? }
   const [form, setForm] = useState(EMPTY_FORM);
-  const [staffIds, setStaffIds] = useState([]);
+  const [teacherIds, setTeacherIds] = useState([]);
+  const [nannyIds, setNannyIds] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -184,7 +185,8 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
                     type="button"
                     onClick={() => {
                       setError('');
-                      setStaffIds(item.staff.map((s) => s.userId));
+                      setTeacherIds(item.staff.filter((s) => (s.kind || 'teacher') === 'teacher').map((s) => s.userId));
+                      setNannyIds(item.staff.filter((s) => s.kind === 'nanny').map((s) => s.userId));
                       setDialog({ kind: 'staff', item });
                     }}
                   >
@@ -248,32 +250,36 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
           error={error}
           onClose={() => setDialog(null)}
           submitLabel="Lưu phân công"
-          onSubmit={() => run(() => setClassStaff({ classId: dialog.item._id, userIds: staffIds }), 'Đã lưu phân công.')}
+          onSubmit={() => run(() => setClassStaff({ classId: dialog.item._id, teacherIds, nannyIds }), 'Đã lưu phân công.')}
         >
+          {/* Góp ý tập huấn 2026-12-21: bảo mẫu là giáo viên — both groups pick from the same teachers. */}
           {[
-            ['teacher', 'Giáo viên phụ trách bán trú', 'Chưa có thầy cô nào có quyền Nghiệp vụ / Quản lý bán trú (Thiết lập nhóm quyền, dòng Bán trú).'],
-            ['nanny', 'Bảo mẫu bán trú', 'Chưa có tài khoản Bảo mẫu. Tạo ở Thiết lập người dùng, vai trò “Bảo mẫu”.'],
-          ].map(([kind, label, empty]) => {
-            const list = data.staffCandidates.filter((user) => (user.kind || 'teacher') === kind);
+            ['teacher', 'Giáo viên phụ trách bán trú (giống GV chủ nhiệm)'],
+            ['nanny', 'Bảo mẫu bán trú (giống GV bộ môn)'],
+          ].map(([kind, label]) => {
+            const mine = kind === 'teacher' ? teacherIds : nannyIds;
+            const other = kind === 'teacher' ? nannyIds : teacherIds;
+            const setMine = kind === 'teacher' ? setTeacherIds : setNannyIds;
             return (
               <fieldset key={kind} className="bt-field">
-                <legend>{label}</legend>
-                {list.length === 0 ? (
-                  <p className="bt-muted">{empty}</p>
+                <legend>{label} <small>({mine.length} đã chọn)</small></legend>
+                {data.staffCandidates.length === 0 ? (
+                  <p className="bt-muted">Chưa có thầy cô nào có quyền Nghiệp vụ / Quản lý bán trú (Thiết lập nhóm quyền, dòng Bán trú).</p>
                 ) : (
                   <ul className="bt-check-list">
-                    {list.map((user) => (
+                    {data.staffCandidates.map((user) => (
                       <li key={user._id}>
-                        <label>
+                        <label className={other.includes(user._id) ? 'is-disabled' : undefined}>
                           <input
                             type="checkbox"
-                            checked={staffIds.includes(user._id)}
+                            checked={mine.includes(user._id)}
+                            disabled={other.includes(user._id)}
                             onChange={(e) =>
-                              setStaffIds((ids) => (e.target.checked ? [...ids, user._id] : ids.filter((id) => id !== user._id)))
+                              setMine((ids) => (e.target.checked ? [...ids, user._id] : ids.filter((id) => id !== user._id)))
                             }
                           />
                           <span>{user.name}</span>
-                          <small>{user.email}</small>
+                          <small>{other.includes(user._id) ? (kind === 'teacher' ? 'đã chọn làm bảo mẫu lớp này' : 'đã chọn làm GV phụ trách lớp này') : user.email}</small>
                         </label>
                       </li>
                     ))}
@@ -282,7 +288,7 @@ export default function BoardingClassesView({ schoolYearId, onSchoolYearChange }
               </fieldset>
             );
           })}
-          {staffIds.length === 0 ? <p className="bt-muted">Chọn ít nhất một người: giáo viên phụ trách hoặc bảo mẫu.</p> : null}
+          {teacherIds.length + nannyIds.length === 0 ? <p className="bt-muted">Chọn ít nhất một người: giáo viên phụ trách hoặc bảo mẫu.</p> : null}
         </BoardingModal>
       ) : null}
 

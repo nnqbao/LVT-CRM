@@ -8,13 +8,17 @@
  * @module
  */
 
+import type * as ai from "../ai.js";
+import type * as aiPolicy from "../aiPolicy.js";
 import type * as appHandoff from "../appHandoff.js";
 import type * as appHandoffCode from "../appHandoffCode.js";
 import type * as assignmentPolicy from "../assignmentPolicy.js";
+import type * as assistant from "../assistant.js";
 import type * as attendanceImport from "../attendanceImport.js";
 import type * as attendanceImportSheet from "../attendanceImportSheet.js";
 import type * as attendanceImportValidate from "../attendanceImportValidate.js";
 import type * as auth from "../auth.js";
+import type * as autoApprovePolicy from "../autoApprovePolicy.js";
 import type * as boarding from "../boarding.js";
 import type * as boardingEval from "../boardingEval.js";
 import type * as boardingMeals from "../boardingMeals.js";
@@ -27,6 +31,7 @@ import type * as chatInbox from "../chatInbox.js";
 import type * as chatMessagePolicy from "../chatMessagePolicy.js";
 import type * as chatNotifications from "../chatNotifications.js";
 import type * as classOrder from "../classOrder.js";
+import type * as crons from "../crons.js";
 import type * as departments from "../departments.js";
 import type * as designLibrary from "../designLibrary.js";
 import type * as deviceAuth from "../deviceAuth.js";
@@ -71,6 +76,7 @@ import type * as lib from "../lib.js";
 import type * as locations from "../locations.js";
 import type * as loginId from "../loginId.js";
 import type * as loginSecurity from "../loginSecurity.js";
+import type * as lunarCalendar from "../lunarCalendar.js";
 import type * as mail from "../mail.js";
 import type * as mailTransport from "../mailTransport.js";
 import type * as menuAccess from "../menuAccess.js";
@@ -136,13 +142,17 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  ai: typeof ai;
+  aiPolicy: typeof aiPolicy;
   appHandoff: typeof appHandoff;
   appHandoffCode: typeof appHandoffCode;
   assignmentPolicy: typeof assignmentPolicy;
+  assistant: typeof assistant;
   attendanceImport: typeof attendanceImport;
   attendanceImportSheet: typeof attendanceImportSheet;
   attendanceImportValidate: typeof attendanceImportValidate;
   auth: typeof auth;
+  autoApprovePolicy: typeof autoApprovePolicy;
   boarding: typeof boarding;
   boardingEval: typeof boardingEval;
   boardingMeals: typeof boardingMeals;
@@ -155,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   chatMessagePolicy: typeof chatMessagePolicy;
   chatNotifications: typeof chatNotifications;
   classOrder: typeof classOrder;
+  crons: typeof crons;
   departments: typeof departments;
   designLibrary: typeof designLibrary;
   deviceAuth: typeof deviceAuth;
@@ -199,6 +210,7 @@ declare const fullApi: ApiFromModules<{
   locations: typeof locations;
   loginId: typeof loginId;
   loginSecurity: typeof loginSecurity;
+  lunarCalendar: typeof lunarCalendar;
   mail: typeof mail;
   mailTransport: typeof mailTransport;
   menuAccess: typeof menuAccess;

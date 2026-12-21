@@ -75,7 +75,9 @@ test('Bán trú hiện theo dòng Bán trú của nhóm quyền, admin/mod luôn
   assert.equal(isPrimaryMenuVisible('boarding', { menuAccess: null }), false);
   // Other menus keep their own level; chat and work are always open.
   assert.equal(isPrimaryMenuVisible('reports', { menuAccess: { reports: 'hidden' } }), false);
-  assert.equal(isPrimaryMenuVisible('attendance', { menuAccess: { attendance: 'supervisor' } }), true);
+  // Góp ý tập huấn 2026-12-21: Lớp học and Điểm danh are hidden for everyone (another app).
+  assert.equal(isPrimaryMenuVisible('attendance', { menuAccess: { attendance: 'supervisor' } }), false);
+  assert.equal(isPrimaryMenuVisible('homeroom', { canManageOperations: true, menuAccess: { homeroom: 'view_all' } }), false);
   assert.equal(isPrimaryMenuVisible('homeroom', { menuAccess: { homeroom: 'hidden', attendance: 'supervisor' } }), false);
   assert.equal(isPrimaryMenuVisible('chat', { menuAccess: {} }), true);
   assert.equal(isPrimaryMenuVisible('work', { menuAccess: { work: 'hidden' } }), true);

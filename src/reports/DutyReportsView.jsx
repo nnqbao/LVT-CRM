@@ -387,7 +387,8 @@ function DutyReportsViewBody({
   focusToken = null,
   reminderFailed = false,
 } = {}) {
-  const [mode, setMode] = useState('week');
+  // Góp ý tập huấn 2026-12-21: Lịch công tác cá nhân opens as Danh sách.
+  const [mode, setMode] = useState('list');
   const [anchor, setAnchor] = useState(() => new Date());
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -513,6 +514,8 @@ function DutyReportsViewBody({
     && Boolean(data?.isSelectedSelf)
     && mode === 'list'
     && listTab === DUTY_LIST_TAB_UPCOMING;
+  // Cột Nhân sự only for Xem tối cao (duties view_all / admin-mod); everyone else sees their own calendar.
+  const showPeople = data?.visibilityScope === 'all';
   const scheduleSheet = useMemo(
     () => (mode === 'week' || mode === 'month'
       ? buildSharedScheduleRows(mode, toSharedIsoDate(anchor), events)
@@ -567,7 +570,8 @@ function DutyReportsViewBody({
           <p>Đang dựng lịch công tác…</p>
         </div>
       ) : (
-        <div className={`report-workspace ${peopleCollapsed ? 'people-collapsed' : ''}${fullscreen ? ' is-fullscreen' : ''}`}>
+        <div className={`report-workspace ${peopleCollapsed || !showPeople ? 'people-collapsed' : ''}${showPeople ? '' : ' no-people'}${fullscreen ? ' is-fullscreen' : ''}`}>
+          {showPeople ? (
           <aside className="report-people-panel">
             <div className="report-panel-heading">
               <span>Nhân sự</span>
@@ -608,12 +612,14 @@ function DutyReportsViewBody({
               ))}
             </div>
           </aside>
+          ) : null}
 
           <main className="report-calendar-panel">
             <div className="report-calendar-search">
               <DutyListSearch value={search} onChange={setSearch} />
             </div>
             <div className="report-calendar-toolbar">
+              {showPeople ? (
               <button
                 type="button"
                 className="report-panel-toggle"
@@ -625,6 +631,7 @@ function DutyReportsViewBody({
                 <span aria-hidden="true">{peopleCollapsed ? '›' : '‹'}</span>
                 <small>{peopleCollapsed ? 'Nhân sự' : 'Ẩn nhân sự'}</small>
               </button>
+              ) : null}
               <div className="report-calendar-title">
                 <span>Lịch công tác của {data.selectedUserName}</span>
                 <h3>{mode === 'list' ? 'Danh sách' : calendarRange.title}</h3>
@@ -748,6 +755,7 @@ function DutyReportsViewBody({
                 <DutyScheduleTable
                   title={scheduleSheet.range.title}
                   rows={scheduleSheet.rows}
+                  hideParticipants
                   onEditContent={(row) => openDutyEditor(eventFromScheduleRow(row))}
                   onSelectEvent={(row) => {
                     const event = eventFromScheduleRow(row);

@@ -5,7 +5,7 @@ menu: Công việc → Chờ tôi duyệt
 roles: Phó Hiệu trưởng, Hiệu trưởng (4–5 sao)
 keywords: duyet cong viec, cho toi duyet, tra lai, ly do, ban giam hieu, van thu, gui duyet, duyet lai, quan tri vien sua
 ---
-Công việc Văn thư tạo chỉ được giao sau khi mọi người duyệt được chọn bấm **Duyệt**.
+Công việc Văn thư tạo chỉ được giao sau khi mọi người duyệt được chọn bấm **Duyệt**. Nếu đến **18:00** ngày gửi (gửi sau 18:00 thì 18:00 hôm sau) vẫn chưa duyệt xong, hệ thống tự duyệt, ghi **Duyệt tự động bởi hệ thống lúc 18:00** và giao việc cho người nhận.
 
 @video(cv-cong-viec "Ban Giám hiệu duyệt")
 

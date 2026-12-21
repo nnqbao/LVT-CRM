@@ -5,7 +5,7 @@ menu: App điện thoại → Ảnh đại diện → Sinh trắc học
 roles: Mọi người
 keywords: passkey, thiet lap passkey, van tay, face id, touch id, sinh trac hoc, dang nhap nhanh, app, khong can mat khau
 ---
-Trên app **CRM Lê Văn Tám** (Android 3.0.3, iPhone 4.0.3 trở lên), thầy cô bật một lần là các lần sau đăng nhập bằng khuôn mặt, vân tay hoặc mã mở khóa máy, không phải gõ mật khẩu.
+Trên app của trường (Android 3.0.3, iPhone 4.0.3 trở lên; trên máy có thể vẫn hiện tên cũ **CRM Lê Văn Tám**), thầy cô bật một lần là các lần sau đăng nhập bằng khuôn mặt, vân tay hoặc mã mở khóa máy, không phải gõ mật khẩu.
 
 **Thiết lập (làm một lần trên mỗi điện thoại)**
 

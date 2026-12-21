@@ -56,6 +56,13 @@ import { PersonalReminderQueryBoundary } from '../notifications/personalReminder
 import './work.css';
 import { isInApp, sendBlobToApp } from '../lib/appBridge';
 
+/** Việc được giao: Ban giám hiệu / Tổ chuyên môn / Phòng ban (convex/work.ts workSourceOf). */
+const WORK_SOURCE_GROUPS = [
+  ['bgh', 'Việc từ Ban giám hiệu'],
+  ['department', 'Việc từ Tổ chuyên môn'],
+  ['unit', 'Việc từ Phòng ban'],
+];
+
 const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg'];
 
 function workUploadErrorMessage(code) {
@@ -1332,7 +1339,9 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                     <p className="work-document-locked">
                       {document.hasSubmissions
                         ? WORK_HAS_SUBMISSIONS_NOTE
-                        : 'Ban giám hiệu đã duyệt · Không thể sửa hoặc xóa'}
+                        : document.autoApprovedAt
+                          ? 'Duyệt tự động bởi hệ thống lúc 18:00 · Không thể sửa hoặc xóa'
+                          : 'Ban giám hiệu đã duyệt · Không thể sửa hoặc xóa'}
                     </p>
                   )}
                   {document.approvalTotal > 0 && (document.status !== 'approved' || cardOpen) ? (
@@ -1832,7 +1841,14 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
           {isAdminMod ? (
             visibleMyTasks.length === 0 ? <WorkListEmpty tab={listTab} /> : filteredMyTasks.length === 0 ? <WorkListEmpty filtered /> : (
               <div className="duty-modern-list">
-                {filteredMyTasks.map((task) => {
+                {/* Góp ý tập huấn 2026-12-21: three parts by who assigned the work. */}
+                {WORK_SOURCE_GROUPS.map(([source, heading]) => {
+                  const groupTasks = filteredMyTasks.filter((item) => (item.source || 'bgh') === source);
+                  if (!groupTasks.length) return null;
+                  return (
+                <section className="work-source-group" key={source} aria-label={heading}>
+                <h4 className="work-source-heading">{heading} <span>{groupTasks.length}</span></h4>
+                {groupTasks.map((task) => {
                   const cardOpen = String(expanded || '') === String(task._id);
                   return (
                     <article className={`duty-modern-card ${cardOpen ? 'is-open' : ''}`} key={task._id} data-focus-id={task._id} data-document-id={task.documentId}>
@@ -1929,6 +1945,9 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                       ) : null}
                       </PersonalReminderLayout>
                     </article>
+                  );
+                })}
+                </section>
                   );
                 })}
               </div>

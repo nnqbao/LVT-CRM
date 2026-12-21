@@ -21,6 +21,7 @@ Phòng ban khác [tổ chuyên môn](#tl-to-chuyen-mon):
 1. Nhập **Tên phòng ban** [[1]] và **Mã** ngắn [[2]], ví dụ `BGH`, `DU`.
 2. Bấm **+ Thêm phòng ban** [[3]].
 3. Trên thẻ phòng ban, bấm **Thêm user** [[4]], tìm và thêm từng thành viên. Thẻ ghi số thành viên; một người có thể nằm trong nhiều phòng ban.
+4. Chọn **Trưởng phòng** (một người) và tích **Phó phòng** (một hoặc nhiều người) ngay trên thẻ, trong số thành viên của phòng. **Trưởng phòng** giao được công việc cho mọi thành viên khác của phòng ban; **Phó phòng** giao cho thành viên không phải trưởng / phó phòng (không giao cho tài khoản Văn thư, Quản trị hay BGH cấp cao hơn). Việc này hiện ở mục **Việc từ Phòng ban** của người nhận. Gỡ người đó khỏi phòng ban thì chức danh cũng bỏ theo.
 
 ![Thiết lập phòng ban: 1 tên, 2 mã, 3 Thêm phòng ban, 4 Thêm user](tl-phong-ban)
 

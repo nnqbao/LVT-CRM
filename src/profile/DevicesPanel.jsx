@@ -178,7 +178,7 @@ function SignInKeysSection({ now }) {
         </button>
       ) : (
         <p className="devices-hint">
-          Đăng nhập bằng vân tay, Face ID (sinh trắc học) được bật trong app CRM Lê Văn Tám trên điện thoại: mở app, bấm ảnh đại diện
+          Đăng nhập bằng vân tay, Face ID (sinh trắc học) được bật trong app THCS Lê Văn Tám DMS trên điện thoại: mở app, bấm ảnh đại diện
           góc trên → <strong>Sinh trắc học</strong>. Trên trình duyệt web không bật được.
         </p>
       )}

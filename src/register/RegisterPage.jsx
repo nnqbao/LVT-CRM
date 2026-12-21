@@ -10,6 +10,8 @@ import {
   extractRegisterFields,
   openRegisterFile,
   settleRegisterUpload,
+  summarizeRegisterEntry,
+  aiErrorText,
   uploadRegisterFile,
 } from './registerFiles.js';
 import '../work/work.css';
@@ -90,7 +92,7 @@ async function exportRegisterExcel(direction, year, rows) {
   XLSXS.writeFile(book, `so_van_ban_${inBook ? 'den' : 'di'}_${year}.xlsx`);
 }
 
-function EntryDialog({ direction, nextSeq, entry, onClose, onSaved }) {
+function EntryDialog({ direction, nextSeq, entry, onClose, onSaved, onSummarize = null }) {
   const { fetchAccessToken } = useConvexAuth();
   const create = useMutation(anyApi.officeRegister.create);
   const update = useMutation(anyApi.officeRegister.update);
@@ -162,6 +164,7 @@ function EntryDialog({ direction, nextSeq, entry, onClose, onSaved }) {
     setError('');
     let uploaded = null;
     let committed = false;
+    let savedId = '';
     try {
       if (file && canAttach) uploaded = await uploadRegisterFile(fetchAccessToken, file);
       const payload = {
@@ -189,6 +192,7 @@ function EntryDialog({ direction, nextSeq, entry, onClose, onSaved }) {
       };
       const result = entry ? await update({ entryId: entry._id, direction, ...payload }) : await create({ direction, ...payload });
       committed = true;
+      savedId = entry ? entry._id : result.entryId;
       onSaved(entry ? 'Đã lưu thay đổi.' : `Đã vào sổ: số ${result.seq}/${result.year}.`);
     } catch (err) {
       setError(messageFor(err));
@@ -196,6 +200,8 @@ function EntryDialog({ direction, nextSeq, entry, onClose, onSaved }) {
       if (uploaded) await settleRegisterUpload(fetchAccessToken, uploaded.cleanupToken, committed);
       setBusy(false);
     }
+    // Tóm tắt AI (góp ý tập huấn 2026-12-21): once the new file is kept, summarize it in the background.
+    if (committed && uploaded && savedId) onSummarize?.(savedId);
   };
 
   const mark = (key) => (found.includes(key) ? ' rg-found' : '');
@@ -292,7 +298,129 @@ function EntryDialog({ direction, nextSeq, entry, onClose, onSaved }) {
 /**
  * Sổ văn bản đến / đi. Văn thư (admin/mod) write; Ban giám hiệu read. convex/officeRegister.ts enforces it.
  */
-export default function RegisterPage() {
+/** Một nhóm chọn trong hộp Chia sẻ: ô tìm + danh sách tích chọn. */
+function SharePicker({ title, items, selected, onToggle }) {
+  const [q, setQ] = useState('');
+  const shown = items.filter((item) => !q.trim() || fold(item.name).includes(fold(q.trim())));
+  return (
+    <fieldset className="rg-share-group">
+      <legend>{title} <small>({selected.size} đã chọn)</small></legend>
+      {items.length > 8 ? <input type="search" className="rg-search" placeholder="Tìm…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Tìm ${title}`} /> : null}
+      <div className="rg-share-list">
+        {shown.map((item) => (
+          <label key={item._id} className={selected.has(item._id) ? 'is-on' : undefined}>
+            <input type="checkbox" checked={selected.has(item._id)} onChange={() => onToggle(item._id)} />
+            {item.name}
+          </label>
+        ))}
+        {!shown.length ? <span className="rg-muted">Không có kết quả.</span> : null}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Văn thư chia sẻ một văn bản cho cá nhân, Tổ chuyên môn, Phòng ban (góp ý tập huấn 2026-12-21). */
+function ShareDialog({ entry, onClose, onSaved }) {
+  const info = useQuery(anyApi.officeRegister.shareInfo, { entryId: entry._id });
+  const setShares = useMutation(anyApi.officeRegister.setShares);
+  const [picked, setPicked] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const current = picked || (info ? { user: new Set(info.userIds), department: new Set(info.departmentIds), unit: new Set(info.unitIds) } : null);
+  const toggle = (type, id) => {
+    const next = { user: new Set(current.user), department: new Set(current.department), unit: new Set(current.unit) };
+    if (next[type].has(id)) next[type].delete(id);
+    else next[type].add(id);
+    setPicked(next);
+  };
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await setShares({ entryId: entry._id, userIds: [...current.user], departmentIds: [...current.department], unitIds: [...current.unit] });
+      const total = current.user.size + current.department.size + current.unit.size;
+      onSaved(total ? `Đã chia sẻ văn bản số ${entry.seq}.` : `Đã thôi chia sẻ văn bản số ${entry.seq}.`);
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="work-modal-backdrop rg-modal-backdrop" role="presentation" onClick={busy ? undefined : onClose}>
+      <section className="work-modal rg-modal" role="dialog" aria-modal="true" aria-labelledby="rg-share-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="rg-share-title">Chia sẻ văn bản số {entry.seq}/{entry.year}</h3>
+        <p className="work-modal-context">Người được chia sẻ (trực tiếp, qua Tổ chuyên môn hoặc Phòng ban) xem được văn bản và tệp đính kèm ở mục Sổ văn bản → Văn bản được chia sẻ.</p>
+        {!current ? (
+          <p className="rg-muted">Đang tải…</p>
+        ) : (
+          <div className="rg-share">
+            <SharePicker title="Cá nhân" items={info.users} selected={current.user} onToggle={(id) => toggle('user', id)} />
+            <SharePicker title="Tổ chuyên môn" items={info.departments} selected={current.department} onToggle={(id) => toggle('department', id)} />
+            <SharePicker title="Phòng ban" items={info.units} selected={current.unit} onToggle={(id) => toggle('unit', id)} />
+          </div>
+        )}
+        {error ? <p className="rg-error" role="alert">{error}</p> : null}
+        <div className="work-modal-actions">
+          <button type="button" className="work-ghost-button" onClick={onClose} disabled={busy}>Hủy</button>
+          <button type="button" className="work-primary-button" onClick={() => void save()} disabled={busy || !current}>{busy ? 'Đang lưu…' : 'Lưu chia sẻ'}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Người được chia sẻ (không thuộc Văn thư / BGH): chỉ thấy các văn bản được chia sẻ với mình. */
+function SharedRegisterList() {
+  const { fetchAccessToken } = useConvexAuth();
+  const rows = useQuery(anyApi.officeRegister.sharedWithMe, {});
+  const [toast, setToast] = useState('');
+  if (rows === undefined) return <p className="rg-muted">Đang tải văn bản được chia sẻ…</p>;
+  return (
+    <div className="rg-page">
+      <div className="rg-toolbar">
+        <div>
+          <h3>Văn bản được chia sẻ với tôi</h3>
+          <p className="rg-muted">{rows.length} văn bản Văn thư đã chia sẻ cho bạn, Tổ chuyên môn hoặc Phòng ban của bạn.</p>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <div className="rg-empty">Chưa có văn bản nào được chia sẻ với bạn.</div>
+      ) : (
+        <div className="rg-table-wrap">
+          <table className="rg-table">
+            <thead>
+              <tr><th>Sổ</th><th>Ngày</th><th>Số, ký hiệu</th><th>Tên loại và trích yếu</th><th>Người ký</th><th aria-label="Thao tác" /></tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row._id}>
+                  <td data-label="Sổ">{row.direction === 'in' ? 'Đến' : 'Đi'} · <b>{row.seq}</b></td>
+                  <td data-label="Ngày">{dmy(row.registerDate)}</td>
+                  <td data-label="Số, ký hiệu">{row.numberCode}</td>
+                  <td data-label="Trích yếu" className="rg-summary">{row.docTypeName ? <span className="rg-type">{row.docTypeName}</span> : null}{row.summary}{row.aiSummary ? <p className="rg-ai-summary"><b>Tóm tắt AI</b> {row.aiSummary}</p> : null}</td>
+                  <td data-label="Người ký">{row.signer}{row.signerTitle ? <small>{row.signerTitle}</small> : null}</td>
+                  <td className="rg-actions">
+                    {row.hasFile ? (
+                      <button type="button" onClick={() => { void openRegisterFile(fetchAccessToken, row._id, row.fileName).catch(() => { setToast('Không mở được tệp. Vui lòng thử lại.'); window.setTimeout(() => setToast(''), 3500); }); }}>Xem tệp</button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {toast ? <div className="rg-toast" role="status">{toast}</div> : null}
+    </div>
+  );
+}
+
+export default function RegisterPage({ sharedOnly = false }) {
+  return sharedOnly ? <SharedRegisterList /> : <RegisterBooks />;
+}
+
+function RegisterBooks() {
   const { fetchAccessToken } = useConvexAuth();
   const [direction, setDirection] = useState('in');
   const [year, setYear] = useState(new Date().getFullYear());
@@ -304,6 +432,19 @@ export default function RegisterPage() {
   const setPublic = useMutation(anyApi.officeRegister.setPublic);
   const remove = useMutation(anyApi.officeRegister.remove);
   const opening = useRef(false);
+  const [summarizing, setSummarizing] = useState({});
+  const summarize = async (entryId) => {
+    setSummarizing((prev) => ({ ...prev, [entryId]: true }));
+    flash('Đang tạo tóm tắt AI…');
+    try {
+      await summarizeRegisterEntry(fetchAccessToken, entryId);
+      flash('Đã tạo tóm tắt AI.');
+    } catch (err) {
+      flash(aiErrorText(err));
+    } finally {
+      setSummarizing((prev) => ({ ...prev, [entryId]: false }));
+    }
+  };
 
   const rows = useMemo(() => {
     const q = fold(search.trim());
@@ -403,6 +544,8 @@ export default function RegisterPage() {
                     {row.docTypeName ? <span className="rg-type">{row.docTypeName}</span> : null}
                     {row.summary}
                     {row.isPublic ? <span className="rg-public">Công khai</span> : null}
+                    {row.shareCount ? <span className="rg-shared">Đã chia sẻ ({row.shareCount})</span> : null}
+                    {row.aiSummary ? <p className="rg-ai-summary"><b>Tóm tắt AI</b> {row.aiSummary}</p> : null}
                   </td>
                   <td data-label="Người ký">{row.signer}{row.signerTitle ? <small>{row.signerTitle}</small> : null}</td>
                   <td data-label={inBook ? 'Người nhận' : 'Nơi nhận'}>{row.recipient}</td>
@@ -414,6 +557,12 @@ export default function RegisterPage() {
                         <button type="button" onClick={() => act(() => setPublic({ entryId: row._id, isPublic: !row.isPublic }), row.isPublic ? 'Đã thôi công khai.' : 'Đã công khai: văn bản hiện trong Hồ sơ công khai.')}>
                           {row.isPublic ? 'Thôi công khai' : 'Công khai'}
                         </button>
+                        <button type="button" onClick={() => setDialog({ kind: 'share', entry: row })}>Chia sẻ</button>
+                        {row.hasFile ? (
+                          <button type="button" disabled={Boolean(summarizing[row._id])} onClick={() => { void summarize(row._id); }}>
+                            {summarizing[row._id] ? 'Đang tóm tắt…' : row.aiSummary ? 'Tóm tắt lại' : 'Tóm tắt AI'}
+                          </button>
+                        ) : null}
                         <button type="button" className="rg-danger" onClick={() => setDialog({ kind: 'delete', entry: row })}>Xóa</button>
                       </>
                     ) : null}
@@ -432,7 +581,11 @@ export default function RegisterPage() {
           entry={dialog.entry}
           onClose={() => setDialog(null)}
           onSaved={(text) => { setDialog(null); flash(text); }}
+          onSummarize={(entryId) => { void summarize(entryId); }}
         />
+      ) : null}
+      {dialog?.kind === 'share' ? (
+        <ShareDialog entry={dialog.entry} onClose={() => setDialog(null)} onSaved={(text) => { setDialog(null); flash(text); }} />
       ) : null}
       {dialog?.kind === 'delete' ? (
         <ConfirmActionModal

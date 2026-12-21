@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useMutation, useQuery } from 'convex/react';
+import { useConvex, useQuery } from 'convex/react';
+import { exportMonthReport } from './boardingMonthExcel.js';
 import { anyApi } from 'convex/server';
 import * as XLSX from 'xlsx';
 import { messageFor } from '../lib/appErrorMessage';
@@ -14,7 +15,7 @@ function exportDayList(data) {
     [`⚠ LƯU Ý DỊ ỨNG NGÀY ${formatVnDate(data.date)} — ${allergies.length} học sinh`],
     [],
     ['STT', 'Họ và tên', 'Lớp', 'Lớp bán trú', 'Phòng', 'Suất hôm nay', 'KHÔNG ĐƯỢC ĂN / DỊ ỨNG'],
-    ...allergies.map((r, i) => [i + 1, r.fullName, r.mainClass, r.className, r.room, MENU_LABELS[r.menu], r.allergyNote]),
+    ...allergies.map((r, i) => [i + 1, r.fullName, r.mainClass, r.classLabel || r.className, r.room, MENU_LABELS[r.menu], r.allergyNote]),
   ];
   const summary = [
     [`TỔNG HỢP SUẤT ĂN BÁN TRÚ NGÀY ${formatVnDate(data.date)}`],
@@ -22,15 +23,16 @@ function exportDayList(data) {
       ? [`Thực đơn — Bình thường: ${data.menu.normal || '—'} | Chay Phật giáo: ${data.menu.buddhist || '—'} | Chay Công giáo: ${data.menu.catholic || '—'} | Tráng miệng: ${data.menu.dessert || '—'}`]
       : ['Chưa có thực đơn'],
     [],
-    ['Lớp bán trú', 'Phòng', 'Phụ trách', 'Sĩ số', 'Báo nghỉ', 'Tổng suất', 'Bình thường', 'Chay Phật giáo', 'Chay Công giáo', 'Vắng cuối buổi', 'Đã điểm danh'],
-    ...data.byClass.map((c) => [c.className, c.room, c.staff.join(', '), c.members, c.cancelled, c.total, c.normal, c.buddhist, c.catholic, c.absent, c.attendanceTaken ? 'Có' : 'Chưa']),
-    ['Toàn trường', '', '', data.totals.members, data.totals.cancelled, data.totals.total, data.totals.normal, data.totals.buddhist, data.totals.catholic, data.totals.absent, ''],
+    // Góp ý tập huấn 2026-12-21: no Phụ trách column; Lớp bán trú = họ tên giáo viên phụ trách.
+    ['Lớp bán trú', 'Phòng', 'Sĩ số', 'Báo nghỉ', 'Tổng suất', 'Bình thường', 'Chay Phật giáo', 'Chay Công giáo', 'Vắng cuối buổi', 'Đã điểm danh'],
+    ...data.byClass.map((c) => [c.classLabel || c.className, c.room, c.members, c.cancelled, c.total, c.normal, c.buddhist, c.catholic, c.absent, c.attendanceTaken ? 'Có' : 'Chưa']),
+    ['Toàn trường', '', data.totals.members, data.totals.cancelled, data.totals.total, data.totals.normal, data.totals.buddhist, data.totals.catholic, data.totals.absent, ''],
     [],
     [`Học sinh có lưu ý dị ứng (đang ăn): ${allergies.length} — xem sheet LUU Y DI UNG`],
   ];
   const header = ['STT', 'Lớp bán trú', 'Phòng', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Lớp', 'Chế độ ăn', 'Suất hôm nay', 'Báo nghỉ', 'Vắng cuối buổi', 'Lưu ý dị ứng'];
   const rows = data.rows.map((r, i) => [
-    i + 1, r.className, r.room, r.fullName, formatVnDate(r.dateOfBirth), r.gender, r.mainClass,
+    i + 1, r.classLabel || r.className, r.room, r.fullName, formatVnDate(r.dateOfBirth), r.gender, r.mainClass,
     DIET_LABELS[r.diet], r.cancelled ? '—' : MENU_LABELS[r.menu], r.cancelled ? 'Nghỉ' : '', r.absent ? 'Vắng' : '', r.allergyNote,
   ]);
   const book = XLSX.utils.book_new();
@@ -51,10 +53,25 @@ function exportDayList(data) {
 export default function BoardingDayList() {
   const [date, setDate] = useState(todayVn());
   const data = useQuery(anyApi.boardingMeals.dayList, { date });
-  const setCutoff = useMutation(anyApi.boardingMeals.setMealCutoff);
-  const [cutoffDraft, setCutoffDraft] = useState('');
-  const [message, setMessage] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const convex = useConvex();
+  const [month, setMonth] = useState(todayVn().slice(0, 7));
+  const [monthBusy, setMonthBusy] = useState(false);
+  const [monthError, setMonthError] = useState('');
+  // Excel theo tháng (góp ý tập huấn 2026-12-21): fetched once on click, not kept subscribed.
+  const exportMonth = async () => {
+    setMonthBusy(true);
+    setMonthError('');
+    try {
+      const report = await convex.query(anyApi.boardingMeals.monthReport, { month });
+      if (!report.rows.length) setMonthError('Tháng này chưa có học sinh bán trú.');
+      else exportMonthReport(report);
+    } catch (err) {
+      setMonthError(messageFor(err));
+    } finally {
+      setMonthBusy(false);
+    }
+  };
 
   return (
     <div className="bt-section">
@@ -63,7 +80,7 @@ export default function BoardingDayList() {
           <h3>Báo cơm &amp; tổng hợp cho bếp</h3>
           <p className="bt-muted">
             Tổng suất = học sinh bán trú trừ các em đã báo nghỉ.
-            {data ? ` Giờ chốt báo cơm: ${data.cutoff}${data.locked ? ' — đã chốt.' : '.'}` : ''}
+            {' Chỉ Quản lý bán trú chốt ăn / không ăn.'}
           </p>
         </div>
         <div className="bt-toolbar-actions">
@@ -72,10 +89,18 @@ export default function BoardingDayList() {
             <input type="date" value={date} onChange={(e) => setDate(e.target.value || todayVn())} />
           </label>
           <button type="button" className="bt-primary" disabled={!data || !data.rows.length} onClick={() => exportDayList(data)}>
-            Xuất Excel
+            Xuất Excel ngày
+          </button>
+          <label className="bt-inline-field">
+            Tháng
+            <input type="month" value={month} onChange={(e) => setMonth(e.target.value || todayVn().slice(0, 7))} />
+          </label>
+          <button type="button" className="bt-secondary" disabled={monthBusy} onClick={() => { void exportMonth(); }}>
+            {monthBusy ? 'Đang xuất…' : 'Xuất Excel tháng'}
           </button>
         </div>
       </div>
+      {monthError ? <p className="bt-error" role="alert">{monthError}</p> : null}
       {data === undefined ? (
         <p className="bt-muted">Đang tải…</p>
       ) : (
@@ -163,32 +188,6 @@ export default function BoardingDayList() {
             </div>
           ) : null}
 
-          {data.canManage ? (
-            <section className="bt-panel bt-cutoff">
-              <h4>Giờ chốt báo cơm</h4>
-              <p className="bt-muted">Sau giờ này, chỉ Quản lý bán trú sửa được báo cơm của ngày hôm đó.</p>
-              <div className="bt-inline-row">
-                <input type="time" aria-label="Giờ chốt" value={cutoffDraft || data.cutoff} onChange={(e) => setCutoffDraft(e.target.value)} />
-                <button
-                  type="button"
-                  className="bt-secondary"
-                  disabled={!cutoffDraft || cutoffDraft === data.cutoff}
-                  onClick={async () => {
-                    try {
-                      await setCutoff({ time: cutoffDraft });
-                      setMessage(`Đã đổi giờ chốt thành ${cutoffDraft}.`);
-                      setCutoffDraft('');
-                    } catch (err) {
-                      setMessage(messageFor(err));
-                    }
-                  }}
-                >
-                  Lưu giờ chốt
-                </button>
-              </div>
-              {message ? <p className="bt-muted" role="status">{message}</p> : null}
-            </section>
-          ) : null}
         </>
       )}
     </div>

@@ -61,6 +61,13 @@ export function WorkApprovalProgress({ document }) {
           </span>
         ))}
       </div>
+      {document.autoApprovedAt ? (
+        <p className="work-approval-auto">
+          <strong>Duyệt tự động bởi hệ thống lúc 18:00</strong> ({new Date(document.autoApprovedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}) vì Ban giám hiệu chưa duyệt.
+        </p>
+      ) : document.status === 'pending' ? (
+        <p className="work-approval-auto">Chưa duyệt trước 18:00 thì hệ thống tự duyệt.</p>
+      ) : null}
       {document.status === 'rejected' && document.returnReason ? (
         <p className="work-approval-reason">
           <strong>Lý do trả lại:</strong> {document.returnReason}

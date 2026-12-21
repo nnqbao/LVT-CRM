@@ -76,3 +76,46 @@
   .rg-actions button { width: auto; margin: 0; }
   .rg-table td[data-label]::before { content: attr(data-label) ": "; color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
 }
+
+/* Chia sẻ văn bản (góp ý tập huấn 2026-12-21). */
+.rg-shared { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-info-bg); color: var(--lvt-blue); font-size: 13px; font-weight: 700; }
+.rg-share { display: grid; gap: 12px; max-height: min(60vh, 560px); overflow-y: auto; }
+.rg-share-group { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; }
+.rg-share-group legend { padding: 0 4px; color: var(--lvt-navy); font-size: 15px; font-weight: 700; }
+.rg-share-group legend small { color: var(--lvt-muted); font-weight: 400; }
+.rg-share-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; }
+.rg-share-list label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface); color: var(--lvt-ink); font-size: 13px; cursor: pointer; }
+.rg-share-list label.is-on { border-color: var(--lvt-teal); background: var(--lvt-success-bg); color: var(--lvt-success-text); font-weight: 700; }
+.rg-share-list input { width: 15px; height: 15px; margin: 0; }
+
+/* Hồ sơ công khai: quản lý tab (góp ý tập huấn 2026-12-21). */
+.rc-cat-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.rc-cat-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rc-cat-list input, .rc-cat-new input { flex: 1 1 220px; min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; }
+.rc-cat-new { display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-secondary.rg-danger { color: var(--lvt-danger-text); }
+/* Tóm tắt AI (góp ý tập huấn 2026-12-21). */
+.rg-ai-summary { margin: 6px 0 0; padding: 6px 8px; border-left: 3px solid var(--lvt-teal); border-radius: 6px; background: var(--lvt-success-bg); color: var(--lvt-ink-soft); font-size: 13px; line-height: 1.5; }
+.rg-ai-summary b { margin-right: 4px; color: var(--lvt-teal-text); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+
+/* Thiết lập AI. */
+.ai-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.ai-card { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+.ai-card span { color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+.ai-card strong { color: var(--lvt-navy); font-size: 22px; }
+.ai-card strong.is-ok { color: var(--lvt-success-text); font-size: 18px; }
+.ai-card strong.is-bad { color: var(--lvt-danger-text); font-size: 18px; }
+.ai-card small { color: var(--lvt-muted); font-size: 12px; }
+.ai-meter { height: 8px; border-radius: 999px; background: var(--lvt-surface-muted); overflow: hidden; }
+.ai-meter i { display: block; height: 100%; background: var(--lvt-teal); }
+.ai-meter i.is-warn { background: var(--lvt-gold); }
+.ai-meter i.is-full { background: var(--lvt-danger-text); }
+.ai-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-surface); }
+.ai-form label { display: grid; gap: 4px; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.ai-form select, .ai-form input { min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-paper); color: var(--lvt-ink); font: inherit; font-size: 14px; font-weight: 400; }
+.ai-heading { margin: 8px 0 0; color: var(--lvt-navy); font-size: 17px; }
+.rc-pick-list { display: grid; gap: 4px; max-height: min(50vh, 420px); margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.rc-pick-list label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.rc-pick-list label:hover { background: var(--lvt-surface-muted); }
+.rc-pick-list small { display: block; color: var(--lvt-muted); font-size: 12px; }
+.rc-pick-list input { width: 16px; height: 16px; margin-top: 3px; }

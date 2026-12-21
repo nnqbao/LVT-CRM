@@ -73,6 +73,12 @@ const NAV_ICONS = {
       <path d="M12 16.6h.01" />
     </NavGlyph>
   ),
+  'ai-settings': () => (
+    <NavGlyph>
+      <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" />
+      <path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />
+    </NavGlyph>
+  ),
   records: () => (
     <NavGlyph>
       <circle cx="12" cy="9.5" r="4.2" />

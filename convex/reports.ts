@@ -22,7 +22,7 @@ import {
   workDocumentScopeAssignments,
 } from "./moderatorScope";
 import { dutyTiming, requireDutiesAccess } from "./duties";
-import { canReviewerEditDuty, dutyHasPendingChange, isDutyWeekReviewer, projectPublicDuty } from "./dutyApproval";
+import { canReviewerEditDuty, dutyHasPendingChange, isDutyWeekReviewer, isTeamDuty, projectPublicDuty } from "./dutyApproval";
 import {
   dutyListDateWindow,
   dutyScheduleRevision,
@@ -770,6 +770,29 @@ export const workCalendar = query({
           });
         }
       }
+    }
+
+    // Báo cáo công việc/công tác (góp ý tập huấn 2026-12-21): the person's công tác in the same calendar,
+    // approved copies only (what teachers see). Team (tổ) duties only for viewers who could see them.
+    const duties = await loadPublicDutiesOverlapping(ctx, startDate, endDate);
+    const seesTeamDuties =
+      canViewAll || String(actor._id) === String(selectedUser._id) || (Boolean(actor.departmentId) && String(actor.departmentId) === String(selectedUser.departmentId || ""));
+    for (const duty of duties as any[]) {
+      if (!userIsParticipant(selectedUser as any, duty)) continue;
+      if (isTeamDuty(duty) && !seesTeamDuties) continue;
+      const timing = duty.allDay ? "Cả ngày" : [duty.startTime, duty.endTime].filter(Boolean).join(" – ");
+      events.push({
+        _id: `duty:${String(duty._id)}`,
+        content: dutyListTitle(duty) || "Công tác",
+        startDate: duty.startDate,
+        endDate: duty.endDate || duty.startDate,
+        deadline: duty.startDate,
+        status: "duty",
+        kind: "duty",
+        kindLabel: isTeamDuty(duty) ? "Công tác của tổ" : "Công tác",
+        departmentName: dutyLocationLabel(duty, []) || duty.locationText || "",
+        documentName: timing,
+      });
     }
 
     events.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.content.localeCompare(b.content, "vi"));

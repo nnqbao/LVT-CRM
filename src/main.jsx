@@ -88,6 +88,8 @@ import './profile/devices.css';
 import './settings/displaySettings.css';
 import './notifications/notifications.css';
 import { navIconFor } from './navIcons';
+import AiSettingsPage from './ai/AiSettingsPage';
+import AssistantWidget from './assistant/AssistantWidget';
 import ChatHub from './chat/ChatHub';
 import {
   appSignOutRequested,
@@ -214,8 +216,8 @@ function AppShell({ session }) {
     return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + feedbackBell.unreadCount };
   }, [baseNotificationFeed, feedbackBell]);
   const visiblePrimaryMenus = useMemo(
-    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), canReadRecords: Boolean(session.canReadRecords) })),
-    [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.canReadRecords],
+    () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), hasSharedRegister: Boolean(session.hasSharedRegister), canReadRecords: Boolean(session.canReadRecords), canSeeAiSettings: Boolean(session.canSeeAiSettings) })),
+    [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.hasSharedRegister, session.canReadRecords, session.canSeeAiSettings],
   );
   const canUseChat = visiblePrimaryMenus.some(([id]) => id === 'chat');
   const canSeeBoarding = visiblePrimaryMenus.some(([id]) => id === 'boarding');
@@ -335,7 +337,7 @@ function AppShell({ session }) {
       return 'Lịch công tác';
     }
     const all = [...PRIMARY_MENUS, ...SYSTEM_MANAGEMENT_MENUS, ...SUPREME_SETTINGS];
-    return all.find(([id]) => id === active)?.[1] || 'CRM Lê Văn Tám';
+    return all.find(([id]) => id === active)?.[1] || 'THCS Lê Văn Tám DMS';
   }, [active, dutyRoute.view]);
 
   const choose = (id, { replace = false } = {}) => {
@@ -472,7 +474,7 @@ function AppShell({ session }) {
               <br />
               Lê Văn Tám
             </strong>
-            <span>CRM nội bộ</span>
+            <span>Hệ thống quản lý số</span>
           </div>
         </div>
         <nav className="shell-nav" aria-label="Điều hướng CRM">
@@ -553,7 +555,7 @@ function AppShell({ session }) {
             ☰
           </button>
           <div className="shell-title">
-            <p className="eyebrow">CRM Lê Văn Tám</p>
+            <p className="eyebrow">THCS Lê Văn Tám DMS</p>
             <div className="shell-title-row">
               <h1>{title}</h1>
               <PageHelpButton menuId={active} />
@@ -651,8 +653,10 @@ function AppShell({ session }) {
           <StaffFaultsView focusTarget={activeFocusTarget} />
         ) : active === 'reports' ? (
           reportSection === 'boarding' && canSeeBoarding ? <BoardingReportsView /> : <WorkReportsView />
-        ) : active === 'register' && session.canReadRegister ? (
-          <RegisterPage />
+        ) : active === 'register' && (session.canReadRegister || session.hasSharedRegister) ? (
+          <RegisterPage sharedOnly={!session.canReadRegister} />
+        ) : active === 'ai-settings' && session.canSeeAiSettings ? (
+          <AiSettingsPage />
         ) : active === 'records' && session.canReadRecords ? (
           <RecordsPage />
         ) : active === 'feedback' && session.canSeeFeedback ? (
@@ -677,6 +681,8 @@ function AppShell({ session }) {
           />
         )}
       </main>
+      {/* Trợ lý (góp ý tập huấn 2026-12-21): rule-based, never AI. */}
+      <AssistantWidget />
     </div>
     </ChatAutoOpenProvider>
     </OwnAvatarProvider>
@@ -781,7 +787,7 @@ function ReportSubmenu({ active, onChoose, showBoarding = true }) {
   return (
     <div className="report-submenu" aria-label="Loại báo cáo">
       <button type="button" className={active === 'work' ? 'active' : ''} onClick={() => onChoose('work')}>
-        <span className="nav-icon">{navIconFor('work')}</span> Công việc
+        <span className="nav-icon">{navIconFor('work')}</span> Công việc/công tác
       </button>
       {showBoarding ? (
         <button type="button" className={active === 'boarding' ? 'active' : ''} onClick={() => onChoose('boarding')}>
@@ -1411,7 +1417,8 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
             }));
           }}
         >
-          {systemRoles.map((role) => (
+          {/* Bảo mẫu is no longer assigned (góp ý tập huấn 2026-12-21); a legacy account still shows its role. */}
+          {[...systemRoles.filter((role) => role.key !== 'nanny'), ...(form.role === 'nanny' ? [{ key: 'nanny', name: 'Bảo mẫu (vai trò cũ)' }] : [])].map((role) => (
             <option key={role.key} value={role.key}>
               {role.name}
             </option>
@@ -2162,6 +2169,45 @@ function DepartmentManagement() {
   );
 }
 
+/** Trưởng phòng (một người) và Phó phòng (nhiều người), chọn trong thành viên của phòng ban. */
+function UnitLeaders({ unit, members, pending, onSave }) {
+  const head = String(unit.headUserId || '');
+  const deputies = (unit.deputyUserIds || []).map(String);
+  if (!members.length) return <p className="muted unit-leaders-empty">Thêm thành viên trước để chọn trưởng / phó phòng.</p>;
+  const sorted = [...members].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
+  return (
+    <div className="unit-leaders">
+      <label>
+        Trưởng phòng
+        <select value={head} disabled={Boolean(pending)} onChange={(e) => onSave(e.target.value, deputies.filter((id) => id !== e.target.value))}>
+          <option value="">Chưa chọn</option>
+          {sorted.map((u) => <option key={u._id} value={String(u._id)}>{u.name || u.email}</option>)}
+        </select>
+      </label>
+      <fieldset>
+        <legend>Phó phòng</legend>
+        <div className="unit-deputy-list">
+          {sorted.filter((u) => String(u._id) !== head).map((u) => {
+            const id = String(u._id);
+            const on = deputies.includes(id);
+            return (
+              <label key={id} className={on ? 'is-on' : undefined}>
+                <input
+                  type="checkbox"
+                  checked={on}
+                  disabled={Boolean(pending)}
+                  onChange={() => onSave(head, on ? deputies.filter((x) => x !== id) : [...deputies, id])}
+                />
+                {u.name || u.email}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
 function UnitManagement() {
   const data = useQuery(anyApi.units.list);
   const create = useMutation(anyApi.units.create);
@@ -2169,6 +2215,7 @@ function UnitManagement() {
   const remove = useMutation(anyApi.units.remove);
   const addMember = useMutation(anyApi.units.addMember);
   const removeMember = useMutation(anyApi.units.removeMember);
+  const setLeaders = useMutation(anyApi.units.setLeaders);
   const [form, setForm] = useState({ name: '', code: '' });
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState(null);
@@ -2266,6 +2313,13 @@ function UnitManagement() {
                   </button>
                 </div>
               </div>
+              <UnitLeaders
+                unit={item}
+                members={users.filter((u) => memberIds.has(String(u._id)))}
+                pending={pending}
+                onSave={(headUserId, deputyUserIds) =>
+                  run(`leaders-${item._id}`, () => setLeaders({ unitId: item._id, headUserId: headUserId || undefined, deputyUserIds }), 'Đã cập nhật trưởng / phó phòng.')}
+              />
               {expanded === item._id && (
                 <AssignUserPanel
                   users={users}
@@ -2769,7 +2823,7 @@ function AccessDeniedView({ message }) {
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <p className="eyebrow">CRM Lê Văn Tám</p>
+        <p className="eyebrow">THCS Lê Văn Tám DMS</p>
         <h1>Chưa thể truy cập</h1>
         <p>{message}</p>
         <button
@@ -2840,7 +2894,7 @@ function SignedOutView() {
     <main className="auth-page">
       <div className="auth-card">
         <img src="/assets/logo-thcs-le-van-tam.png" alt="Logo Trường THCS Lê Văn Tám" />
-        <p className="eyebrow">CRM Lê Văn Tám</p>
+        <p className="eyebrow">THCS Lê Văn Tám DMS</p>
         {mode === 'signIn' ? (
           <>
             <h1>Đăng nhập không gian nội bộ</h1>
@@ -2919,7 +2973,7 @@ function MissingKeyView() {
     <main className="auth-page">
       <div className="auth-card setup-card">
         <img src="/assets/logo-thcs-le-van-tam.png" alt="Logo Trường THCS Lê Văn Tám" />
-        <p className="eyebrow">CRM Lê Văn Tám</p>
+        <p className="eyebrow">THCS Lê Văn Tám DMS</p>
         <h1>Cần cấu hình hệ thống</h1>
         <p>Hệ thống chưa được cấu hình để xác thực người dùng. Vui lòng liên hệ quản trị viên để được hỗ trợ.</p>
       </div>
@@ -3002,7 +3056,7 @@ function LoadingView({ label }) {
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <p className="eyebrow">CRM Lê Văn Tám</p>
+        <p className="eyebrow">THCS Lê Văn Tám DMS</p>
         <h1>{label}</h1>
       </div>
     </main>
