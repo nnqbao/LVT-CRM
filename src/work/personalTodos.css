@@ -341,3 +341,9 @@
 .todo-approver input[type="radio"],
 .todo-approver input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; accent-color: var(--lvt-navy); }
 .todo-approver-list label > span { font-weight: 700; }
+
+/* "Đã hoàn thành" (owner 2026-12-21): state icon instead of a checkbox. */
+.todo-state-icon { display: inline-grid; flex: 0 0 auto; place-items: center; width: 26px; height: 26px; border-radius: 50%; }
+.todo-state-icon.is-done { background: var(--lvt-teal); color: var(--lvt-paper); }
+.todo-state-icon.is-waiting { background: var(--lvt-warning-bg); color: var(--lvt-warning-text); }
+.todo-check { align-items: center; }

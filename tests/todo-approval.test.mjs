@@ -64,3 +64,13 @@ test('server: approval writes check the approver; only named approvers see the t
   assert.match(view, /aria-label="Tìm người duyệt"/);
   assert.match(read('src/duties/duties.css'), /\.duty-private-schedule\[open\] \.duty-private-chevron \{ transform: rotate\(90deg\); \}/);
 });
+
+test('"Đã hoàn thành" is a confirmed button (no checkbox), then a clock (chờ duyệt) or a green tick', () => {
+  const view = read('src/work/PersonalTodosView.jsx');
+  assert.doesNotMatch(view, /type="checkbox"\s+checked=\{done/);
+  assert.match(view, />\s*Đã hoàn thành\s*<\/button>/);
+  assert.match(view, /Bạn có chắc chắn xác nhận hoàn thành/);
+  assert.match(view, /todo-state-icon is-waiting/);
+  assert.match(view, /todo-state-icon is-done/);
+  assert.match(read('convex/personalTodos.ts'), /if \(todo\.doneStatus === "pending"\) return;/, 'a repeat while waiting sends nothing');
+});

@@ -93,7 +93,7 @@ export default [
       { n: 3, target: { css: '.todo-field', text: 'Hạn chót' }, pos: 'left' },
       { n: 4, target: { css: '.todo-field', text: 'Nhắc lúc' }, pos: 'right' },
       { n: 5, target: { css: '.todo-form button[type=submit]' }, pos: 'left' },
-      { n: 6, target: { css: '.todo-check', nth: 0 }, pos: 'left' },
+      { n: 6, target: { css: '.todo-complete', nth: 0 }, pos: 'left' },
       { n: 7, target: { css: '.todo-actions', nth: 0 }, pos: 'left' },
     ],
     clip: hub,
@@ -110,7 +110,7 @@ export default [
       { scrollTo: '#todo-open-heading', offset: -80 },
     ],
     callouts: [
-      { n: 1, target: { css: '.todo-check', nth: 0 }, pos: 'tr', dx: -10 },
+      { n: 1, target: { css: '.todo-complete', nth: 0 }, pos: 'top' },
       { n: 2, target: { css: '.todo-pill.is-overdue' }, pos: 'right' },
     ],
   },

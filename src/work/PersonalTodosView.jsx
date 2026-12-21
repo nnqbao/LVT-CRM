@@ -238,7 +238,6 @@ const PLAN_LABEL = { pending: 'Chờ duyệt trước khi làm', approved: 'Đã
 const DONE_LABEL = { pending: 'Chờ duyệt hoàn thành', approved: 'Đã duyệt hoàn thành', returned: 'Hoàn thành bị trả lại' };
 
 function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDelete, busy }) {
-  const checkboxId = useId();
   if (editing) {
     return (
       <li className="todo-item is-editing" data-focus-id={todo._id}>
@@ -259,18 +258,18 @@ function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDe
   return (
     <li className={`todo-item${done ? ' is-done' : ''}`} data-focus-id={todo._id}>
       <div className="todo-check">
-        <input
-          id={checkboxId}
-          type="checkbox"
-          checked={done || waitingDone}
-          disabled={busy || (planBlocked && !done)}
-          title={planBlocked && !done ? 'Chờ người duyệt đồng ý trước khi làm' : undefined}
-          onChange={(event) => onToggle(todo, event.target.checked)}
-        />
-        <label htmlFor={checkboxId} className="todo-check-label">
-          <span className="sr-only">Hoàn thành: </span>
-          <strong className="todo-title">{todo.title}</strong>
-        </label>
+        {/* Owner 2026-12-21: a confirmed "Đã hoàn thành" button instead of a checkbox, so a completion is
+            sent once (no repeated pings to the approver). Clock = chờ duyệt hoàn thành, green tick = done. */}
+        {done ? (
+          <span className="todo-state-icon is-done" role="img" aria-label="Đã hoàn thành" title="Đã hoàn thành">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          </span>
+        ) : waitingDone ? (
+          <span className="todo-state-icon is-waiting" role="img" aria-label="Chờ duyệt hoàn thành" title="Chờ duyệt hoàn thành">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+          </span>
+        ) : null}
+        <strong className="todo-title">{todo.title}</strong>
       </div>
       {todo.note ? <p className="todo-note">{todo.note}</p> : null}
       {todo.approverUserId ? (
@@ -289,7 +288,18 @@ function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDe
         {done ? <span>Xong lúc {formatTodoMoment(todo.completedAt)}</span> : null}
       </p>
       <div className="todo-actions">
-        {!done ? (
+        {!done && !waitingDone ? (
+          <button
+            type="button"
+            className="work-primary-button todo-complete"
+            onClick={() => onToggle(todo, true)}
+            disabled={busy || planBlocked}
+            title={planBlocked ? 'Chờ người duyệt đồng ý trước khi làm' : undefined}
+          >
+            Đã hoàn thành
+          </button>
+        ) : null}
+        {!done && !waitingDone ? (
           <button type="button" className="work-ghost-button" onClick={() => onEdit(todo)} disabled={busy}>
             Sửa
           </button>
@@ -310,6 +320,7 @@ function TodoList({ focusTarget }) {
   const [busyId, setBusyId] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [confirmDone, setConfirmDone] = useState(null);
 
   useNotificationFocus(focusTarget, { acceptSourceTypes: TODO_FOCUS_SOURCE_TYPES });
 
@@ -339,7 +350,8 @@ function TodoList({ focusTarget }) {
       setEditingId(null);
       setFeedback({ type: 'success', text });
     },
-    onToggle: (item, done) => void run(String(item._id), () => setCompleted({ id: item._id, done })),
+    // "Đã hoàn thành" always asks first; the server ignores a repeat while it waits for the approver.
+    onToggle: (item) => setConfirmDone(item),
     onDelete: (item) => setConfirmDelete(item),
   });
 
@@ -386,6 +398,29 @@ function TodoList({ focusTarget }) {
         </>
       )}
 
+      {confirmDone ? (
+        <ConfirmActionModal
+          title={`Bạn có chắc chắn xác nhận hoàn thành “${confirmDone.title}”?`}
+          description={
+            confirmDone.approverUserId && confirmDone.approveAfter
+              ? `Việc sẽ được gửi ${confirmDone.approverName || 'người duyệt'} duyệt hoàn thành và không bấm lại được.`
+              : 'Việc chuyển sang Đã hoàn thành.'
+          }
+          confirmLabel="Xác nhận hoàn thành"
+          tone="primary"
+          pending={busyId === String(confirmDone._id)}
+          onCancel={() => setConfirmDone(null)}
+          onConfirm={async () => {
+            const target = confirmDone;
+            const ok = await run(
+              String(target._id),
+              () => setCompleted({ id: target._id, done: true }),
+              target.approverUserId && target.approveAfter ? 'Đã gửi duyệt hoàn thành.' : 'Đã hoàn thành.',
+            );
+            if (ok) setConfirmDone(null);
+          }}
+        />
+      ) : null}
       {confirmDelete ? (
         <ConfirmActionModal
           title={`Xóa việc “${confirmDelete.title}”? Việc sẽ biến mất khỏi danh sách và không còn nhắc.`}
