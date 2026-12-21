@@ -312,3 +312,32 @@
     margin-left: 0;
   }
 }
+
+/* Người duyệt (owner 2026-12-21). */
+.todo-approver { margin: 0; padding: 0; border: 0; }
+.todo-approver legend { padding: 0; }
+.todo-approver-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--lvt-navy); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.todo-approver-toggle small { color: var(--lvt-muted); font-weight: 400; }
+.todo-chevron { display: inline-block; font-size: 20px; line-height: 1; transition: transform .18s ease; }
+.todo-approver-toggle[aria-expanded="true"] .todo-chevron { transform: rotate(90deg); }
+.todo-approver-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--lvt-success-bg); font-size: 14px; }
+.todo-approver-chosen span { color: var(--lvt-ink-soft); }
+.todo-approver-chosen button { margin-left: auto; }
+.todo-approver-search { width: 100%; min-height: 40px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; }
+.todo-approver-list { display: grid; gap: 2px; max-height: 220px; margin: 6px 0 0; padding: 4px; overflow-y: auto; border: 1px solid var(--lvt-line); border-radius: 8px; list-style: none; background: var(--lvt-surface); }
+.todo-approver-list label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 8px; border-radius: 6px; color: var(--lvt-ink); font-size: 14px; cursor: pointer; }
+.todo-approver-list label.is-selected { background: var(--lvt-info-bg); }
+.todo-approver-list small { color: var(--lvt-muted); font-size: 13px; }
+.todo-approver-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.todo-approver-steps label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.todo-approval { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; color: var(--lvt-ink-soft); font-size: 14px; }
+.todo-pill.is-pending { background: var(--lvt-warning-bg); color: var(--lvt-warning-text); }
+.todo-pill.is-approved { background: var(--lvt-success-bg); color: var(--lvt-success-text); }
+.todo-pill.is-returned { background: var(--lvt-danger-bg); color: var(--lvt-danger-text); }
+.todo-reason { color: var(--lvt-danger-text); }
+.todo-to-approve { border-color: var(--lvt-teal); }
+.todo-return { display: grid; gap: 8px; margin-top: 8px; }
+.todo-return textarea { min-height: 60px; padding: 8px 10px; border: 1px solid var(--lvt-line); border-radius: 8px; font: inherit; font-size: 14px; }
+.todo-approver input[type="radio"],
+.todo-approver input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; accent-color: var(--lvt-navy); }
+.todo-approver-list label > span { font-weight: 700; }

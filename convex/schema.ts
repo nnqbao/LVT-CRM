@@ -538,10 +538,25 @@ export default defineSchema({
     remindedAt: v.optional(v.number()),
     reminderJobId: v.optional(v.id("_scheduled_functions")),
     completedAt: v.optional(v.number()),
+    /** Người duyệt (optional, owner 2026-12-21, convex/personalTodoPolicy.ts canApproveTodoFor). */
+    approverUserId: v.optional(v.id("users")),
+    approveBefore: v.optional(v.boolean()),
+    approveAfter: v.optional(v.boolean()),
+    /** Duyệt trước khi làm: pending | approved | returned. */
+    planStatus: v.optional(v.string()),
+    planSubmittedAt: v.optional(v.number()),
+    planDecidedAt: v.optional(v.number()),
+    planReason: v.optional(v.string()),
+    /** Duyệt khi hoàn thành: pending | approved | returned (completedAt is set on approval). */
+    doneStatus: v.optional(v.string()),
+    doneSubmittedAt: v.optional(v.number()),
+    doneDecidedAt: v.optional(v.number()),
+    doneReason: v.optional(v.string()),
     active: v.boolean(),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_approver_active", ["approverUserId", "active"])
     .index("by_user_active_due", ["userId", "active", "dueAt"])
     .index("by_user_active_completed", ["userId", "active", "completedAt"]),
   /** FCM registration tokens, one row per Android app installation. */

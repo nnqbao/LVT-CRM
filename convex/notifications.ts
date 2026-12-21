@@ -1,4 +1,4 @@
-import { todoReminderNotificationItem } from "./personalTodoPolicy";
+import { todoApprovalBellItems, todoDecisionBellItems, todoReminderNotificationItem } from "./personalTodoPolicy";
 import { boardingNotificationItems } from "./boardingMeals";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
@@ -881,6 +881,17 @@ async function notificationItems(ctx: any, requestedNow?: number) {
   const todoItems = todoRows
     .map((row: any) => todoReminderNotificationItem(row))
     .filter((item: any): item is NonNullable<ReturnType<typeof todoReminderNotificationItem>> => item !== null);
+  // Người duyệt of personal todos: the owner hears decisions; the approver sees what waits for them.
+  todoItems.push(...todoRows.flatMap((row: any) => todoDecisionBellItems(row, now)));
+  const toApprove = await ctx.db
+    .query("personalTodos")
+    .withIndex("by_approver_active", (q: any) => q.eq("approverUserId", user._id).eq("active", true))
+    .collect();
+  for (const row of toApprove) {
+    if (row.planStatus !== "pending" && row.doneStatus !== "pending") continue;
+    const owner = await ctx.db.get(row.userId);
+    todoItems.push(...todoApprovalBellItems(row, owner?.name || ""));
+  }
   const peopleItems = await peopleNotificationItems(ctx, user, menuAccess, level, positions, now);
   const boardingItems = await boardingNotificationItems(ctx, user, menuAccess.boarding);
   const milestones = [...newDutyAssignments, ...newWorkAssignments, ...pendingApprovalItems, ...creatorApprovalItems, ...dutyWeekItems, ...chatItems, ...scheduledMilestones, ...todoItems, ...peopleItems, ...boardingItems]

@@ -30,7 +30,7 @@ export function formatTodoMoment(ms) {
 }
 
 export function emptyTodoForm() {
-  return { title: '', note: '', due: '', remind: '' };
+  return { title: '', note: '', due: '', remind: '', approverUserId: '', approveBefore: false, approveAfter: true };
 }
 
 export function todoFormFromItem(todo) {
@@ -39,6 +39,9 @@ export function todoFormFromItem(todo) {
     note: String(todo?.note || ''),
     due: todoMsToLocalInput(todo?.dueAt),
     remind: todoMsToLocalInput(todo?.remindAt),
+    approverUserId: todo?.approverUserId || '',
+    approveBefore: Boolean(todo?.approverUserId && todo?.approveBefore),
+    approveAfter: todo?.approverUserId ? Boolean(todo?.approveAfter) : true,
   };
 }
 
@@ -61,10 +64,15 @@ export function validateTodoForm(form, now = Date.now(), previousRemindAt = null
   else if (remindAt !== null && remindAt <= now && remindAt !== previousRemindAt) {
     errors.remind = 'Giờ nhắc phải ở tương lai.';
   }
+  // Người duyệt (optional): at least one step when an approver is chosen.
+  const approverUserId = String(form?.approverUserId || '');
+  const approveBefore = Boolean(approverUserId && form?.approveBefore);
+  const approveAfter = Boolean(approverUserId && form?.approveAfter);
+  if (approverUserId && !approveBefore && !approveAfter) errors.approval = 'Chọn ít nhất một bước duyệt.';
   return {
     errors,
     ok: Object.keys(errors).length === 0,
-    payload: { title, note: note || null, dueAt, remindAt },
+    payload: { title, note: note || null, dueAt, remindAt, approverUserId: approverUserId || null, approveBefore, approveAfter },
   };
 }
 
@@ -73,3 +81,6 @@ export function isTodoOverdue(todo, now = Date.now()) {
 }
 
 export const TODO_NOTIFICATION_SOURCE_TYPE = 'todo_reminder';
+/** Bell / push of a personal todo's approval flow (approver: chờ duyệt; owner: kết quả). */
+export const TODO_APPROVAL_SOURCE_TYPES = ['todo_approval', 'todo_decision'];
+export const TODO_FOCUS_SOURCE_TYPES = [TODO_NOTIFICATION_SOURCE_TYPE, ...TODO_APPROVAL_SOURCE_TYPES];

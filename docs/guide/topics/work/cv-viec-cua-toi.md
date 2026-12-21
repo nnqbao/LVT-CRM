@@ -12,9 +12,12 @@ Sổ tay việc riêng: chỉ mình thầy cô thấy, không cần ai duyệt.
 1. Mở **Công việc**, chọn tab **Việc của tôi** [[1]].
 2. Nhập **Tên việc** [[2]] (bắt buộc), thêm ghi chú nếu cần.
 3. Chọn **Hạn chót** [[3]] và **Nhắc lúc** [[4]] — đến giờ đó hệ thống gửi thông báo cho thầy cô.
-4. Bấm **Thêm việc** [[5]].
-5. Làm xong, tích ô vuông [[6]] cạnh tên việc; việc chuyển xuống **Đã hoàn thành gần đây**.
-6. Dùng **Sửa** hoặc **Xóa** [[7]] khi cần.
+4. Nếu cần người xác nhận, mở **› Người duyệt**, tìm và chọn người duyệt (cấp cao hơn trong tổ chuyên môn hoặc Ban Giám hiệu), tích **Duyệt trước khi làm** và / hoặc **Duyệt khi hoàn thành**.
+5. Bấm **Thêm việc** [[5]].
+6. Làm xong, tích ô vuông [[6]] cạnh tên việc; việc chuyển xuống **Đã hoàn thành gần đây**.
+7. Dùng **Sửa** hoặc **Xóa** [[7]] khi cần.
+
+Người được chọn làm người duyệt thấy việc đó ở mục **Việc chờ tôi duyệt** (đầu tab Việc của tôi và Lịch riêng của tôi), bấm **Duyệt** hoặc **Trả lại** kèm lý do. Có **Duyệt trước khi làm** thì phải được duyệt mới tích hoàn thành được; có **Duyệt khi hoàn thành** thì tích xong việc chuyển sang chờ duyệt.
 
 ![Việc của tôi: 1 tab, 2 tên việc, 3 hạn chót, 4 nhắc lúc, 5 Thêm việc, 6 ô hoàn thành, 7 Sửa / Xóa](cv-viec-cua-toi)
 

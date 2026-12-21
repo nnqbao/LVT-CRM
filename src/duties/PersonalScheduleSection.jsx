@@ -17,8 +17,9 @@ export default function PersonalScheduleSection() {
   return (
     <details className="duty-private-schedule">
       <summary>
+        <span className="duty-private-chevron" aria-hidden="true">›</span>
         <strong>Lịch riêng của tôi{open ? ` (${open})` : ''}</strong>
-        <span>Chỉ mình bạn thấy, không gửi Ban Giám hiệu duyệt; có thể đặt giờ nhắc. Bấm để mở.</span>
+        <span>Chỉ mình bạn thấy; có thể đặt giờ nhắc và chọn người duyệt nếu cần.</span>
       </summary>
       <PersonalTodosView
         title="Lịch riêng của tôi"

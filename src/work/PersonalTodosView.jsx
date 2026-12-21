@@ -1,4 +1,4 @@
-import { Component, useId, useState } from 'react';
+import { Component, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import ConfirmActionModal from '../lib/ConfirmActionModal';
@@ -9,7 +9,7 @@ import {
   formatTodoMoment,
   isTodoOverdue,
   TODO_NOTE_MAX,
-  TODO_NOTIFICATION_SOURCE_TYPE,
+  TODO_FOCUS_SOURCE_TYPES,
   TODO_TITLE_MAX,
   todoFormFromItem,
   validateTodoForm,
@@ -134,6 +134,7 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
           <small id={field('remind-help')} className="todo-field-help">Gửi thông báo tới bạn vào giờ này.</small>
         )}
       </div>
+      <ApproverField form={form} setField={setField} error={errors.approval} fieldId={field('approver')} />
       <div className="todo-form-actions">
         {onCancel ? (
           <button type="button" className="work-ghost-button" onClick={onCancel} disabled={pending}>
@@ -147,6 +148,94 @@ function TodoForm({ initial, editingId = null, previousRemindAt = null, onDone, 
     </form>
   );
 }
+
+const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
+/**
+ * Người duyệt (optional, owner 2026-12-21): search + list of who may approve for me (Ban giám hiệu, or
+ * a higher level in my Tổ chuyên môn — personalTodos.approverOptions), and the two steps.
+ */
+function ApproverField({ form, setField, error, fieldId }) {
+  const options = useQuery(anyApi.personalTodos.approverOptions, {});
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(Boolean(form.approverUserId));
+  const selected = (options || []).find((row) => row._id === form.approverUserId);
+  const list = useMemo(() => {
+    const q = fold(search.trim());
+    return (options || []).filter((row) => !q || fold(`${row.name} ${row.positionName} ${row.departmentName}`).includes(q));
+  }, [options, search]);
+
+  return (
+    <fieldset className="todo-field todo-field-wide todo-approver">
+      <legend>
+        <button type="button" className="todo-approver-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          <span className="todo-chevron" aria-hidden="true">›</span> Người duyệt <small>(không bắt buộc)</small>
+        </button>
+      </legend>
+      {open ? (
+        <>
+          {selected ? (
+            <p className="todo-approver-chosen">
+              <strong>{selected.name}</strong>
+              <span>{[selected.positionName, selected.departmentName].filter(Boolean).join(' · ')}</span>
+              <button type="button" className="work-ghost-button" onClick={() => setField('approverUserId', '')}>Bỏ chọn</button>
+            </p>
+          ) : null}
+          {options === undefined ? (
+            <p className="todo-field-help">Đang tải danh sách…</p>
+          ) : options.length === 0 ? (
+            <p className="todo-field-help">Không có người duyệt phù hợp (cấp cao hơn trong tổ chuyên môn hoặc Ban Giám hiệu).</p>
+          ) : (
+            <>
+              <input
+                id={fieldId}
+                type="search"
+                className="todo-approver-search"
+                placeholder="Tìm theo tên, chức vụ, tổ…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label="Tìm người duyệt"
+              />
+              <ul className="todo-approver-list" role="radiogroup" aria-label="Chọn người duyệt">
+                {list.map((row) => (
+                  <li key={row._id}>
+                    <label className={form.approverUserId === row._id ? 'is-selected' : ''}>
+                      <input
+                        type="radio"
+                        name={`${fieldId}-approver`}
+                        checked={form.approverUserId === row._id}
+                        onChange={() => setField('approverUserId', row._id)}
+                      />
+                      <span>{row.name}</span>
+                      <small>{[row.positionName, row.departmentName].filter(Boolean).join(' · ')}</small>
+                    </label>
+                  </li>
+                ))}
+                {!list.length ? <li className="todo-field-help">Không tìm thấy.</li> : null}
+              </ul>
+            </>
+          )}
+          {form.approverUserId ? (
+            <div className="todo-approver-steps">
+              <label>
+                <input type="checkbox" checked={Boolean(form.approveBefore)} onChange={(event) => setField('approveBefore', event.target.checked)} />
+                Duyệt trước khi làm
+              </label>
+              <label>
+                <input type="checkbox" checked={Boolean(form.approveAfter)} onChange={(event) => setField('approveAfter', event.target.checked)} />
+                Duyệt khi hoàn thành
+              </label>
+            </div>
+          ) : null}
+          {error ? <small className="todo-field-error">{error}</small> : null}
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
+
+const PLAN_LABEL = { pending: 'Chờ duyệt trước khi làm', approved: 'Đã duyệt kế hoạch', returned: 'Kế hoạch bị trả lại' };
+const DONE_LABEL = { pending: 'Chờ duyệt hoàn thành', approved: 'Đã duyệt hoàn thành', returned: 'Hoàn thành bị trả lại' };
 
 function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDelete, busy }) {
   const checkboxId = useId();
@@ -165,14 +254,17 @@ function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDe
   }
   const done = Boolean(todo.completedAt);
   const overdue = isTodoOverdue(todo);
+  const waitingDone = todo.doneStatus === 'pending';
+  const planBlocked = Boolean(todo.approverUserId && todo.approveBefore && todo.planStatus !== 'approved');
   return (
     <li className={`todo-item${done ? ' is-done' : ''}`} data-focus-id={todo._id}>
       <div className="todo-check">
         <input
           id={checkboxId}
           type="checkbox"
-          checked={done}
-          disabled={busy}
+          checked={done || waitingDone}
+          disabled={busy || (planBlocked && !done)}
+          title={planBlocked && !done ? 'Chờ người duyệt đồng ý trước khi làm' : undefined}
           onChange={(event) => onToggle(todo, event.target.checked)}
         />
         <label htmlFor={checkboxId} className="todo-check-label">
@@ -181,6 +273,15 @@ function TodoItem({ todo, editing, onEdit, onCancelEdit, onSaved, onToggle, onDe
         </label>
       </div>
       {todo.note ? <p className="todo-note">{todo.note}</p> : null}
+      {todo.approverUserId ? (
+        <p className="todo-approval">
+          <span>Người duyệt: <strong>{todo.approverName || '—'}</strong></span>
+          {todo.approveBefore && todo.planStatus ? <span className={`todo-pill is-${todo.planStatus}`}>{PLAN_LABEL[todo.planStatus]}</span> : null}
+          {todo.approveAfter && todo.doneStatus ? <span className={`todo-pill is-${todo.doneStatus}`}>{DONE_LABEL[todo.doneStatus]}</span> : null}
+          {todo.planStatus === 'returned' && todo.planReason ? <span className="todo-reason">Lý do: {todo.planReason}</span> : null}
+          {todo.doneStatus === 'returned' && todo.doneReason ? <span className="todo-reason">Lý do: {todo.doneReason}</span> : null}
+        </p>
+      ) : null}
       <p className="todo-meta">
         {done ? <span className="todo-pill is-done">Hoàn thành</span> : overdue ? <span className="todo-pill is-overdue">Quá hạn</span> : null}
         {todo.dueAt ? <span>Hạn chót {formatTodoMoment(todo.dueAt)}</span> : <span>Không có hạn chót</span>}
@@ -210,7 +311,7 @@ function TodoList({ focusTarget }) {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  useNotificationFocus(focusTarget, { acceptSourceTypes: [TODO_NOTIFICATION_SOURCE_TYPE] });
+  useNotificationFocus(focusTarget, { acceptSourceTypes: TODO_FOCUS_SOURCE_TYPES });
 
   const run = async (id, operation, success) => {
     setBusyId(id);
@@ -244,6 +345,7 @@ function TodoList({ focusTarget }) {
 
   return (
     <>
+      <ToApproveList />
       <section className="todo-card" aria-labelledby="todo-add-heading">
         <h3 id="todo-add-heading">Thêm việc</h3>
         <TodoForm initial={emptyTodoForm()} onDone={(text) => setFeedback({ type: 'success', text })} />
@@ -304,8 +406,74 @@ function TodoList({ focusTarget }) {
   );
 }
 
-/** "Việc của tôi": private to-dos, visible only to their owner. */
-export default function PersonalTodosView({ focusTarget = null, title = 'Việc của tôi', intro = 'Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy, không cần duyệt và không liên quan đến công văn.', hideHead = false }) {
+/** Việc riêng của đồng nghiệp chọn tôi làm người duyệt (only those). */
+function ToApproveList() {
+  const rows = useQuery(anyApi.personalTodos.listToApprove, {});
+  const decide = useMutation(anyApi.personalTodos.decide);
+  const [returning, setReturning] = useState(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState({ type: '', text: '' });
+  if (!rows || rows.length === 0) return null;
+  const pendingCount = rows.filter((row) => row.pending).length;
+  const act = async (row, approve) => {
+    setBusy(String(row._id));
+    setMessage({ type: '', text: '' });
+    try {
+      await decide({ id: row._id, step: row.pending, approve, ...(approve ? {} : { reason }) });
+      setReturning(null);
+      setReason('');
+      setMessage({ type: 'success', text: approve ? 'Đã duyệt.' : 'Đã trả lại.' });
+    } catch (error) {
+      setMessage({ type: 'error', text: messageFor(error) });
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <section className="todo-card todo-to-approve" aria-labelledby="todo-approve-heading">
+      <h3 id="todo-approve-heading">
+        Việc chờ tôi duyệt <span className="todo-count">{pendingCount}</span>
+      </h3>
+      <p className="todo-field-help">Việc riêng của đồng nghiệp đã chọn bạn làm người duyệt.</p>
+      {message.text ? <div className={`work-feedback ${message.type}`} role="status">{message.text}</div> : null}
+      <ul className="todo-list">
+        {rows.map((row) => (
+          <li key={row._id} className={`todo-item${row.pending ? '' : ' is-done'}`}>
+            <p className="todo-approval">
+              <strong>{row.ownerName}</strong>
+              <span className={`todo-pill is-${row.pending ? 'pending' : row.planStatus === 'returned' || row.doneStatus === 'returned' ? 'returned' : 'approved'}`}>
+                {row.pending === 'plan' ? 'Duyệt trước khi làm' : row.pending === 'done' ? 'Duyệt hoàn thành' : row.doneStatus === 'approved' ? 'Đã duyệt hoàn thành' : row.planStatus === 'approved' ? 'Đã duyệt kế hoạch' : 'Đã trả lại'}
+              </span>
+            </p>
+            <strong className="todo-title">{row.title}</strong>
+            {row.note ? <p className="todo-note">{row.note}</p> : null}
+            <p className="todo-meta">{row.dueAt ? <span>Hạn chót {formatTodoMoment(row.dueAt)}</span> : <span>Không có hạn chót</span>}</p>
+            {row.pending ? (
+              returning === String(row._id) ? (
+                <div className="todo-return">
+                  <textarea rows={2} maxLength={500} placeholder="Lý do trả lại (bắt buộc)" value={reason} onChange={(event) => setReason(event.target.value)} aria-label="Lý do trả lại" />
+                  <div className="todo-actions">
+                    <button type="button" className="work-ghost-button" onClick={() => { setReturning(null); setReason(''); }} disabled={Boolean(busy)}>Hủy</button>
+                    <button type="button" className="work-primary-button" onClick={() => act(row, false)} disabled={Boolean(busy) || !reason.trim()}>Gửi trả lại</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="todo-actions">
+                  <button type="button" className="work-ghost-button" onClick={() => { setReturning(String(row._id)); setReason(''); }} disabled={Boolean(busy)}>Trả lại</button>
+                  <button type="button" className="work-primary-button" onClick={() => act(row, true)} disabled={Boolean(busy)}>Duyệt</button>
+                </div>
+              )
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** "Việc của tôi": private to-dos, visible only to their owner (and the approver they choose). */
+export default function PersonalTodosView({ focusTarget = null, title = 'Việc của tôi', intro = 'Danh sách việc riêng của bạn. Chỉ bạn nhìn thấy (và người duyệt nếu bạn chọn); không liên quan đến công văn.', hideHead = false }) {
   return (
     <section className="work-user-view personal-todos-view">
       {hideHead ? (

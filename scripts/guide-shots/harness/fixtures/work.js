@@ -363,6 +363,16 @@ export const queries = {
   }),
   'work:formOptions': formOptions,
   'personalTodos:listMine': (_args, { state }) => todosFor(state),
+  // Người duyệt (fictional): Ban Giám hiệu + tổ trưởng.
+  'personalTodos:approverOptions': () =>
+    ['u_bgh', 'u_pht', 'u_leader']
+      .map((id) => userById(id))
+      .filter(Boolean)
+      .map((u) => ({ _id: u._id, name: u.name, level: positionById(u.positionId)?.level || 0, positionName: positionById(u.positionId)?.name || '', departmentName: departmentById(u.departmentId)?.name || '' })),
+  'personalTodos:listToApprove': (_args, { persona }) =>
+    persona._id === 'u_leader'
+      ? [{ _id: 'pt_ap1', ownerName: 'Nguyễn Văn A', title: 'Soạn đề kiểm tra giữa kỳ Toán 7', note: 'Gửi tổ trưởng xem trước khi in', dueAt: T0 + 2 * DAY, approveBefore: true, approveAfter: true, planStatus: 'pending', doneStatus: '', completedAt: null, pending: 'plan', submittedAt: T0 - HOUR }]
+      : [],
   'reports:workCalendar': workCalendar,
 };
 

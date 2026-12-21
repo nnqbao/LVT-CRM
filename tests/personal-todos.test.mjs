@@ -122,7 +122,7 @@ test('việc của tôi: biểu mẫu web theo giờ Việt Nam và báo lỗi t
   assert.equal(bad.errors.remind, 'Giờ nhắc phải ở tương lai.');
   const good = validateTodoForm({ title: ' Họp ', note: '', due: '2026-10-22T08:00', remind: '2026-10-21T11:00' }, NOW);
   assert.equal(good.ok, true);
-  assert.deepEqual(good.payload, { title: 'Họp', note: null, dueAt: NOW + 22 * HOUR, remindAt: NOW + HOUR });
+  assert.deepEqual(good.payload, { title: 'Họp', note: null, dueAt: NOW + 22 * HOUR, remindAt: NOW + HOUR, approverUserId: null, approveBefore: false, approveAfter: false });
   assert.equal(validateTodoForm({ title: 'a', remind: '2026-10-21T09:00' }, NOW, NOW - HOUR).ok, true);
   assert.equal(isTodoOverdue({ dueAt: NOW - 1 }, NOW), true);
   assert.equal(isTodoOverdue({ dueAt: NOW - 1, completedAt: NOW }, NOW), false);

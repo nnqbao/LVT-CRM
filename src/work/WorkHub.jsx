@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { WorkUserView } from './WorkViews';
 import PersonalTodosView from './PersonalTodosView';
-import { TODO_NOTIFICATION_SOURCE_TYPE } from './personalTodoDisplay.js';
+import { TODO_FOCUS_SOURCE_TYPES } from './personalTodoDisplay.js';
 import './personalTodos.css';
 
 /**
@@ -18,7 +18,7 @@ export default function WorkHub({ focusTarget = null, workHidden = false }) {
   }, [workHidden]);
 
   useEffect(() => {
-    if (focusTarget?.sourceType === TODO_NOTIFICATION_SOURCE_TYPE) setTab('todos');
+    if (TODO_FOCUS_SOURCE_TYPES.includes(focusTarget?.sourceType)) setTab('todos');
     else if (focusTarget?.token && !workHidden) setTab('work');
   }, [focusTarget?.token, focusTarget?.sourceType, workHidden]);
 
