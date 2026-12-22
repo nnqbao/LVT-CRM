@@ -1226,7 +1226,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
             <p className="work-muted">
               {isSelfOnlyWorkAssignment(assignments, options?.selfUserId)
                 ? 'Việc chỉ giao cho chính bạn không cần Ban giám hiệu duyệt và được giao ngay.'
-                : 'Bạn là Tổ trưởng: việc giao cho tổ viên của tổ mình không cần Ban giám hiệu duyệt và được giao ngay.'}
+                : 'Việc bạn giao cho tổ viên của tổ mình hoặc thành viên phòng ban mình làm Trưởng không cần Ban giám hiệu duyệt và được giao ngay.'}
             </p>
           ) : null}
           {feedback.text ? <div className={`work-feedback ${feedback.type}`}>{feedback.text}</div> : null}

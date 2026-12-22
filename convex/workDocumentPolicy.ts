@@ -9,7 +9,8 @@
  *   individual assignments, each containing just the creator) is released
  *   immediately with no approvers.
  * - Exception (owner 2026-12-22): an admin/moderator who is also tổ trưởng (3★) gives work to members of
- *   their own Tổ like any tổ trưởng: released immediately (`isOwnTeamWorkAssignment`).
+ *   their own Tổ like any tổ trưởng, or as Trưởng phòng to members of that Phòng ban: released
+ *   immediately (`isOwnTeamWorkAssignment`).
  * - Documents created by anyone else are released immediately (`approved`,
  *   no approvers).
  * - The first approval permanently locks edit/delete, even while other
@@ -106,19 +107,28 @@ export function isSelfOnlyWorkAssignment(
 
 type TeamPerson = { _id: unknown; level: number; departmentId?: string | null };
 
-/** Members an admin/mod who is tổ trưởng (3★) leads: the people of their Tổ below 3★. Anyone else leads nobody. */
+/**
+ * People an admin/mod leads: as tổ trưởng (3★) the members of their Tổ below 3★, and as Trưởng phòng (not
+ * Phó) every member of that Phòng ban below Ban giám hiệu (4★). Anyone else leads nobody here.
+ */
 export function ownTeamMemberIds(
   lead: TeamPerson & { role?: string | null },
   users: TeamPerson[],
+  unitLeads: Array<{ isHead: boolean; memberIds: string[] }> = [],
 ): string[] {
-  const department = String(lead.departmentId || "").trim();
-  if (!isOperationalManagerRole(lead.role) || lead.level !== 3 || !department) return [];
+  if (!isOperationalManagerRole(lead.role)) return [];
+  const department = lead.level === 3 ? String(lead.departmentId || "").trim() : "";
+  const unitMembers = new Set(unitLeads.filter((unit) => unit.isHead).flatMap((unit) => unit.memberIds.map(String)));
   return users
-    .filter((user) => String(user._id) !== String(lead._id) && user.level < 3 && String(user.departmentId || "").trim() === department)
+    .filter((user) => {
+      if (String(user._id) === String(lead._id)) return false;
+      if (department && user.level < 3 && String(user.departmentId || "").trim() === department) return true;
+      return user.level < WORK_APPROVER_MIN_LEVEL && unitMembers.has(String(user._id));
+    })
     .map((user) => String(user._id));
 }
 
-/** Every assignment is individual, to members of the creator's own Tổ (or the creator); no whole Tổ / Phòng ban. */
+/** Every assignment is individual, to people the creator leads (`ownTeamMemberIds`) or the creator; no whole Tổ / Phòng ban. */
 export function isOwnTeamWorkAssignment(
   assignments: SelfOnlyAssignment[] | null | undefined,
   creatorId: unknown,
@@ -135,7 +145,7 @@ export function isOwnTeamWorkAssignment(
 
 /**
  * Approval decision for a create/edit: the văn thư flow applies unless the creator assigned the work only to
- * themselves, or as tổ trưởng to members of their own Tổ (`teamUserIds`, from `ownTeamMemberIds`).
+ * themselves, or as tổ trưởng / Trưởng phòng to the people they lead (`teamUserIds`, from `ownTeamMemberIds`).
  */
 export function workDocumentNeedsApproval(args: {
   followsApprovalFlow: boolean;
@@ -252,7 +262,7 @@ export function workDocumentEditPolicy(args: {
  * Approval decision for an edit. On the admin re-approval path the document
  * needs BGH approval again unless the editing admin assigned it only to
  * themselves; otherwise the creator-based rule (`workDocumentNeedsApproval`) applies.
- * `teamUserIds` (the editor's own Tổ members) counts only for the creator's own document that nobody in
+ * `teamUserIds` (the people the editor leads) counts only for the creator's own document that nobody in
  * Ban giám hiệu has approved: an approved one goes back to them.
  */
 export function workEditNeedsApproval(args: {

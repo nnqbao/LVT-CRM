@@ -453,7 +453,7 @@ function assignmentTypeOf(item: any): "department" | "individual" {
 async function requireWorkWrite(ctx: any) {
   // Trưởng / Phó phòng may create work for their Phòng ban even below 2★ (góp ý tập huấn 2026-12-21).
   const base = await assignmentCreatorOrThrow(ctx, () => true);
-  const unitLeads = base.isOps ? [] : await loadUnitLeads(ctx, String(base.user._id));
+  const unitLeads = await loadUnitLeads(ctx, String(base.user._id));
   if (!canCreateWorkDocuments(base.user.role, base.level) && !unitLeads.length) throw new Error("ASSIGNMENT_CREATE_FORBIDDEN");
   const actor = { ...base, unitLeads, departmentScope: moderatorDepartmentScope(base.user) };
   if (actor.isOps) return actor;
@@ -464,13 +464,14 @@ async function requireWorkWrite(ctx: any) {
   return actor;
 }
 
-/** Tổ members the actor may give work to without BGH approval (admin/mod who is tổ trưởng); [] for anyone else. */
-function ownTeamOf(actor: { user: any; level: number; positions: any[] }, users: any[]) {
+/** People the actor may give work to without BGH approval (admin/mod who is tổ trưởng / Trưởng phòng); [] for anyone else. */
+function ownTeamOf(actor: { user: any; level: number; positions: any[]; unitLeads?: UnitLead[] }, users: any[]) {
   return ownTeamMemberIds(
     { _id: actor.user._id, role: actor.user.role, level: actor.level, departmentId: actor.user.departmentId },
     users
-      .filter((user: any) => user.status === "active")
+      .filter((user: any) => user.status === "active" && isStaffDirectoryUser(user))
       .map((user: any) => ({ _id: user._id, level: activePositionLevel(user, actor.positions), departmentId: user.departmentId })),
+    actor.unitLeads,
   );
 }
 
@@ -539,7 +540,9 @@ function documentSourceFor(
   assignments: Array<{ type: string; userIds?: string[] }>,
   usersById: Map<string, any>,
 ) {
-  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf(actor, [...usersById.values()]))) return "department";
+  const people = [...usersById.values()];
+  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf({ ...actor, unitLeads: [] }, people))) return "department";
+  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf(actor, people))) return "unit";
   let viaUnit = false;
   if (!actor.isOps && (actor.unitLeads || []).length) {
     for (const assignment of assignments) {
@@ -572,7 +575,7 @@ function workSourceOf(document: any, creator: any, positions: any[]): "bgh" | "d
 async function assertWorkAssignmentsForActor(
   ctx: any,
   assignmentInputs: DocumentAssignmentInput[],
-  actor: { user: any; isOps: boolean; level: number; positions: any[]; departmentScope: string | null },
+  actor: { user: any; isOps: boolean; level: number; positions: any[]; departmentScope: string | null; unitLeads?: UnitLead[] },
   approverInputs: string[] = [],
   options: { allowOpsAnyDepartment?: boolean } = {},
 ) {
@@ -581,9 +584,14 @@ async function assertWorkAssignmentsForActor(
     assignmentInputs,
     approverInputs,
   );
+  // People the admin/mod leads as tổ trưởng / Trưởng phòng are always allowed, whatever their Tổ or role.
+  const team = new Set<string>(actor.isOps ? ownTeamOf(actor, await ctx.db.query("users").collect()) : []);
   if (actor.isOps && actor.departmentScope) {
     const users = await ctx.db.query("users").collect();
-    if (!isWorkDocumentInModeratorScope(actor.departmentScope, assignments, usersByIdMap(users))) {
+    const others = assignments
+      .map((row: any) => (row.type === "individual" ? { ...row, userIds: row.userIds.filter((id: any) => !team.has(String(id))) } : row))
+      .filter((row: any) => row.type !== "individual" || row.userIds.length);
+    if (others.length && !isWorkDocumentInModeratorScope(actor.departmentScope, others, usersByIdMap(users))) {
       throw new Error(MODERATOR_DEPARTMENT_SCOPE_ERROR);
     }
   }
@@ -595,6 +603,7 @@ async function assertWorkAssignmentsForActor(
     for (const assignment of assignments) {
       if (assignment.type !== "individual") continue;
       for (const userId of assignment.userIds) {
+        if (team.has(String(userId))) continue;
         const target = await ctx.db.get(userId);
         if (!target) continue;
         const error = opsWorkAssigneeError(
@@ -860,10 +869,14 @@ async function completionReviewers(ctx: any, catalogData: any) {
   }
   return (document: any, item: any, userId: string) => {
     const submitter = byId.get(String(userId)) || { _id: String(userId), positionLevel: 0, isOps: false };
+    const creatorId = String(document.createdBy);
+    // Work an admin/mod gave as Trưởng phòng is reviewed by them as Trưởng phòng, like any other leader's.
+    const asUnitHead = document.sourceKind === "unit" && creatorId !== submitter._id
+      && (headsByMember.get(submitter._id) || []).includes(creatorId);
     return completionReviewerIds({
       submitter,
       createdBy: String(document.createdBy),
-      creatorIsOps: isOperationalManagerRole(roleById.get(String(document.createdBy)) || ""),
+      creatorIsOps: !asUnitHead && isOperationalManagerRole(roleById.get(creatorId) || ""),
       approverUserIds: document.approverUserIds || [],
       unitHeadIds: [
         ...(item.unitId ? [headOf(String(item.unitId))] : []),
@@ -1445,7 +1458,10 @@ export const formOptions = query({
     });
     const opsActor = { _id: String(actor.user._id), departmentId: actor.user.departmentId };
     const isAdminActor = actor.user.role === "admin";
+    const ownTeamUserIds = ownTeamOf(actor, activeUsers);
+    const ownTeam = new Set(ownTeamUserIds);
     const users = activeUsers.filter((user: any) => {
+      if (ownTeam.has(String(user._id))) return true;
       if (actor.isOps) {
         return isUserInModeratorScope(actor.departmentScope, user)
           && opsCanAssignWorkToUser(opsActor, opsTarget(user), { allowOpsAnyDepartment: isAdminActor });
@@ -1455,6 +1471,7 @@ export const formOptions = query({
     // Admin/mod accounts of another department: an admin may keep/assign them
     // only when editing an existing document (never on create).
     const editOnlyUser = (user: any) => isAdminActor
+      && !ownTeam.has(String(user._id))
       && !opsCanAssignWorkToUser(opsActor, opsTarget(user));
     const canAssignDepartments = canAssignWorkDepartment(actor.user.role, actor.level);
     const personOption = (user: any) => ({
@@ -1484,8 +1501,8 @@ export const formOptions = query({
        * release, unless the only assignee is the creator (`selfUserId`).
        */
       requiresApproval: actor.isOps,
-      /** Admin/mod who is tổ trưởng: work given only to these people is released without approval. */
-      ownTeamUserIds: ownTeamOf(actor, activeUsers),
+      /** Admin/mod who is tổ trưởng / Trưởng phòng: work given only to these people is released without approval. */
+      ownTeamUserIds,
       selfUserId: actor.user._id,
       canAssignDepartments,
       departmentScope: actor.departmentScope,
@@ -1564,7 +1581,7 @@ export const createDocument = mutation({
     if (args.driveFileId && !args.cleanupToken) throw new Error("UPLOAD_NOT_FOUND");
     // Creator-based rule: admin/mod (văn thư) documents need Ban giám hiệu
     // approval, except when the creator assigned the work only to themselves or,
-    // as tổ trưởng, to members of their own Tổ.
+    // as tổ trưởng / Trưởng phòng, to the people they lead.
     const allUsers = await ctx.db.query("users").collect();
     const requiresApproval = workDocumentNeedsApproval({
       followsApprovalFlow: workDocumentFollowsApprovalFlow({ creatorRole: actor.user.role }),

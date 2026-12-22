@@ -134,7 +134,7 @@ export function isSelfOnlyWorkAssignment(assignments, creatorId) {
   });
 }
 
-/** Mirrors `isOwnTeamWorkAssignment`: a tổ trưởng (admin/mod) giving work only to people of their own Tổ. */
+/** Mirrors `isOwnTeamWorkAssignment`: a tổ trưởng / Trưởng phòng (admin/mod) giving work only to people they lead. */
 export function isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds) {
   if (!teamUserIds?.length || !assignments?.length) return false;
   const allowed = new Set([...teamUserIds, creatorId].map((id) => String(id || '').trim()));

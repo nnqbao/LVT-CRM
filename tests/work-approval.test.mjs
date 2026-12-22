@@ -670,6 +670,12 @@ test('admin / văn thư là tổ trưởng giao việc cho tổ viên của mìn
   assert.deepEqual(ownTeamMemberIds({ ...lead, level: 4 }, users), []);
   assert.deepEqual(ownTeamMemberIds({ ...lead, departmentId: '' }, users), [], 'no Tổ: people without a Tổ are not a team');
 
+  // Trưởng phòng: every member below Ban giám hiệu, whatever their Tổ; a Phó phòng leads nobody here.
+  const units = [{ isHead: true, memberIds: ['lead', 'toan', 'bgh'] }, { isHead: false, memberIds: ['none'] }];
+  assert.deepEqual(ownTeamMemberIds(lead, users, units), ['pho', 'gv', 'toan']);
+  assert.deepEqual(ownTeamMemberIds({ ...lead, level: 1 }, users, units), ['toan']);
+  assert.deepEqual(ownTeamMemberIds({ ...lead, role: 'user' }, users, units), [], 'ordinary leaders keep their own rule');
+
   const to = (...userIds) => ({ type: 'individual', userIds });
   for (const [assignments, needs] of [
     [[to('gv')], false], [[to('gv', 'pho')], false], [[to('gv'), to('lead')], false],
