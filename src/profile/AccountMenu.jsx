@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useOwnAvatarContext } from './useOwnAvatar.jsx';
+import { isInApp, postToApp } from '../lib/appBridge';
+import { TEXT_SIZES, saveTextSize, savedTextSize } from '../lib/textSize.js';
 import './accountMenu.css';
 
 function MenuGlyph({ children }) {
@@ -19,6 +21,17 @@ function PasswordIcon() {
   );
 }
 
+function PasskeyIcon() {
+  return (
+    <MenuGlyph>
+      <circle cx="8" cy="12" r="3.5" />
+      <path d="M11.5 12h9" />
+      <path d="M17.5 12v3" />
+      <path d="M20.5 12v2" />
+    </MenuGlyph>
+  );
+}
+
 function DevicesIcon() {
   return (
     <MenuGlyph>
@@ -29,14 +42,6 @@ function DevicesIcon() {
   );
 }
 
-function GuideIcon() {
-  return (
-    <MenuGlyph>
-      <path d="M12 6.5C9 4.5 5.5 4.5 3 5.5v14c2.5-1 6-1 9 1 3-2 6.5-2 9-1v-14c-2.5-1-6-1-9 1Z" />
-      <path d="M12 6.5v14" />
-    </MenuGlyph>
-  );
-}
 
 function LogoutIcon() {
   return (
@@ -67,6 +72,7 @@ function AvatarFace({ avatarUrl, initials, className }) {
 export default function AccountMenu({ onChoose, onSignOut }) {
   const { avatarUrl, displayName, initials } = useOwnAvatarContext();
   const [open, setOpen] = useState(false);
+  const [textSize, setTextSize] = useState(savedTextSize);
   const wrapRef = useRef(null);
 
   useEffect(() => {
@@ -125,24 +131,46 @@ export default function AccountMenu({ onChoose, onSignOut }) {
               <span>Đổi mật khẩu</span>
               <ChevronIcon />
             </button>
+            {/* Sinh trắc học (vân tay / Face ID / passkey): only the phone app can set it up, so the row is
+                shown there only and opens the native sheet. Browsers cannot create it (owner 2026-12-21). */}
+            {isInApp() ? (
+              <button
+                type="button"
+                className="account-menu-row"
+                role="menuitem"
+                onClick={() => {
+                  postToApp({ type: 'quick-sign-in' });
+                  setOpen(false);
+                }}
+              >
+                <span className="account-menu-chip" aria-hidden="true"><PasskeyIcon /></span>
+                <span>Sinh trắc học</span>
+                <ChevronIcon />
+              </button>
+            ) : null}
             <button type="button" className="account-menu-row" role="menuitem" onClick={() => go('devices')}>
               <span className="account-menu-chip" aria-hidden="true"><DevicesIcon /></span>
               <span>Quản lý thiết bị đăng nhập</span>
               <ChevronIcon />
             </button>
-            <a
-              className="account-menu-row"
-              role="menuitem"
-              href="/huong-dan-su-dung.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Hướng dẫn sử dụng (mở trong tab mới)"
-              onClick={() => setOpen(false)}
-            >
-              <span className="account-menu-chip" aria-hidden="true"><GuideIcon /></span>
-              <span>Hướng dẫn sử dụng</span>
-              <ChevronIcon />
-            </a>
+          </div>
+
+          <div className="account-menu-text" role="group" aria-label="Cỡ chữ">
+            <span>Cỡ chữ</span>
+            <div>
+              {TEXT_SIZES.map((item, index) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`is-size-${index}${textSize === item.value ? ' is-active' : ''}`}
+                  aria-pressed={textSize === item.value}
+                  onClick={() => setTextSize(saveTextSize(item.value))}
+                >
+                  <b aria-hidden="true">A</b>
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button

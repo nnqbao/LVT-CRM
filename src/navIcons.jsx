@@ -45,6 +45,20 @@ const NAV_ICONS = {
       <path d="M10 20.5v-5h4v5" />
     </NavGlyph>
   ),
+  attendance: () => (
+    <NavGlyph>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="2" />
+      <path d="M9 3h6v3H9z" />
+      <path d="m8.8 13.2 2.2 2.2 4.4-4.6" />
+    </NavGlyph>
+  ),
+  boarding: () => (
+    <NavGlyph>
+      <path d="M3.5 12h17a8.5 8.5 0 0 1-17 0z" />
+      <path d="M9 20.5h6" />
+      <path d="M9 4.5c-.8 1 .8 2-.1 3.2M12.5 3.8c-.8 1 .8 2-.1 3.2M16 4.5c-.8 1 .8 2-.1 3.2" />
+    </NavGlyph>
+  ),
   'people-review': () => (
     <NavGlyph>
       <circle cx="9" cy="8.2" r="3" />
@@ -57,6 +71,37 @@ const NAV_ICONS = {
       <circle cx="12" cy="12" r="8.2" />
       <path d="M12 8.2v4.6" />
       <path d="M12 16.6h.01" />
+    </NavGlyph>
+  ),
+  'tech-reports': () => (
+    <NavGlyph>
+      <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0" />
+      <rect x="7" y="8.5" width="10" height="11" rx="5" />
+      <path d="M12 11.5v8M3.5 13.5H7M17 13.5h3.5M4.5 7l3 2.6M19.5 7l-3 2.6M4.5 20l3-2.4M19.5 20l-3-2.4" />
+    </NavGlyph>
+  ),
+  'ai-settings': () => (
+    <NavGlyph>
+      <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" />
+      <path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />
+    </NavGlyph>
+  ),
+  records: () => (
+    <NavGlyph>
+      <circle cx="12" cy="9.5" r="4.2" />
+      <path d="m9.6 13 -1.4 6.5 3.8-2 3.8 2-1.4-6.5" />
+    </NavGlyph>
+  ),
+  register: () => (
+    <NavGlyph>
+      <path d="M6 4.5h10.5L19 7v12.5H6z" />
+      <path d="M9 9.5h7M9 12.5h7M9 15.5h4.5" />
+    </NavGlyph>
+  ),
+  feedback: () => (
+    <NavGlyph>
+      <path d="M5 6.5h14v9H10l-4 3.5v-3.5H5z" />
+      <path d="m12 8.6.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" />
     </NavGlyph>
   ),
   profile: () => (
@@ -80,6 +125,14 @@ const NAV_ICONS = {
       <path d="M9.5 11h.2M12 11h.2M14.5 11h.2M9.5 14h.2M12 14h.2M14.5 14h.2" />
     </NavGlyph>
   ),
+  units: () => (
+    <NavGlyph>
+      <rect x="3.5" y="4.5" width="7" height="6" rx="1.4" />
+      <rect x="13.5" y="4.5" width="7" height="6" rx="1.4" />
+      <rect x="8.5" y="14" width="7" height="6" rx="1.4" />
+      <path d="M7 10.5v1.8h10v-1.8M12 12.3V14" />
+    </NavGlyph>
+  ),
   roles: () => (
     <NavGlyph>
       <path d="M12 3.5 19.5 7v5.2c0 4.4-3.1 7.4-7.5 8.8-4.4-1.4-7.5-4.4-7.5-8.8V7z" />
@@ -100,11 +153,44 @@ const NAV_ICONS = {
       <path d="m12 12.4.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" />
     </NavGlyph>
   ),
+  teachers: () => (
+    <NavGlyph>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2" />
+      <path d="M14.5 5.5h6v6.5h-4" />
+    </NavGlyph>
+  ),
+  timetable: () => (
+    <NavGlyph>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M3.5 9.5h17M9.2 9.5v10M14.8 9.5v10M3.5 14.5h17" />
+    </NavGlyph>
+  ),
+  subjects: () => (
+    <NavGlyph>
+      <path d="M4.5 5.5c2.5-1 5-1 7.5.5v13c-2.5-1.5-5-1.5-7.5-.5z" />
+      <path d="M19.5 5.5c-2.5-1-5-1-7.5.5v13c2.5-1.5 5-1.5 7.5-.5z" />
+    </NavGlyph>
+  ),
+  'test-types': () => (
+    <NavGlyph>
+      <rect x="5" y="3.5" width="14" height="17" rx="2" />
+      <path d="M9 8.5h6M9 12h6M9 15.5h3" />
+    </NavGlyph>
+  ),
   'display-settings': () => (
     <NavGlyph>
       <path d="M4 8h16M4 16h16" />
       <circle cx="9" cy="8" r="2.1" />
       <circle cx="15" cy="16" r="2.1" />
+    </NavGlyph>
+  ),
+  'design-library': () => (
+    <NavGlyph>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <circle cx="17" cy="17" r="3.5" />
     </NavGlyph>
   ),
 };

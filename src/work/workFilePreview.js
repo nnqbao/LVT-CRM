@@ -32,7 +32,7 @@ export function workFileExtension(fileName) {
 export function workFilePreviewKind(fileName) {
   const extension = workFileExtension(fileName);
   if (extension === 'pdf') return 'pdf';
-  if (extension === 'png' || extension === 'jpg' || extension === 'jpeg') return 'image';
+  if (extension === 'png' || extension === 'jpg' || extension === 'jpeg' || extension === 'webp') return 'image';
   if (extension === 'docx') return 'docx';
   if (extension === 'xlsx' || extension === 'xls') return 'spreadsheet';
   return '';

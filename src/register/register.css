@@ -1,0 +1,121 @@
+/* Sổ văn bản đến / đi (DESIGN.md tokens only). */
+.rg-page {
+  --work-ink: var(--lvt-ink);
+  --work-navy: var(--lvt-navy);
+  --work-teal: var(--lvt-teal);
+  --work-paper: var(--lvt-paper);
+  --work-line: var(--lvt-line);
+  display: grid;
+  gap: 14px;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 24px 34px 54px;
+}
+.rg-muted { margin: 0; color: var(--lvt-muted); font-size: 14px; }
+.rg-error { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--lvt-danger-text); background: var(--lvt-danger-bg); font-size: 14px; }
+
+.rg-tabs { display: inline-flex; gap: 4px; justify-self: start; padding: 4px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-surface-muted); }
+.rg-tabs button { min-height: 40px; padding: 8px 18px; border: 0; border-radius: 9px; background: transparent; color: var(--lvt-ink-soft); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.rg-tabs button.is-active { background: var(--lvt-paper); color: var(--lvt-navy); box-shadow: 0 1px 3px rgba(20, 53, 95, .14); }
+
+.rg-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.rg-toolbar h3 { margin: 0 0 2px; color: var(--lvt-navy); font-size: 19px; }
+.rg-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rg-toolbar-actions select, .rg-search { min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; }
+.rg-search { min-width: 220px; }
+.rg-primary, .rg-secondary { min-height: 40px; padding: 8px 14px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.rg-primary { border: 1px solid var(--lvt-navy); background: var(--lvt-navy); color: var(--lvt-paper); }
+.rg-secondary { border: 1px solid var(--lvt-line); background: var(--lvt-surface); color: var(--lvt-navy); }
+.rg-secondary:disabled { opacity: .55; cursor: default; }
+
+.rg-empty { padding: 28px 16px; border: 1px dashed var(--lvt-line); border-radius: 12px; background: var(--lvt-surface); color: var(--lvt-muted); font-size: 14px; text-align: center; }
+.rg-table-wrap { overflow-x: auto; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+.rg-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rg-table th { padding: 10px 12px; border-bottom: 1px solid var(--lvt-line); background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 13px; text-align: left; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.rg-table td { padding: 10px 12px; border-bottom: 1px solid var(--lvt-line); color: var(--lvt-ink); vertical-align: top; }
+.rg-table td small { display: block; margin-top: 2px; color: var(--lvt-muted); font-size: 13px; }
+.rg-summary { min-width: 260px; line-height: 1.45; }
+.rg-type { margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-info-bg); color: var(--lvt-blue); font-size: 13px; font-weight: 700; }
+.rg-public { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-success-bg); color: var(--lvt-success-text); font-size: 13px; font-weight: 700; }
+.rg-actions { width: 1%; }
+.rg-actions button { display: block; width: 100%; min-width: 104px; min-height: 32px; margin: 0 0 4px; padding: 4px 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-navy); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.rg-actions .rg-danger { color: var(--lvt-danger-text); }
+
+.rg-modal-backdrop { z-index: 40; }
+.rg-modal { width: min(100%, 760px); }
+.rg-form { display: grid; gap: 12px; }
+.rg-file { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--lvt-teal); border-radius: 10px; background: var(--lvt-success-bg); }
+.rg-file-pick { display: flex; align-items: center; gap: 10px; color: var(--lvt-navy); font-size: 14px; font-weight: 700; cursor: pointer; }
+.rg-file-pick { position: relative; flex-wrap: wrap; }
+.rg-file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.rg-file-pick:focus-within .rg-file-button { outline: 2px solid var(--lvt-teal); outline-offset: 2px; }
+.rg-file-button { padding: 8px 14px; border: 1px solid var(--lvt-navy); border-radius: 8px; background: var(--lvt-navy); color: var(--lvt-paper); }
+.rg-file-name { color: var(--lvt-ink-soft); font-weight: 400; overflow-wrap: anywhere; }
+.rg-reading { margin: 0; color: var(--lvt-teal-text); font-size: 14px; font-weight: 700; }
+.rg-method { margin: 0; font-size: 14px; }
+.rg-method-ocr { color: var(--lvt-warning-text); }
+.rg-method-text, .rg-method-docx { color: var(--lvt-success-text); }
+.rg-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--lvt-warning-bg); color: var(--lvt-warning-text); font-size: 13px; }
+.rg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.rg-grid label { display: grid; gap: 4px; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.rg-grid .rg-wide { grid-column: 1 / -1; }
+.rg-grid input, .rg-grid textarea, .rg-grid select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; font-weight: 400; }
+.rg-grid .rg-found input, .rg-grid .rg-found textarea { border-color: var(--lvt-teal); background: var(--lvt-success-bg); }
+
+.rg-toast { position: fixed; z-index: 60; right: 20px; bottom: 20px; max-width: min(420px, calc(100vw - 40px)); padding: 12px 16px; border-radius: 10px; background: var(--lvt-navy); color: var(--lvt-paper); font-size: 14px; box-shadow: 0 8px 24px rgba(20, 53, 95, .25); }
+
+@media (max-width: 760px) {
+  .rg-page { padding: 16px 14px 40px; }
+  .rg-grid { grid-template-columns: 1fr; }
+  .rg-search { min-width: 0; width: 100%; }
+  .rg-table thead { display: none; }
+  .rg-table, .rg-table tbody, .rg-table tr, .rg-table td { display: block; width: 100%; }
+  .rg-table tr { padding: 8px 0; border-bottom: 1px solid var(--lvt-line); }
+  .rg-table td { padding: 4px 12px; border: 0; }
+  .rg-table td.rg-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .rg-actions button { width: auto; margin: 0; }
+  .rg-table td[data-label]::before { content: attr(data-label) ": "; color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+}
+
+/* Chia sẻ văn bản (góp ý tập huấn 2026-12-21). */
+.rg-shared { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-info-bg); color: var(--lvt-blue); font-size: 13px; font-weight: 700; }
+.rg-share { display: grid; gap: 12px; max-height: min(60vh, 560px); overflow-y: auto; }
+.rg-share-group { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; }
+.rg-share-group legend { padding: 0 4px; color: var(--lvt-navy); font-size: 15px; font-weight: 700; }
+.rg-share-group legend small { color: var(--lvt-muted); font-weight: 400; }
+.rg-share-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; }
+.rg-share-list label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface); color: var(--lvt-ink); font-size: 13px; cursor: pointer; }
+.rg-share-list label.is-on { border-color: var(--lvt-teal); background: var(--lvt-success-bg); color: var(--lvt-success-text); font-weight: 700; }
+.rg-share-list input { width: 15px; height: 15px; margin: 0; }
+
+/* Hồ sơ công khai: quản lý tab (góp ý tập huấn 2026-12-21). */
+.rc-cat-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.rc-cat-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rc-cat-list input, .rc-cat-new input { flex: 1 1 220px; min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; }
+.rc-cat-new { display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-secondary.rg-danger { color: var(--lvt-danger-text); }
+/* Tóm tắt AI (góp ý tập huấn 2026-12-21). */
+.rg-ai-summary { margin: 6px 0 0; padding: 6px 8px; border-left: 3px solid var(--lvt-teal); border-radius: 6px; background: var(--lvt-success-bg); color: var(--lvt-ink-soft); font-size: 13px; line-height: 1.5; }
+.rg-ai-summary b { margin-right: 4px; color: var(--lvt-teal-text); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+
+/* Thiết lập AI. */
+.ai-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.ai-card { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+.ai-card span { color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+.ai-card strong { color: var(--lvt-navy); font-size: 22px; }
+.ai-card strong.is-ok { color: var(--lvt-success-text); font-size: 18px; }
+.ai-card strong.is-bad { color: var(--lvt-danger-text); font-size: 18px; }
+.ai-card small { color: var(--lvt-muted); font-size: 12px; }
+.ai-meter { height: 8px; border-radius: 999px; background: var(--lvt-surface-muted); overflow: hidden; }
+.ai-meter i { display: block; height: 100%; background: var(--lvt-teal); }
+.ai-meter i.is-warn { background: var(--lvt-gold); }
+.ai-meter i.is-full { background: var(--lvt-danger-text); }
+.ai-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-surface); }
+.ai-form label { display: grid; gap: 4px; color: var(--lvt-ink-soft); font-size: 14px; font-weight: 700; }
+.ai-form select, .ai-form input { min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; background: var(--lvt-paper); color: var(--lvt-ink); font: inherit; font-size: 14px; font-weight: 400; }
+.ai-heading { margin: 8px 0 0; color: var(--lvt-navy); font-size: 17px; }
+.rc-pick-list { display: grid; gap: 4px; max-height: min(50vh, 420px); margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.rc-pick-list label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.rc-pick-list label:hover { background: var(--lvt-surface-muted); }
+.rc-pick-list small { display: block; color: var(--lvt-muted); font-size: 12px; }
+.rc-pick-list input { width: 16px; height: 16px; margin-top: 3px; }

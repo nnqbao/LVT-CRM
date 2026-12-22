@@ -1,0 +1,27 @@
+/* Trợ lý (góp ý tập huấn 2026-12-21), bottom-right. DESIGN.md tokens only. */
+.lvt-bot { position: fixed; z-index: 55; right: 20px; bottom: 20px; display: grid; justify-items: end; gap: 10px; }
+.lvt-bot-toggle { display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid var(--lvt-line); border-radius: 50%; background: var(--lvt-paper); color: var(--lvt-navy); font-size: 26px; cursor: pointer; box-shadow: 0 8px 24px rgba(20, 53, 95, .28); transition: transform .15s ease; }
+.lvt-bot-toggle:hover { transform: translateY(-2px) rotate(-6deg); }
+.lvt-bot-toggle img { display: block; width: 52px; height: auto; }
+.lvt-bot-title { display: inline-flex; align-items: center; gap: 8px; }
+.lvt-bot-title img { display: block; width: 28px; height: auto; padding: 2px; border-radius: 6px; background: var(--lvt-paper); }
+.lvt-bot-toggle:focus-visible { outline: 3px solid var(--lvt-teal); outline-offset: 2px; }
+.lvt-bot-panel { display: grid; grid-template-rows: auto 1fr auto auto; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 110px)); border: 1px solid var(--lvt-line); border-radius: 16px; background: var(--lvt-paper); box-shadow: 0 16px 40px rgba(20, 53, 95, .22); overflow: hidden; }
+.lvt-bot-panel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--lvt-navy); color: var(--lvt-paper); }
+.lvt-bot-panel header button { border: 0; background: none; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.lvt-bot-messages { display: grid; align-content: start; gap: 8px; padding: 12px; overflow-y: auto; background: var(--lvt-surface); }
+.lvt-bot-msg { max-width: 88%; padding: 8px 10px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.lvt-bot-msg p { margin: 0 0 4px; }
+.lvt-bot-msg p:last-child { margin-bottom: 0; }
+.lvt-bot-msg ul, .lvt-bot-msg ol { margin: 4px 0; padding-left: 18px; }
+.lvt-bot-msg a { display: inline-block; margin-top: 4px; color: var(--lvt-teal-text); font-weight: 700; }
+.lvt-bot-msg.from-bot { justify-self: start; border: 1px solid var(--lvt-line); background: var(--lvt-paper); color: var(--lvt-ink); }
+.lvt-bot-msg.from-me { justify-self: end; background: var(--lvt-navy); color: var(--lvt-paper); }
+.lvt-bot-links { display: grid; gap: 2px; }
+.lvt-bot-suggest { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; border-top: 1px solid var(--lvt-line); }
+.lvt-bot-suggest button { flex: none; padding: 5px 10px; border: 1px solid var(--lvt-line); border-radius: 999px; background: var(--lvt-surface); color: var(--lvt-navy); font: inherit; font-size: 12px; cursor: pointer; }
+.lvt-bot-panel form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--lvt-line); }
+.lvt-bot-panel form input { flex: 1; min-height: 40px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 10px; background: var(--lvt-surface); color: var(--lvt-ink); font: inherit; font-size: 14px; }
+.lvt-bot-panel form button { padding: 0 14px; border: 0; border-radius: 10px; background: var(--lvt-navy); color: var(--lvt-paper); font: inherit; font-weight: 700; cursor: pointer; }
+.lvt-bot-panel form button:disabled { opacity: .5; }
+@media (max-width: 760px) { .lvt-bot { right: 12px; bottom: 12px; } .lvt-bot-toggle { width: 52px; height: 52px; } .lvt-bot-toggle img { width: 38px; } }

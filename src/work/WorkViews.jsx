@@ -7,11 +7,13 @@ import { useNotificationFocus, WORK_NOTIFICATION_FOCUS_TYPES } from '../notifica
 import WorkAssignmentRows from './WorkAssignmentRows';
 import WorkCreatePreview from './WorkCreatePreview';
 import { EditActionConfirm } from '../lib/ConfirmActionModal';
+import { messageFor } from '../lib/appErrorMessage';
 import { DutyListHeading } from '../duties/DutyListFilters';
 import { WorkListEmpty, WorkListSearch, WorkListTabs } from './WorkListFilters';
 import WorkListSummary from './WorkListSummary';
 import { PencilIcon, TrashIcon, WorkExpandHint, WorkIconButton } from './WorkCardIcons';
 import WorkTaskChatModal, { WorkChatButton } from './WorkTaskChatModal';
+import { WorkApprovalProgress, WorkApproverPicker, WorkDocumentDecisionModal } from './WorkApprovalParts';
 import { useNotificationChatModal } from '../lib/chatAutoOpen';
 import {
   assignmentsFromDocument,
@@ -20,13 +22,23 @@ import {
   filterWorksByTab,
   findWorkChatFocusItem,
   formatWorkDate,
+  formatWorkDateTime,
   workListTabCounts,
   workListTabOf,
   workReminderSourceType,
   workTabAllowsPersonalReminder,
   WORK_LIST_TAB_TODO,
   WORK_COMPLETION_NOTE_MAX_LENGTH,
+  isWorkDocumentUnreleased,
+  workAssignmentDisplayStatus,
   workAssignmentPayload,
+  workCreatorLabel,
+  workEditFormRequiresApproval,
+  workFormRequiresApproval,
+  workLastEditedLabel,
+  WORK_HAS_SUBMISSIONS_NOTE,
+  WORK_REAPPROVAL_WARNING,
+  isSelfOnlyWorkAssignment,
 } from './workDisplay';
 import {
   canPreviewWorkFile,
@@ -36,6 +48,7 @@ import {
   WORK_FILE_PREVIEW_OPEN_EVENT,
   WORK_FILE_PREVIEW_SPLIT_MEDIA,
 } from './workFilePreview';
+import { compressPhoto } from '../lib/compressPhoto.js';
 import { filterByPickerSearch, personPickerHaystack } from '../lib/pickerSearch';
 import PersonalReminderPanel, {
   PersonalReminderLayout,
@@ -43,15 +56,23 @@ import PersonalReminderPanel, {
 } from '../notifications/PersonalReminderPanel';
 import { PersonalReminderQueryBoundary } from '../notifications/personalReminderQuery';
 import './work.css';
+import { isInApp, sendBlobToApp } from '../lib/appBridge';
 
-const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg'];
+/** Việc được giao: Ban giám hiệu / Tổ chuyên môn / Phòng ban (convex/work.ts workSourceOf). */
+const WORK_SOURCE_GROUPS = [
+  ['bgh', 'Việc từ Ban giám hiệu'],
+  ['department', 'Việc từ Tổ chuyên môn'],
+  ['unit', 'Việc từ Phòng ban'],
+];
+
+const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg', 'webp'];
 
 function workUploadErrorMessage(code) {
   if (code === 'UPLOAD_REGISTRATION_FAILED') {
-    return 'Tệp đã đến Google Drive nhưng hệ thống chưa thể đăng ký công văn. Vui lòng liên hệ quản trị viên và cung cấp thời điểm xảy ra lỗi.';
+    return 'Hệ thống chưa thể lưu tệp công văn. Vui lòng thử lại; nếu vẫn lỗi, liên hệ quản trị viên và cung cấp thời điểm xảy ra lỗi.';
   }
-  if (code === 'DRIVE_UPLOAD_FAILED') {
-    return 'Google Drive chưa nhận được tệp công văn. Vui lòng thử lại sau.';
+  if (code === 'FILE_TEMPORARILY_UNAVAILABLE') {
+    return 'Kho lưu trữ tệp tạm thời chưa phản hồi. Vui lòng thử lại sau ít phút.';
   }
   if (code === 'FILE_ACCESS_DENIED') {
     return 'Bạn không có quyền tải tệp công văn lên.';
@@ -126,6 +147,8 @@ function PrivateFileLink({
   privateFile,
   className = '',
   children,
+  // Another private file with the same /metadata + content pair (a submission's file bằng chứng).
+  path = '',
 }) {
   const { fetchAccessToken } = useConvexAuth();
   const [busyAction, setBusyAction] = useState('');
@@ -193,7 +216,7 @@ function PrivateFileLink({
     const token = await fetchAccessToken({ forceRefreshToken: false });
     if (!token) throw new Error('AUTH_REQUIRED');
     headers.set('Authorization', 'Bearer ' + token);
-    const basePath = `/api/files/${encodeURIComponent(documentId)}`;
+    const basePath = path || `/api/files/${encodeURIComponent(documentId)}`;
     const metadataResponse = await fetch(`${basePath}/metadata`, { headers, cache: 'no-store' });
     if (!metadataResponse.ok) {
       if ('caches' in window) {
@@ -230,6 +253,11 @@ function PrivateFileLink({
     setBusyAction(action);
     try {
       const blob = await fetchFileBlob();
+      // A WebView has no PDF viewer: in the app shell the phone's viewer opens the file.
+      if (action === 'preview' && kind === 'pdf' && isInApp()) {
+        await sendBlobToApp(blob, fileName || 'cong-van.pdf', 'open');
+        return;
+      }
       const objectUrl = URL.createObjectURL(blob);
       if (action === 'preview') {
         let nextPreview = { kind, url: objectUrl };
@@ -258,7 +286,9 @@ function PrivateFileLink({
       }
     } catch (error) {
       console.error('Document file action failed', error);
-      window.alert('Không thể mở tệp công văn. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.');
+      window.alert(/:503$/.test(String(error?.message))
+        ? 'File này đã cũ nên được chuyển sang ổ lưu trữ, hiện tạm chưa mở được. Vui lòng thử lại sau ít phút.'
+        : 'Không thể mở tệp công văn. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.');
     } finally {
       setBusyAction('');
     }
@@ -448,8 +478,11 @@ function workStatusLabel(status) {
   return {
     pending: 'Chờ duyệt',
     approved: 'Đã duyệt',
-    rejected: 'Không duyệt',
+    rejected: 'Bị trả lại',
+    awaiting_approval: 'Chờ duyệt',
+    approval_returned: 'Bị trả lại',
     unassigned: 'Chưa giao việc',
+    unreleased: 'Chờ duyệt (chưa giao)',
     in_progress: 'Đang thực hiện',
     completed: 'Đã hoàn thành',
     completed_late: 'Hoàn thành trễ',
@@ -465,14 +498,26 @@ function WorkStatus({ status }) {
   return <span className={`work-status ${status || 'pending'}`}>{workStatusLabel(status)}</span>;
 }
 
-function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đây' }) {
+function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đây', prepare = null }) {
   const [dragging, setDragging] = useState(false);
-  const handleFile = (candidate) => {
+  const [preparing, setPreparing] = useState(false);
+  const latest = useRef(null);
+  const handleFile = async (candidate) => {
     if (!candidate) return;
     const extension = candidate.name.toLowerCase().split('.').pop();
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
       onFile(null, 'Chỉ chấp nhận PDF, DOCX, Excel, PNG hoặc JPG.');
       return;
+    }
+    if (prepare) {
+      latest.current = candidate;
+      onFile(null, '');
+      setPreparing(true);
+      const ready = await prepare(candidate);
+      // Another file was chosen while this one was being prepared.
+      if (latest.current !== candidate) return;
+      setPreparing(false);
+      candidate = ready;
     }
     if (candidate.size > 20 * 1024 * 1024) {
       onFile(null, 'Dung lượng tệp tối đa là 20MB.');
@@ -496,11 +541,13 @@ function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đ
     >
       <input
         type="file"
-        accept=".pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg"
+        accept=".pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg,.webp"
         onChange={(event) => handleFile(event.target.files?.[0])}
       />
       <span className="work-file-orbit">↥</span>
-      {file ? (
+      {preparing ? (
+        <strong role="status">Đang nén ảnh…</strong>
+      ) : file ? (
         <>
           <strong>{file.name}</strong>
           <small>{fileSizeLabel(file.size)} · Nhấn để đổi tệp</small>
@@ -519,7 +566,7 @@ function DepartmentProgress({ status, taskCount }) {
   return (
     <div className="work-progress">
       <div className="work-progress-head">
-        <span>Tiến độ phòng ban</span>
+        <span>Tiến độ của tổ</span>
         <WorkStatus status={status} />
       </div>
       <div className="work-progress-track">
@@ -544,7 +591,8 @@ function SubmitterNote({ note, label = 'Nội dung từ người nộp' }) {
   );
 }
 
-function DocumentTypeField({ types, value, onChange, id = 'document-type' }) {
+function DocumentTypeField({ types, value, onChange, id = 'document-type', error = '' }) {
+  const errorId = `${id}-error`;
   return (
     <label className="duty-field work-document-type-field" htmlFor={id}>
       <span className="duty-field-label">Loại văn bản</span>
@@ -553,12 +601,15 @@ function DocumentTypeField({ types, value, onChange, id = 'document-type' }) {
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
       >
         <option value="">Chọn loại văn bản</option>
         {(types || []).map((item) => (
           <option key={item._id} value={item._id}>{item.name}</option>
         ))}
       </select>
+      {error ? <span id={errorId} className="work-field-error" role="alert">{error}</span> : null}
     </label>
   );
 }
@@ -568,6 +619,7 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const [documentTypeId, setDocumentTypeId] = useState('');
+  const [documentTypeError, setDocumentTypeError] = useState('');
   const [error, setError] = useState('');
   const submit = async (event) => {
     event.preventDefault();
@@ -576,9 +628,11 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
       return;
     }
     if (requireDocumentType && !documentTypeId) {
-      setError('Vui lòng chọn loại văn bản.');
+      setError('');
+      setDocumentTypeError('Vui lòng chọn loại văn bản.');
       return;
     }
+    setDocumentTypeError('');
     setError('');
     try {
       const token = await fetchAccessToken({ forceRefreshToken: false });
@@ -615,17 +669,21 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
   };
   return (
     <div className="work-modal-backdrop" role="presentation">
-      <form className="work-modal" onSubmit={submit}>
+      <form className="work-modal" onSubmit={submit} noValidate>
         <button type="button" className="work-modal-close" onClick={onClose} aria-label="Đóng">×</button>
         <span className="work-kicker">Nộp công việc</span>
         <h3>{title}</h3>
-        <p className="work-modal-context">Đính kèm file bằng chứng hoàn thành rồi bấm Nộp. Có thể gửi thêm nội dung cho người giao. Người tạo việc sẽ đánh dấu hoàn thành.</p>
+        <p className="work-modal-context">Đính kèm file bằng chứng hoàn thành rồi bấm Nộp. Có thể gửi thêm nội dung cho người giao. Người có quyền duyệt sẽ đánh dấu hoàn thành.</p>
         <WorkFileDropzone
           file={file}
           label="Kéo thả tài liệu/hình vào đây"
+          prepare={compressPhoto}
           onFile={(nextFile, fileError) => {
             setFile(nextFile);
-            if (!nextFile) setDocumentTypeId('');
+            if (!nextFile) {
+              setDocumentTypeId('');
+              setDocumentTypeError('');
+            }
             if (fileError) setError(fileError);
           }}
         />
@@ -634,7 +692,11 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
             id="completion-document-type"
             types={documentTypes}
             value={documentTypeId}
-            onChange={setDocumentTypeId}
+            onChange={(next) => {
+              setDocumentTypeId(next);
+              if (next) setDocumentTypeError('');
+            }}
+            error={documentTypeError}
           />
         ) : null}
         <label className="work-field-label" htmlFor="completion-note">Nội dung gửi người giao (không bắt buộc)</label>
@@ -656,6 +718,64 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
         </div>
       </form>
     </div>
+  );
+}
+
+/** File bằng chứng of a submission; the server lets only the submitter and its approvers open it. */
+function EvidenceFile({ workItemId, userId, fileName }) {
+  if (!workItemId || !userId || !fileName) return null;
+  return (
+    <div className="work-evidence">
+      <strong>File bằng chứng</strong>
+      <PrivateFileLink
+        className="work-file-link"
+        documentId={workItemId}
+        path={`/api/work-evidence/${encodeURIComponent(workItemId)}/${encodeURIComponent(userId)}`}
+        fileName={fileName}
+        fileUrl={null}
+        privateFile
+      >
+        {fileName}
+      </PrivateFileLink>
+    </div>
+  );
+}
+
+/** Approved completions stay viewable: who, %, note and file bằng chứng (góp ý tập huấn 2026-12-22). */
+function ReviewedCompletions({ items }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  if (!items?.length) return null;
+  const visible = filterByPickerSearch(items, search, (item) => `${item.userName} ${item.documentTitle} ${item.content}`);
+  return (
+    <section className="work-reviewed">
+      <button type="button" className="work-outline-button work-reviewed-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? 'Thu gọn việc đã duyệt hoàn thành' : `Xem lại việc đã duyệt hoàn thành (${items.length})`}
+      </button>
+      {open ? (
+        <>
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên người nộp, công việc…" aria-label="Tìm việc đã duyệt hoàn thành" />
+          {visible.map((item) => (
+            <article className="work-user-card" key={`${item.workItemId}-${item.userId}`}>
+              <div className="work-completion-card-content">
+                <h4>{item.documentTitle}</h4>
+                <p>
+                  <strong>{item.userName}</strong>
+                  {item.qualityPercent != null ? ` · ${item.qualityPercent}%` : ''}
+                  {item.submittedLate ? ' · Nộp trễ' : ''}
+                </p>
+                <small>{item.reviewerName} duyệt{item.reviewedAt ? ` ${formatWorkDateTime(item.reviewedAt)}` : ''}</small>
+                <SubmitterNote note={item.note} />
+                {item.evidenceFileName
+                  ? <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
+                  : <small>Người nộp không đính kèm file bằng chứng.</small>}
+              </div>
+            </article>
+          ))}
+          {!visible.length ? <p className="work-muted">Không tìm thấy việc phù hợp.</p> : null}
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -695,6 +815,11 @@ function CompletionReviewModal({ item, onClose, onSubmit, saving }) {
           {item.submittedLate ? ' · Nộp trễ' : ''}
         </p>
         <SubmitterNote note={item.note} />
+        {item.kind === 'work_item' ? (
+          item.evidenceFileName
+            ? <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
+            : <p className="work-modal-context">Người nộp không đính kèm file bằng chứng.</p>
+        ) : null}
         <div className="work-assignment-actions">
           <button type="button" className={`work-outline-button ${mode === 'approve' ? 'is-active' : ''}`} onClick={() => setMode('approve')}>Duyệt</button>
           <button type="button" className={`work-outline-button ${mode === 'reject' ? 'is-active' : ''}`} onClick={() => setMode('reject')}>Chưa duyệt</button>
@@ -731,7 +856,7 @@ function CompletionReviewModal({ item, onClose, onSubmit, saving }) {
         <div className="work-modal-actions">
           <button type="button" className="work-ghost-button" onClick={onClose}>Hủy</button>
           <button type="submit" className={mode === 'approve' ? 'work-primary-button' : 'work-reject-button'} disabled={saving}>
-            {saving ? 'Đang lưu…' : mode === 'approve' ? 'Duyệt hoàn thành' : 'Trả về user'}
+            {saving ? 'Đang lưu…' : mode === 'approve' ? 'Duyệt hoàn thành' : 'Trả về người nộp'}
           </button>
         </div>
       </form>
@@ -761,6 +886,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
   const [listSearch, setListSearch] = useState(emptyWorkSearch);
   const [expanded, setExpanded] = useState(null);
   const [approverIds, setApproverIds] = useState([]);
+  const [approverError, setApproverError] = useState('');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [saving, setSaving] = useState(false);
   const [pendingSettlement, setPendingSettlement] = useState(null);
@@ -773,6 +899,26 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
 
   const documents = listData?.documents || [];
   const pendingCompletionReviews = listData?.pendingCompletionReviews || [];
+  // Creator-based rule (server enforces): admin/mod documents go to Ban giám hiệu
+  // first, unless the only assignee is the creator (self-only work is released now).
+  // An admin edit of an approved/released document goes back to Ban giám hiệu
+  // unless the admin is the only assignee (`editRequiresReapproval`).
+  const formRequiresApproval = editingDocument
+    ? workEditFormRequiresApproval({ document: editingDocument, assignments, editorId: options?.selfUserId, teamUserIds: options?.ownTeamUserIds, ownDepartmentId: options?.ownDepartmentId })
+    : workFormRequiresApproval({
+        followsApprovalFlow: options?.requiresApproval,
+        assignments,
+        creatorId: options?.selfUserId,
+        teamUserIds: options?.ownTeamUserIds,
+        ownDepartmentId: options?.ownDepartmentId,
+      });
+  // Only admin/mod pick approvers. A non-ops creator editing a document an admin
+  // sent back to approval keeps its current approvers (the server falls back to them).
+  const canPickApprovers = options?.isOps !== false;
+  const needsApproverPick = formRequiresApproval && canPickApprovers;
+  const showReapprovalWarning = Boolean(editingDocument?.editRequiresReapproval) && formRequiresApproval;
+  // Admin/mod of other departments (`editOnly`) are selectable only while an admin edits.
+  const assignableUsers = (options?.users || []).filter((user) => editingDocument || !user.editOnly);
 
   useEffect(() => {
     if (focusTarget?.sourceType !== 'work_chat' || !focusTarget?.sourceId) return;
@@ -801,6 +947,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
     setTitle('');
     setAssignments([]);
     setApproverIds([]);
+    setApproverError('');
     setPreviewOpen(false);
   };
 
@@ -815,7 +962,14 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
     setFile(null);
     setDocumentTypeId(document.documentTypeId || '');
     setTitle(document.title || document.fileName || '');
-    setApproverIds([]);
+    // Keep only approvers still eligible (active Ban giám hiệu); the server re-validates.
+    const eligibleApproverIds = new Set((options?.approvers || []).map((person) => String(person._id)));
+    setApproverIds(
+      (document.approvers || [])
+        .map((person) => String(person._id))
+        .filter((id) => eligibleApproverIds.has(id)),
+    );
+    setApproverError('');
     setAssignments(assignmentsFromDocument(document));
     setPreviewOpen(false);
     setFeedback({ type: '', text: '' });
@@ -831,6 +985,31 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
     const fallback = types.find((item) => item.code === 'BIEN_BAN');
     if (fallback?._id) setDocumentTypeId(fallback._id);
   }, [documentTypeId, editingDocument, listData?.documentTypes, options?.documentTypes]);
+
+  /**
+   * Client-side checks run before any confirmation/preview (the server re-checks).
+   * A missing approver shows only the picker's field error, not a second banner.
+   */
+  const validateWorkForm = () => {
+    if (!title.trim()) {
+      setFeedback({ type: 'error', text: 'Vui lòng nhập tên công việc.' });
+      return false;
+    }
+    if (!assignments.length) {
+      setFeedback({ type: 'error', text: 'Vui lòng thêm ít nhất một phân công.' });
+      return false;
+    }
+    if (file && !documentTypeId) {
+      setFeedback({ type: 'error', text: 'Vui lòng chọn loại văn bản.' });
+      return false;
+    }
+    if (needsApproverPick && !approverIds.length) {
+      setFeedback({ type: '', text: '' });
+      setApproverError('Vui lòng chọn ít nhất một người duyệt.');
+      return false;
+    }
+    return true;
+  };
 
   const persistWork = async () => {
     if (saving) return;
@@ -856,15 +1035,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
       }
       return;
     }
-    if (!title.trim()) {
-      return setFeedback({ type: 'error', text: 'Vui lòng nhập tên công việc.' });
-    }
-    if (!assignments.length) {
-      return setFeedback({ type: 'error', text: 'Vui lòng thêm ít nhất một phân công.' });
-    }
-    if (file && !documentTypeId) {
-      return setFeedback({ type: 'error', text: 'Vui lòng chọn loại văn bản.' });
-    }
+    if (!validateWorkForm()) return;
     setSaving(true);
     let stage = file ? 'upload' : 'save';
     let uploaded = null;
@@ -893,6 +1064,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
         title: title.trim(),
         assignments: workAssignmentPayload(assignments),
         ...(documentTypeId ? { documentTypeId } : {}),
+        ...(needsApproverPick ? { approverUserIds: approverIds } : {}),
       };
       const fileArgs = uploaded ? {
         driveFileId: uploaded.driveFileId,
@@ -919,7 +1091,11 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
       });
       setFeedback({
         type: 'success',
-        text: editingDocument ? 'Đã cập nhật công việc.' : 'Đã tạo công việc.',
+        text: formRequiresApproval
+          ? (editingDocument
+              ? 'Đã lưu và gửi Ban giám hiệu duyệt lại.'
+              : 'Đã gửi công việc cho Ban giám hiệu duyệt. Người nhận sẽ thấy sau khi được duyệt.')
+          : (editingDocument ? 'Đã cập nhật công việc.' : 'Đã tạo công việc.'),
       });
       closeEditor();
     } catch (error) {
@@ -942,7 +1118,9 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
       } else {
         setFeedback({
           type: 'error',
-          text: workUploadErrorMessage(error?.message),
+          text: /WORK_|INVALID_|MODERATOR_|ASSIGNMENT_/.test(String(error?.message || ''))
+            ? messageFor(error)
+            : workUploadErrorMessage(error?.message),
         });
       }
       console.error('Work document submission failed', {
@@ -960,12 +1138,10 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
       void persistWork();
       return;
     }
+    // Validate first so a missing field never hides behind the save confirmation.
+    if (!validateWorkForm()) return;
     if (editingDocument) {
       setEditConfirm('save');
-      return;
-    }
-    if (!assignments.length) {
-      setFeedback({ type: 'error', text: 'Vui lòng thêm ít nhất một phân công.' });
       return;
     }
     setPreviewOpen(true);
@@ -985,13 +1161,13 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
         console.error('Work deleted file cleanup deferred', cleanupError);
       });
       if (editingDocument?._id === document._id) reset();
-      setFeedback({ type: 'success', text: 'Đã xóa công văn chưa duyệt.' });
+      setFeedback({ type: 'success', text: 'Đã xóa công việc.' });
     } catch (error) {
       setFeedback({
         type: 'error',
-        text: String(error?.message || '').includes('WORK_DOCUMENT_IMMUTABLE')
-          ? 'Công văn đã được duyệt nên không thể sửa hoặc xóa.'
-          : 'Không thể xóa công văn lúc này.',
+        text: /WORK_DOCUMENT_IMMUTABLE|WORK_HAS_SUBMISSIONS/.test(String(error?.message || ''))
+          ? messageFor(error)
+          : 'Không thể xóa công việc lúc này.',
       });
     } finally {
       setSaving(false);
@@ -1023,7 +1199,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
       setReviewing(null);
       setFeedback({
         type: 'success',
-        text: decision === 'approve' ? 'Đã duyệt hoàn thành task.' : 'Đã từ chối và trả task về cho user.',
+        text: decision === 'approve' ? 'Đã duyệt hoàn thành công việc.' : 'Đã trả kết quả về cho người nộp.',
       });
     } catch {
       setFeedback({ type: 'error', text: 'Không thể duyệt hoàn thành lúc này.' });
@@ -1084,9 +1260,34 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
             assignments={assignments}
             onChange={setAssignments}
             departments={options.departments}
-            users={options.users || []}
-            showDepartments={options.isOps !== false}
+            units={options.units || []}
+            users={assignableUsers}
+            ownDepartmentId={options.ownDepartmentId || ''}
+            ownDepartmentSize={options.ownDepartmentSize || 0}
+            showDepartments={options.canAssignDepartments ?? options.isOps !== false}
           />
+          {showReapprovalWarning ? (
+            <p className="work-reapproval-warning" role="note">{WORK_REAPPROVAL_WARNING}</p>
+          ) : null}
+          {formRequiresApproval && !canPickApprovers ? (
+            <p className="work-muted">Sau khi lưu, công việc được gửi lại cho người duyệt hiện tại.</p>
+          ) : formRequiresApproval ? (
+            <WorkApproverPicker
+              approvers={options.approvers || []}
+              value={approverIds}
+              onChange={(next) => {
+                setApproverIds(next);
+                if (next.length) setApproverError('');
+              }}
+              error={approverError}
+            />
+          ) : (editingDocument ? editingDocument.approvalFlow : options?.requiresApproval) ? (
+            <p className="work-muted">
+              {isSelfOnlyWorkAssignment(assignments, options?.selfUserId)
+                ? 'Việc chỉ giao cho chính bạn không cần Ban giám hiệu duyệt và được giao ngay.'
+                : 'Việc bạn giao cho tổ viên của tổ mình hoặc thành viên phòng ban mình làm Trưởng không cần Ban giám hiệu duyệt và được giao ngay.'}
+            </p>
+          ) : null}
           {feedback.text ? <div className={`work-feedback ${feedback.type}`}>{feedback.text}</div> : null}
           <div className="work-editor-actions duty-editor-actions">
             <button type="button" className="work-ghost-button" onClick={editingDocument ? () => setEditConfirm('cancel') : reset}>{editingDocument ? 'Hủy sửa' : 'Xóa biểu mẫu'}</button>
@@ -1096,8 +1297,8 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                 : pendingSettlement
                   ? 'Thử hoàn tất lại'
                   : editingDocument
-                    ? 'Lưu thay đổi'
-                    : 'Tạo'}
+                    ? (formRequiresApproval ? 'Lưu và gửi duyệt lại' : 'Lưu thay đổi')
+                    : (formRequiresApproval ? 'Gửi duyệt' : 'Tạo')}
             </button>
           </div>
         </form>
@@ -1109,6 +1310,11 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
           fileName={file?.name || ''}
           assignments={assignments}
           catalogs={options}
+          approverNames={needsApproverPick
+            ? (options?.approvers || [])
+                .filter((person) => approverIds.includes(String(person._id)))
+                .map((person) => person.name)
+            : null}
           pending={saving}
           onCancel={() => setPreviewOpen(false)}
           onConfirm={() => void persistWork()}
@@ -1125,12 +1331,13 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
         }}
       />
 
+      {!hideCompletionQueue ? <ReviewedCompletions items={listData?.reviewedCompletions} /> : null}
       {!hideCompletionQueue && pendingCompletionReviews.length ? (
         <section className="work-completion-queue">
           <header>
             <div>
               <span>DUYỆT HOÀN THÀNH</span>
-              <h3>{pendingCompletionReviews.length} task đang chờ duyệt</h3>
+              <h3>{pendingCompletionReviews.length} việc đang chờ duyệt</h3>
             </div>
           </header>
           <div className="work-user-list">
@@ -1145,6 +1352,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                     {item.submittedLate ? <span className="work-late-flag">Nộp trễ</span> : null}
                   </div>
                   <SubmitterNote note={item.note} />
+                  <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
                 </div>
                 <div className="work-completion-review-actions">
                   <WorkStatus status="pending_completion" />
@@ -1221,9 +1429,20 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                       </WorkIconButton>
                     ) : null}
                   </div>
-                  {document.canEdit || document.canDelete ? null : (
-                    <p className="work-document-locked">Đã có người nộp · Không thể sửa hoặc xóa</p>
+                  {document.canEdit || document.canDelete || !(document.hasSubmissions || document.approvalLocked) ? null : (
+                    <p className="work-document-locked">
+                      {document.hasSubmissions
+                        ? WORK_HAS_SUBMISSIONS_NOTE
+                        : document.autoApprovedAt
+                          ? 'Duyệt tự động bởi hệ thống lúc 18:00 · Không thể sửa hoặc xóa'
+                          : 'Ban giám hiệu đã duyệt · Không thể sửa hoặc xóa'}
+                    </p>
                   )}
+                  {document.approvalTotal > 0 && (document.status !== 'approved' || cardOpen) ? (
+                    <div className="duty-detail">
+                      <WorkApprovalProgress document={document} />
+                    </div>
+                  ) : null}
                   {cardOpen ? (
                     <div className="duty-detail">
                       {document.privateFile && document.fileName ? (
@@ -1244,25 +1463,36 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                         <section key={assignment._id || assignment.departmentId} data-focus-id={assignment._id || undefined}>
                           <header>
                             <strong>
-                              {assignment.type === 'individual' ? 'Cá nhân' : assignment.departmentName}
+                              {assignment.departmentName || 'Cá nhân'}
                             </strong>
-                            <WorkStatus status={assignment.status || 'unassigned'} />
+                            <WorkStatus status={workAssignmentDisplayStatus(document, assignment)} />
                           </header>
                           <p>{assignment.content}</p>
                           <small>
                             Hạn {formatWorkDate(assignment.deadline)}
-                            {assignment.taskCount != null ? ` · ${assignment.taskCompletedCount || 0}/${assignment.taskCount} hoàn thành` : ''}
+                            {assignment.taskCount != null && !isWorkDocumentUnreleased(document)
+                              ? ` · ${assignment.taskCompletedCount || 0}/${assignment.taskCount} hoàn thành`
+                              : ''}
                           </small>
                           {assignment.members?.length ? (
                             <div className="work-member-progress">
-                              {assignment.members.map((member) => (
+                              {assignment.members.map((member) => (isWorkDocumentUnreleased(document) ? (
+                                // Not handed out yet: list who will receive it, without progress.
+                                <span key={member._id} className="work-member-chip status-unreleased">{member.name}</span>
+                              ) : (
                                 <span key={member._id} className={`work-member-chip status-${member.status}`}>
                                   {member.name} · {workStatusLabel(member.status)}
                                   {member.qualityPercent != null ? ` · ${member.qualityPercent}%` : ''}
                                 </span>
-                              ))}
+                              )))}
                             </div>
                           ) : null}
+                          {(assignment.members || []).filter((member) => member.evidenceFileName).map((member) => (
+                            <div key={`file-${member._id}`} className="work-member-evidence">
+                              <small>{member.name}</small>
+                              <EvidenceFile workItemId={assignment._id} userId={member._id} fileName={member.evidenceFileName} />
+                            </div>
+                          ))}
                         </section>
                       ))}
                     </div>
@@ -1297,7 +1527,7 @@ function PersonalTaskAssignModal({ work, users, onClose, onSubmit, saving }) {
         <button type="button" className="work-modal-close" onClick={onClose} aria-label="Đóng">×</button>
         <span className="work-kicker">Công việc cá nhân</span>
         <h3>Chỉ định đầu mục</h3>
-        <p className="work-modal-context">{work.departmentName} · Hạn phòng ban {formatWorkDate(work.deadline)}</p>
+        <p className="work-modal-context">{work.departmentName} · Hạn của tổ {formatWorkDate(work.deadline)}</p>
         <label className="work-field-label" htmlFor="personal-title">Tên công việc <small>{title.length}/200</small></label>
         <input id="personal-title" type="text" maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ví dụ: Tổng hợp danh sách hồ sơ…" required />
         <label className="work-field-label" htmlFor="personal-deadline">Hạn chót hoàn thành</label>
@@ -1325,7 +1555,7 @@ function PersonalTaskAssignModal({ work, users, onClose, onSubmit, saving }) {
               <span><strong>{person.name}</strong><small>{person.positionName || 'Chưa gán chức vụ'}</small></span>
             </label>
           ))}
-          {!users.length ? <p className="work-muted">Không có user cấp thấp hơn cùng phòng ban.</p> : null}
+          {!users.length ? <p className="work-muted">Không có user cấp thấp hơn cùng tổ chuyên môn.</p> : null}
           {users.length && !visibleUsers.length ? <p className="work-muted">Không tìm thấy người phù hợp.</p> : null}
         </div>
         <div className="work-modal-actions">
@@ -1362,7 +1592,8 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
   const [completingSaving, setCompletingSaving] = useState(false);
   const [reviewing, setReviewing] = useState(null);
   const [reviewSaving, setReviewSaving] = useState(false);
-  const [decidingId, setDecidingId] = useState(null);
+  const [deciding, setDeciding] = useState(null);
+  const [decisionSaving, setDecisionSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [listTab, setListTab] = useState(WORK_LIST_TAB_TODO);
   const [listSearch, setListSearch] = useState(emptyWorkSearch);
@@ -1470,23 +1701,91 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
     }
   };
 
-  const handleDecision = async (documentId, decision) => {
-    setDecidingId(documentId);
+  const handleDecision = async ({ decision, reason }) => {
+    if (!deciding) return;
+    const documentId = deciding.document._id;
+    setDecisionSaving(true);
     setFeedback({ type: '', text: '' });
     try {
       if (decision === 'approve') {
         await approveDocument({ documentId });
-        setFeedback({ type: 'success', text: 'Bạn đã duyệt công văn.' });
+        setFeedback({ type: 'success', text: 'Bạn đã duyệt công việc.' });
       } else {
-        await rejectDocument({ documentId });
-        setFeedback({ type: 'success', text: 'Bạn đã xác nhận không duyệt công văn.' });
+        await rejectDocument({ documentId, reason });
+        setFeedback({ type: 'success', text: 'Đã trả lại công việc cho người tạo.' });
       }
-    } catch {
-      setFeedback({ type: 'error', text: 'Không thể cập nhật quyết định duyệt công văn lúc này.' });
+      setDeciding(null);
+    } catch (error) {
+      setDeciding(null);
+      setFeedback({ type: 'error', text: messageFor(error) });
     } finally {
-      setDecidingId(null);
+      setDecisionSaving(false);
     }
   };
+
+  const approvals = data.approvals || [];
+  const awaitingApprovals = approvals.filter((document) => document.awaitingMyDecision);
+  const decidedApprovals = approvals.filter((document) => !document.awaitingMyDecision);
+  const renderApprovalCard = (document) => (
+    <article className="work-user-card approval-card" key={document._id} data-focus-id={document._id}>
+      <div className="work-user-card-top">
+        <span className="work-card-eyebrow">
+          {workCreatorLabel(document)}
+          {document.submittedAt ? ` · gửi ${formatWorkDateTime(document.submittedAt)}` : ''}
+        </span>
+        <WorkStatus status={document.status} />
+      </div>
+      <h3>{document.title || document.fileName}</h3>
+      {workLastEditedLabel(document) ? (
+        <p className="work-edited-note">{workLastEditedLabel(document)}</p>
+      ) : null}
+      {document.privateFile && document.fileName ? (
+        <PrivateFileLink
+          className="work-file-link"
+          documentId={document._id}
+          fileName={document.fileName}
+          fileUrl={document.fileUrl}
+          privateFile={document.privateFile}
+        >
+          {document.fileName}
+        </PrivateFileLink>
+      ) : null}
+      <div className="work-document-assignments">
+        {(document.assignments || []).map((assignment) => (
+          <section key={assignment._id || `${assignment.departmentId}-${assignment.content}`}>
+            <header>
+              <strong>{assignment.departmentName || 'Cá nhân'}</strong>
+            </header>
+            <p>{assignment.content}</p>
+            <small>Hạn {formatWorkDate(assignment.deadline)} · {assignment.taskCount || 0} người</small>
+          </section>
+        ))}
+      </div>
+      <WorkApprovalProgress document={document} />
+      {document.awaitingMyDecision ? (
+        <div className="work-approval-actions">
+          {document.canReject ? (
+            <button
+              type="button"
+              className="work-reject-button"
+              disabled={decisionSaving}
+              onClick={() => setDeciding({ document, mode: 'reject' })}
+            >
+              Trả lại
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="work-primary-button"
+            disabled={decisionSaving}
+            onClick={() => setDeciding({ document, mode: 'approve' })}
+          >
+            Duyệt
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
 
   /** @param {{ uploaded?: { driveFileId: string, driveChecksum?: string, cleanupToken: string, fileName: string, fileType: string, fileSize: number }, note?: string, documentTypeId?: string }} [result] */
   const handleCompleteWorkItem = async (result = {}) => {
@@ -1508,7 +1807,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
       });
       await settleWorkUploadedFile(fetchAccessToken, uploaded.cleanupToken, true);
       setCompleting(null);
-      setFeedback({ type: 'success', text: 'Đã nộp công việc. Người tạo sẽ đánh dấu hoàn thành.' });
+      setFeedback({ type: 'success', text: 'Đã nộp công việc. Người có quyền duyệt sẽ xem và đánh dấu hoàn thành.' });
     } catch {
       setFeedback({ type: 'error', text: 'Không thể đánh dấu hoàn thành lúc này.' });
     } finally {
@@ -1565,7 +1864,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
       setReviewing(null);
       setFeedback({
         type: 'success',
-        text: decision === 'approve' ? 'Đã duyệt hoàn thành task.' : 'Đã từ chối và trả task về cho user.',
+        text: decision === 'approve' ? 'Đã duyệt hoàn thành công việc.' : 'Đã trả kết quả về cho người nộp.',
       });
     } catch {
       setFeedback({ type: 'error', text: 'Không thể duyệt hoàn thành lúc này.' });
@@ -1584,7 +1883,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
           <header>
             <div>
               <span>DUYỆT HOÀN THÀNH</span>
-              <h3>{pendingCompletionReviews.length} task đang chờ bạn duyệt</h3>
+              <h3>{pendingCompletionReviews.length} việc đang chờ bạn duyệt</h3>
             </div>
           </header>
           <div className="work-user-list">
@@ -1596,8 +1895,10 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                   <div className="work-card-meta">
                     <span>Người nộp <strong>{item.userName}</strong></span>
                     <span>Hạn <strong>{formatWorkDate(item.deadline)}</strong></span>
+                    {item.submittedLate ? <span className="work-late-flag">Nộp trễ</span> : null}
                   </div>
                   <SubmitterNote note={item.note} />
+                  <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
                 </div>
                 <div className="work-completion-review-actions">
                   <WorkStatus status="pending_completion" />
@@ -1611,67 +1912,31 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
         </section>
       ) : null}
 
-      {false && isApprover ? (
-        <div className="work-user-list">
-          {!data.approvals.length ? (
-            <div className="work-empty"><span>✓</span><h3>Không có công văn cần xử lý</h3><p>Khi Admin chỉ định bạn duyệt, hồ sơ sẽ xuất hiện tại đây.</p></div>
-          ) : data.approvals.map((document) => {
-            const ownApproval = document.approvers.find((person) => String(person._id) === String(data.userId));
-            const canApprove = document.status === 'pending' && ownApproval && !ownApproval.approved && !ownApproval.rejected;
-            const canReject = canApprove && document.approvalCount === 0;
-            return (
-              <article className="work-user-card approval-card" key={document._id} data-focus-id={document._id}>
-                <div className="work-user-card-top">
-                  <div>
-                    <span className="work-file-badge doc">{document.fileName.split('.').pop().toUpperCase()}</span>
-                    <span className="work-card-eyebrow">Công văn · {document.assignmentCount} phân công</span>
-                  </div>
-                  <WorkStatus status={document.status} />
-                </div>
-                <h3>{document.fileName}</h3>
-                <div className="work-card-meta"><span>Duyệt <strong>{document.approvalCount}/{document.approvalTotal}</strong></span></div>
-                <PrivateFileLink
-                  className="work-file-link"
-                  documentId={document._id}
-                  fileName={document.fileName}
-                  fileUrl={document.fileUrl}
-                  privateFile={document.privateFile}
-                >
-                  {document.fileName}
-                </PrivateFileLink>
-                <div className="work-document-assignments">
-                  {document.assignments.map((assignment) => (
-                    <section key={assignment._id || assignment.departmentId}>
-                      <header>
-                        <strong>{assignment.type === 'individual' ? 'Cá nhân' : assignment.departmentName}</strong>
-                        <WorkStatus status={assignment.status || 'unassigned'} />
-                      </header>
-                      <p>{assignment.content}</p>
-                      <small>Hạn {formatWorkDate(assignment.deadline)} · {assignment.taskCount || 0} người</small>
-                    </section>
-                  ))}
-                </div>
-                {canApprove ? (
-                  <div className="work-approval-actions">
-                    <button type="button" className="work-primary-button" disabled={decidingId === document._id} onClick={() => void handleDecision(document._id, 'approve')}>
-                      ✓ Tôi duyệt công văn này
-                    </button>
-                    {canReject ? (
-                      <button type="button" className="work-reject-button" disabled={decidingId === document._id} onClick={() => void handleDecision(document._id, 'reject')}>
-                        × Tôi không duyệt công văn này
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
+      <ReviewedCompletions items={data?.reviewedCompletions} />
+
+      {approvals.length ? (
+        <section className="duty-list-section work-approval-queue" aria-label="Công việc chờ tôi duyệt">
+          <DutyListHeading>Chờ tôi duyệt</DutyListHeading>
+          {awaitingApprovals.length ? (
+            <div className="work-user-list">{awaitingApprovals.map(renderApprovalCard)}</div>
+          ) : (
+            <div className="work-empty">
+              <h3>Không có công việc chờ bạn duyệt</h3>
+              <p>Khi Văn thư/Quản trị gửi công việc cần Ban giám hiệu duyệt, công việc sẽ xuất hiện tại đây.</p>
+            </div>
+          )}
+          {decidedApprovals.length ? (
+            <details className="work-approval-history">
+              <summary>Đã xử lý trong 30 ngày ({decidedApprovals.length})</summary>
+              <div className="work-user-list">{decidedApprovals.map(renderApprovalCard)}</div>
+            </details>
+          ) : null}
+        </section>
       ) : null}
 
       {isAdminMod || isAssigner || (!isAdminMod && !isApprover && !isAssigner) ? (
         <div className="duty-list-section">
-          <DutyListHeading>Việc của tôi</DutyListHeading>
+          <DutyListHeading>Việc được giao</DutyListHeading>
           <div className="duty-list-toolbar">
             <WorkListTabs tab={listTab} onChange={setListTab} counts={mineTabCounts} />
           </div>
@@ -1679,12 +1944,19 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
           {isAdminMod ? (
             visibleMyTasks.length === 0 ? <WorkListEmpty tab={listTab} /> : filteredMyTasks.length === 0 ? <WorkListEmpty filtered /> : (
               <div className="duty-modern-list">
-                {filteredMyTasks.map((task) => {
-                  const cardOpen = String(expanded || '') === String(task._id);
+                {/* Góp ý tập huấn 2026-12-21: three parts by who assigned the work. */}
+                {WORK_SOURCE_GROUPS.map(([source, heading]) => {
+                  const groupTasks = filteredMyTasks.filter((item) => (item.source || 'bgh') === source);
+                  if (!groupTasks.length) return null;
                   return (
-                    <article className={`duty-modern-card ${cardOpen ? 'is-open' : ''}`} key={task._id} data-focus-id={task._id} data-document-id={task.documentId}>
+                <section className="work-source-group" key={source} aria-label={heading}>
+                <h4 className="work-source-heading">{heading} <span>{groupTasks.length}</span></h4>
+                {groupTasks.map((task) => {
+                  return (
+                    <article className="duty-modern-card" key={task._id} data-focus-id={task._id} data-document-id={task.documentId}>
                       <PersonalReminderLayout
                         show={showWorkReminders}
+                        enabled={Boolean(workReminderMap.get(String(task._id))?.enabled)}
                         panel={(
                           <PersonalReminderPanel
                             kind="work"
@@ -1696,20 +1968,14 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                           />
                         )}
                       >
-                      <button
-                        type="button"
-                        className="duty-card-toggle"
-                        onClick={() => setExpanded(cardOpen ? null : task._id)}
-                        aria-expanded={cardOpen}
-                        aria-label={cardOpen ? 'Thu gọn' : 'Chi tiết'}
-                        title={cardOpen ? 'Thu gọn' : 'Chi tiết'}
-                      >
+                      {(reminderToggle) => (<>
+                      <div className="duty-card-toggle is-static">
                         <WorkListSummary
                           item={task}
                           status={<WorkStatus status={task.status === 'pending' ? 'pending_task' : task.status} />}
                         />
-                        <WorkExpandHint open={cardOpen} />
-                      </button>
+                        {reminderToggle}
+                      </div>
                       <div className="row-actions duty-actions">
                         <WorkChatButton documentId={task.documentId} title={task.documentTitle || task.content} />
                         {task.status === 'pending' || task.status === 'pending_task' || task.status === 'overdue' || task.status === 'rejected_completion' ? (
@@ -1724,8 +1990,8 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                           </button>
                         ) : null}
                       </div>
-                      {cardOpen ? (
-                        <div className="duty-detail">
+                        {/* Always shown (owner 2026-12-22): there is little in it. */}
+                        <div className="duty-detail work-detail-inline">
                           {task.rejectionReason ? (
                             <div className="work-rejection-banner" role="status">
                               <strong>Lý do chưa duyệt</strong>
@@ -1733,6 +1999,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                             </div>
                           ) : null}
                           <SubmitterNote note={task.completion?.note} label="Nội dung đã gửi người giao" />
+                          <EvidenceFile workItemId={task._id} userId={data?.userId} fileName={task.completion?.evidenceFileName} />
                           <PrivateFileLink
                             className="work-file-link"
                             documentId={task.documentId}
@@ -1755,7 +2022,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                           ) : null}
                           {task.type === 'department' && task.members?.length ? (
                             <details className="work-member-details">
-                              <summary>Xem tiến độ cả phòng ban ({task.members.length})</summary>
+                              <summary>Xem tiến độ cả tổ ({task.members.length})</summary>
                               <div className="work-member-progress">
                                 {task.members.map((member) => (
                                   <span key={member._id} className={`work-member-chip status-${member.status}`}>
@@ -1767,15 +2034,22 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                             </details>
                           ) : null}
                           {task.status === 'pending_completion' ? (
-                            <small className="work-overdue-note">Đang chờ Admin/Mod duyệt hoàn thành.</small>
+                            <small className="work-overdue-note">
+                              {task.reviewedByLeaders
+                                ? 'Đang chờ Ban Giám hiệu, tổ trưởng hoặc trưởng phòng ban duyệt hoàn thành.'
+                                : 'Đang chờ người giao việc duyệt hoàn thành.'}
+                            </small>
                           ) : null}
                           {task.status === 'completed_late' ? (
                             <small className="work-overdue-note">Đã hoàn thành trễ hạn — sẽ ghi nhận vào KPI.</small>
                           ) : null}
                         </div>
-                      ) : null}
+                      </>)}
                       </PersonalReminderLayout>
                     </article>
+                  );
+                })}
+                </section>
                   );
                 })}
               </div>
@@ -1936,8 +2210,17 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
           saving={reviewSaving}
         />
       ) : null}
+      {deciding ? (
+        <WorkDocumentDecisionModal
+          document={deciding.document}
+          mode={deciding.mode}
+          onClose={() => setDeciding(null)}
+          onSubmit={(result) => void handleDecision(result)}
+          saving={decisionSaving}
+        />
+      ) : null}
     </section>
-      {data.canCreate ? <WorkManagement allowCreate hideCompletionQueue focusTarget={focusTarget} /> : null}
+      {data.canCreate ?<WorkManagement allowCreate hideCompletionQueue focusTarget={focusTarget} /> : null}
       {workChatDialog}
     </>
   );

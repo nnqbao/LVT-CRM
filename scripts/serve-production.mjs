@@ -1,22 +1,34 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { copyFile, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { promisify } from 'node:util';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ConvexHttpClient } from 'convex/browser';
 import { anyApi } from 'convex/server';
 import { DriveUploadStages } from './lib/drive-upload-stages.mjs';
 import { AsyncSemaphore, DriveFileCache, DRIVE_CACHE_TTL_MS, workFileCacheIdentity, workFileVersion } from './lib/drive-file-cache.mjs';
 import { retryDriveDownload } from './lib/drive-download-retry.mjs';
-import { canonicalUploadMime, downloadContentPolicy } from './lib/file-content-policy.mjs';
+import { convexLocalPorts } from './lib/convex-local-ports.mjs';
+import {
+  convexSiteUrl,
+  isConvexObjectKey,
+  readConvexObject,
+  restoreConvexObject,
+  storeConvexObject,
+} from './lib/convex-file-objects.mjs';
+import { archiveConfig, readArchivedFile } from './lib/file-archive.mjs';
+import { downloadContentPolicy } from './lib/file-content-policy.mjs';
 import { FileHttpError, classifyFileError } from './lib/file-http-errors.mjs';
 import { matchAvatarFileRoute, matchDriveMutationRoute } from './lib/file-route-policy.mjs';
+import { staticFrameHeaders } from './lib/static-frame-policy.mjs';
+import { parseByteRange, staticEtag } from './lib/static-range.mjs';
+import { wellKnownResponse } from './lib/well-known.mjs';
 import {
   buildAuthorizedSharedSchedulePdf,
   parseSharedScheduleQuery,
@@ -24,20 +36,36 @@ import {
 import {
   assertStagedUploadOwner,
   settleClaimedUpload,
-  throwUploadRegistrationError,
 } from './lib/staged-upload-cleanup.mjs';
 import { authorizeUpload, uploadApiForPurpose } from './lib/upload-authorization.mjs';
+import { EXTRACT_EXTENSIONS, extractDocumentText } from './lib/document-extract.mjs';
+import { parseDocumentFields } from './lib/document-fields.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distRoot = path.join(projectRoot, 'dist');
+// Kept outside dist/ so it is never served as a public static file.
+const designLibraryFile = path.join(projectRoot, 'design', 'component-library', 'index.html');
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3007);
+// Both LaunchAgents set CONVEX_URL (Convex Cloud). The only fallback is this checkout's own
+// self-hosted reservation (untracked infra/convex-local/.env); never guess a port, since other
+// projects' backends listen on this machine.
 const convexUrl = process.env.CONVEX_URL
   || process.env.CONVEX_SELF_HOSTED_URL
-  || 'http://127.0.0.1:3210';
+  || convexLocalPorts()?.backend;
+if (!convexUrl) {
+  console.error('CONVEX_URL is not set (and infra/convex-local/.env has no reservation).');
+  process.exit(78);
+}
+const localConvex = convexLocalPorts();
+const convexSite = convexSiteUrl(
+  convexUrl,
+  process.env.CONVEX_SITE_URL || (localConvex && convexUrl === localConvex.backend ? localConvex.site : ''),
+);
+// Legacy Drive objects (uploaded before files moved to Convex Storage) are still read/deleted via gog.
 const driveAccount = process.env.LVT_DRIVE_ACCOUNT || 'bemiagent@gmail.com';
 const maxFileSize = 20 * 1024 * 1024;
-const acceptedExtensions = new Set(['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg']);
+const acceptedExtensions = new Set(['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg', 'webp']);
 const execFileAsync = promisify(execFile);
 const driveFileCache = new DriveFileCache({
   directory: process.env.LVT_DRIVE_CACHE_PATH || path.join(projectRoot, '.runtime', 'drive-file-cache'),
@@ -61,6 +89,7 @@ const contentTypes = new Map([
   ['.jpg', 'image/jpeg'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
+  ['.mp4', 'video/mp4'],
   ['.png', 'image/png'],
   ['.svg', 'image/svg+xml'],
   ['.webp', 'image/webp'],
@@ -102,15 +131,6 @@ function applyPrivateDownloadHeaders(response, fileName, size, etag, cacheStatus
   response.setHeader('X-Cache', cacheStatus);
 }
 
-function driveFolderId() {
-  if (process.env.LVT_DRIVE_FOLDER_ID) return process.env.LVT_DRIVE_FOLDER_ID;
-  return execFileSync(
-    '/usr/bin/security',
-    ['find-generic-password', '-s', 'lvt-crm-drive-folder-id', '-a', driveAccount, '-w'],
-    { encoding: 'utf8' },
-  ).trim();
-}
-
 async function authorizedClient(request) {
   const token = bearerToken(request);
   if (!token) throw new Error('UNAUTHORIZED');
@@ -126,6 +146,11 @@ function uploadApi(stage, name) {
 async function deleteDriveFile(driveFileId) {
   if (!driveFileId || !/^[a-zA-Z0-9_-]+$/.test(driveFileId)) {
     throw new FileHttpError(400, 'INVALID_FILE');
+  }
+  if (isConvexObjectKey(driveFileId)) {
+    // Convex deletes the object itself inside the authorized cleanup mutation that follows.
+    await driveFileCache.invalidateDriveFile(driveFileId);
+    return;
   }
   try {
     await execFileAsync(
@@ -224,7 +249,7 @@ async function handleCleanupJob(request, response, cleanupJobId, purpose) {
   response.end();
 }
 
-async function uploadToDrive(request, response) {
+async function uploadPrivateFile(request, response) {
   const fileName = safeFileName(request);
   const declaredSize = Number(request.headers['content-length'] || 0);
   // Content-Length can be absent when proxies use chunked transfer; allow and count bytes instead.
@@ -245,13 +270,11 @@ async function uploadToDrive(request, response) {
   }
 
   const client = await authorizedClient(request);
-  const purpose = String(request.headers['x-lvt-upload-purpose'] || '').trim() === 'people-review'
-    ? 'people-review'
-    : 'work';
+  const requestedPurpose = String(request.headers['x-lvt-upload-purpose'] || '').trim();
+  const purpose = ['people-review', 'register', 'records', 'boarding-eval', 'tech-report'].includes(requestedPurpose) ? requestedPurpose : 'work';
   const actor = await authorizeUpload(client, purpose);
-  await collectStaleUploads(client, actor?.userId);
 
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'lvt-drive-upload-'));
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'lvt-file-upload-'));
   const temporaryFile = path.join(temporaryDirectory, 'upload.bin');
   const hash = createHash('sha256');
   let received = 0;
@@ -271,87 +294,48 @@ async function uploadToDrive(request, response) {
     await pipeline(request, limiter, createWriteStream(temporaryFile, { mode: 0o600 }));
     if (received <= 0) throw new Error('INVALID_FILE');
     if (declaredSize > 0 && received !== declaredSize) throw new Error('WORK_FILE_SIZE_MISMATCH');
+    const driveChecksum = hash.digest('hex');
 
-    let stdout;
-    try {
-      ({ stdout } = await execFileAsync(
-        '/opt/homebrew/bin/gog',
-        [
-        'drive',
-        'upload',
-        temporaryFile,
-        '--account',
-        driveAccount,
-        '--parent',
-        driveFolderId(),
-        '--name',
-        fileName,
-        '--mime-type',
-        canonicalUploadMime(fileName),
-        '--json',
-        '--no-input',
-        ],
-        { maxBuffer: 1024 * 1024 },
-      ));
-    } catch (error) {
-      throw new FileHttpError(502, 'DRIVE_UPLOAD_FAILED', error);
-    }
-    const result = JSON.parse(stdout);
-    const uploaded = result.file || result.upload || result;
-    if (!uploaded?.id) throw new Error('DRIVE_UPLOAD_INVALID_RESPONSE');
-    const cleanupToken = randomUUID();
+    // Convex stores the object and registers its staged-upload row (owner = this user) atomically
+    // per request; a failed registration discards the object there.
+    const uploaded = await storeConvexObject({
+      siteUrl: convexSite,
+      token: bearerToken(request),
+      filePath: temporaryFile,
+      fileName,
+      purpose,
+      checksum: driveChecksum,
+    });
+    const { cleanupToken } = uploaded;
     const stage = {
-      driveFileId: uploaded.id,
+      driveFileId: uploaded.driveFileId,
       purpose,
       userId: String(actor?.userId || ''),
       createdAt: Date.now(),
+      driveChecksum,
     };
-    try {
-      await client.mutation(uploadApi(stage, 'registerDriveUpload'), {
-        cleanupToken,
-        driveFileId: uploaded.id,
-      });
-      await uploadStages.add(cleanupToken, stage);
-      const driveChecksum = hash.digest('hex');
-      stage.driveChecksum = driveChecksum;
-      try {
-        await driveFileCache.getOrCreate(
-          workFileCacheIdentity({ driveFileId: uploaded.id, driveChecksum, fileSize: received }),
-          (destination) => copyFile(temporaryFile, destination),
-        );
-      } catch (cacheError) {
-        console.error('LVT Drive upload prewarm failed', {
-          code: cacheError instanceof Error ? cacheError.message : 'UNKNOWN',
-        });
-      }
-    } catch (error) {
-      await throwUploadRegistrationError({
-        registrationError: error,
-        settleStage: () => settleClaimedStage(client, cleanupToken, stage),
-        deleteDriveFile: () => deleteDriveFile(uploaded.id),
-        onCleanupFailure: ({ stageCleanupError, driveCleanupError }) => {
-          console.error('LVT failed upload cleanup also failed', {
-            cleanupToken,
-            stageCode: stageCleanupError instanceof Error ? stageCleanupError.message : 'UNKNOWN',
-            driveCode: driveCleanupError instanceof Error ? driveCleanupError.message : 'UNKNOWN',
-          });
-        },
-      });
-    }
+    await uploadStages.add(cleanupToken, stage);
 
     response.writeHead(201, {
       'Cache-Control': 'no-store',
       'Content-Type': 'application/json; charset=utf-8',
     });
     response.end(`${JSON.stringify({
-      driveFileId: uploaded.id,
+      driveFileId: uploaded.driveFileId,
       cleanupToken,
-      driveChecksum: stage.driveChecksum,
+      driveChecksum,
       fileSize: received,
     })}\n`);
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
+
+  // Optional maintenance: never a prerequisite for (or a delay before) the upload itself.
+  collectStaleUploads(client, actor?.userId).catch((error) => {
+    console.error('LVT stale upload sweep failed', {
+      code: error instanceof Error ? error.message : 'UNKNOWN',
+    });
+  });
 }
 
 async function downloadDriveFile(destination, file, requestLabel) {
@@ -383,22 +367,75 @@ async function downloadDriveFile(destination, file, requestLabel) {
   ));
 }
 
-async function downloadLegacyStorageFile(destination, file) {
+async function readLegacyStorageFile(file) {
   if (!file.storageUrl) throw new Error('WORK_FILE_NOT_FOUND');
   const response = await fetch(file.storageUrl);
   if (!response.ok) throw new Error('WORK_FILE_NOT_FOUND');
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length) throw new Error('EMPTY_FILE');
-  await writeFile(destination, bytes);
+  return bytes;
 }
 
-async function serveAuthorizedDriveFile(request, response, file, requestLabel) {
+const archiveReads = new Map();
+
+/**
+ * Reads a Convex file. An old work file may be archived (convex/fileArchive.ts): Convex has just authorized the
+ * caller and names the copies; the bytes come from My Cloud, else Drive, and go back to Convex in the background.
+ */
+async function readConvexFile(request, file, query) {
+  const token = bearerToken(request);
+  try {
+    return await readConvexObject({ siteUrl: convexSite, token, query, expectedChecksum: file.driveChecksum || null });
+  } catch (error) {
+    const archived = error instanceof FileHttpError ? error.archived : null;
+    if (!archived) throw error;
+    const config = archiveConfig();
+    if (!config) throw new FileHttpError(503, 'FILE_ARCHIVE_UNAVAILABLE', error);
+    // Several people opening the same old file share one read.
+    let reading = archiveReads.get(archived.key);
+    if (!reading) {
+      reading = readArchivedFile(config, archived).finally(() => archiveReads.delete(archived.key));
+      archiveReads.set(archived.key, reading);
+    }
+    const { bytes, from } = await reading.catch((cause) => {
+      throw new FileHttpError(503, 'FILE_ARCHIVE_UNAVAILABLE', cause);
+    });
+    console.log('LVT archived file opened', { from, bytes: bytes.length });
+    restoreConvexObject({ siteUrl: convexSite, token, query, bytes }).catch((cause) => {
+      console.error('LVT archived file restore failed', { code: cause instanceof Error ? cause.message : 'UNKNOWN' });
+    });
+    return bytes;
+  }
+}
+
+/**
+ * Files stored in Convex (`cvx_` objects and legacy `fileId` rows) pass through memory only: the
+ * gateway never writes school files to its disk. Legacy Drive objects keep the 24-hour disk cache
+ * because `gog` downloads to a file.
+ */
+async function serveAuthorizedDriveFile(request, response, file, requestLabel, convexQuery) {
   const sourceIdentity = workFileCacheIdentity(file);
+  if (!file.driveFileId || isConvexObjectKey(file.driveFileId)) {
+    // Same ETag as the former cache entry, so browser/app copies stay valid.
+    const etag = `"${driveFileCache.keyFor(sourceIdentity)}"`;
+    response.setHeader('Vary', 'Authorization');
+    if (request.headers['if-none-match'] === etag) {
+      applyPrivateDownloadHeaders(response, file.fileName, undefined, etag, 'REVALIDATED');
+      response.writeHead(304);
+      response.end();
+      return;
+    }
+    const bytes = await driveDownloadSemaphore.run(() => (file.driveFileId
+      ? readConvexFile(request, file, convexQuery)
+      : readLegacyStorageFile(file)));
+    applyPrivateDownloadHeaders(response, file.fileName, bytes.length, etag, 'BYPASS');
+    response.writeHead(200);
+    response.end(bytes);
+    return;
+  }
   const entry = await driveFileCache.getOrCreate(
     sourceIdentity,
-    (destination) => file.driveFileId
-      ? downloadDriveFile(destination, file, requestLabel)
-      : downloadLegacyStorageFile(destination, file),
+    (destination) => downloadDriveFile(destination, file, requestLabel),
   );
   applyPrivateDownloadHeaders(response, file.fileName, entry.size, entry.etag, entry.cacheStatus);
   response.setHeader('Vary', 'Authorization');
@@ -415,7 +452,128 @@ async function serveAuthorizedDriveFile(request, response, file, requestLabel) {
 async function downloadPeopleReviewFile(request, response, kind, fileId) {
   const client = await authorizedClient(request);
   const file = await client.query(anyApi.peopleReview.authorizeFileDownload, { kind, fileId });
-  await serveAuthorizedDriveFile(request, response, file, `people-review:${kind}:${fileId}`);
+  await serveAuthorizedDriveFile(request, response, file, `people-review:${kind}:${fileId}`, {
+    purpose: 'people-review',
+    kind,
+    fileId,
+  });
+}
+
+/** Sổ văn bản: file of a register entry (văn thư, BGH; everyone else only while it is Công khai). */
+async function downloadRegisterFile(request, response, entryId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.officeRegister.authorizeFileDownload, { entryId });
+  await serveAuthorizedDriveFile(request, response, file, `register:${entryId}`, {
+    purpose: 'register',
+    entryId,
+  });
+}
+
+/** Hồ sơ công khai: minh chứng of a record (every staff member except Bảo mẫu). */
+async function downloadRecordFile(request, response, recordId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.publicRecords.authorizeFileDownload, { recordId });
+  await serveAuthorizedDriveFile(request, response, file, `records:${recordId}`, {
+    purpose: 'records',
+    recordId,
+  });
+}
+
+/** Đánh giá bán trú: hình minh chứng of a violation (people who can read the evaluations). */
+async function downloadBoardingEvalFile(request, response, eventId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.boardingEval.authorizeFileDownload, { eventId });
+  await serveAuthorizedDriveFile(request, response, file, `boarding-eval:${eventId}`, {
+    purpose: 'boarding-eval',
+    eventId,
+  });
+}
+
+/** Góp ý kỹ thuật: the screenshot of a report (Super Admin only). */
+async function downloadTechReportFile(request, response, reportId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.techReports.authorizeFileDownload, { reportId });
+  await serveAuthorizedDriveFile(request, response, file, `tech-report:${reportId}`, {
+    purpose: 'tech-report',
+    reportId,
+  });
+}
+
+/**
+ * POST /api/register/extract — văn thư only. Reads the document's fields on this server (pdftotext /
+ * Tesseract, scripts/lib/document-extract.mjs) and returns suggestions; nothing is stored and the bytes
+ * stay in memory.
+ */
+async function extractRegisterFields(request, response) {
+  const fileName = safeFileName(request);
+  const extension = String(fileName || '').toLowerCase().split('.').pop();
+  if (!fileName || !EXTRACT_EXTENSIONS.has(extension)) throw new FileHttpError(400, 'EXTRACT_UNSUPPORTED');
+  if (Number(request.headers['content-length'] || 0) > maxFileSize) throw new FileHttpError(413, 'FILE_TOO_LARGE');
+  const client = await authorizedClient(request);
+  try {
+    await client.query(anyApi.officeRegister.authorizeFileUpload, {});
+  } catch (error) {
+    throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+  }
+  const chunks = [];
+  let received = 0;
+  for await (const chunk of request) {
+    received += chunk.length;
+    if (received > maxFileSize) throw new FileHttpError(413, 'FILE_TOO_LARGE');
+    chunks.push(chunk);
+  }
+  if (!received) throw new FileHttpError(400, 'INVALID_FILE');
+  let extracted;
+  try {
+    extracted = await extractDocumentText(Buffer.concat(chunks), fileName);
+  } catch (error) {
+    throw new FileHttpError(422, 'EXTRACT_FAILED', error);
+  }
+  const fields = parseDocumentFields(extracted.text);
+  response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(`${JSON.stringify({ method: extracted.method, fields })}\n`);
+}
+
+/**
+ * POST /api/register/summarize/:entryId — văn thư only (góp ý tập huấn 2026-12-21). Reads the stored file of a
+ * Sổ văn bản entry on this server (authorized download, bytes in memory only), extracts its text and asks
+ * Convex to write the ~100-word AI summary (officeRegister.summarizeFromText re-checks the văn thư and the
+ * monthly AI limit). Nothing is stored here.
+ */
+async function summarizeRegisterEntry(request, response, entryId) {
+  const client = await authorizedClient(request);
+  try {
+    await client.query(anyApi.officeRegister.authorizeFileUpload, {});
+  } catch (error) {
+    throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+  }
+  const file = await client.query(anyApi.officeRegister.authorizeFileDownload, { entryId });
+  if (!file?.driveFileId || !isConvexObjectKey(file.driveFileId)) throw new FileHttpError(404, 'FILE_NOT_FOUND');
+  const bytes = await readConvexObject({
+    siteUrl: convexSite,
+    token: bearerToken(request),
+    query: { purpose: 'register', entryId },
+    expectedChecksum: file.driveChecksum || null,
+  });
+  let extracted;
+  try {
+    extracted = await extractDocumentText(bytes, file.fileName);
+  } catch (error) {
+    throw new FileHttpError(422, 'EXTRACT_FAILED', error);
+  }
+  const text = String(extracted.text || '').replace(/\s+\n/g, '\n').trim();
+  if (text.length < 40) throw new FileHttpError(422, 'EXTRACT_EMPTY');
+  let result;
+  try {
+    result = await client.action(anyApi.officeRegister.summarizeFromText, { entryId, text: text.slice(0, 24000) });
+  } catch (error) {
+    // AI_BUDGET_EXCEEDED / AI_NOT_CONFIGURED / AI_CALL_FAILED come back as ConvexError data.
+    const code = typeof error?.data === 'string' ? error.data : '';
+    if (/^AI_[A-Z_]+$/.test(code)) throw new FileHttpError(409, code, error);
+    throw error;
+  }
+  response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(`${JSON.stringify({ summary: result.summary })}\n`);
 }
 
 async function workFileMetadata(request, response, documentId) {
@@ -435,7 +593,32 @@ async function workFileMetadata(request, response, documentId) {
 async function downloadFromDrive(request, response, documentId) {
   const client = await authorizedClient(request);
   const file = await client.query(anyApi.work.authorizeFileDownload, { documentId });
-  await serveAuthorizedDriveFile(request, response, file, `work:${documentId}`);
+  await serveAuthorizedDriveFile(request, response, file, `work:${documentId}`, {
+    purpose: 'work',
+    documentId,
+  });
+}
+
+/** File bằng chứng of a work submission: the submitter and the people who may approve it (convex/work.ts). */
+async function serveWorkEvidence(request, response, workItemId, userId, metadataOnly) {
+  const client = await authorizedClient(request);
+  let file;
+  try {
+    file = await client.query(anyApi.work.authorizeEvidenceDownload, { workItemId, userId });
+  } catch (error) {
+    // Self-hosted Convex masks the code ("Server Error"); a refusal must not look like an outage.
+    throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+  }
+  if (metadataOnly) {
+    response.writeHead(200, { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(`${JSON.stringify({ fileName: file.fileName, fileSize: file.fileSize, fileVersion: workFileVersion(file) })}\n`);
+    return;
+  }
+  await serveAuthorizedDriveFile(request, response, file, `work-evidence:${workItemId}:${userId}`, {
+    purpose: 'work-evidence',
+    workItemId,
+    userId,
+  });
 }
 
 async function avatarFileMetadata(request, response) {
@@ -492,6 +675,87 @@ async function downloadSharedDutySchedulePdf(request, response) {
   response.end(bytes);
 }
 
+async function serveDesignLibrary(request, response) {
+  const client = await authorizedClient(request);
+  try {
+    await client.query(anyApi.designLibrary.authorizeView, {});
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/ACCOUNT_LOCKED|USER_NOT_ACTIVE|PASSWORD_CHANGE_REQUIRED/.test(message)) {
+      throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+    }
+    throw error;
+  }
+  const html = await readFile(designLibraryFile);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.setHeader('Content-Length', html.length);
+  response.setHeader('Vary', 'Authorization');
+  response.writeHead(200);
+  response.end(html);
+}
+
+/**
+ * Guide videos live in Convex File Storage (convex/guideVideos.ts, public fictional content):
+ * /huong-dan/video/<id>.mp4|webp redirects to the published object, which answers byte ranges.
+ * Lookups are cached briefly; an unpublished id falls back to a local dist/ file (sandbox).
+ */
+const GUIDE_MEDIA_ROUTE = /^\/huong-dan\/video\/([a-z0-9-]{2,60})\.(mp4|webp)$/;
+const guideMediaCache = new Map();
+const GUIDE_MEDIA_TTL_MS = 5 * 60 * 1000;
+
+async function guideMediaUrl(videoId, kind) {
+  const key = `${videoId}:${kind}`;
+  const hit = guideMediaCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.url;
+  let url = null;
+  try {
+    url = await new ConvexHttpClient(convexUrl).query(anyApi.guideVideos.url, { videoId, kind });
+  } catch (error) {
+    console.error('LVT guide video lookup failed', { videoId, kind, code: error instanceof Error ? error.message.split('\n')[0] : 'UNKNOWN' });
+    return hit?.url || null;
+  }
+  guideMediaCache.set(key, { url, expires: Date.now() + (url ? GUIDE_MEDIA_TTL_MS : 60 * 1000) });
+  return url;
+}
+
+/** Guide videos: ETag revalidation and single byte ranges (Safari / iOS need 206 to play MP4). */
+async function serveStaticMedia(request, response, filePath) {
+  const info = await stat(filePath);
+  const etag = staticEtag(info);
+  response.setHeader('Accept-Ranges', 'bytes');
+  response.setHeader('ETag', etag);
+  if (request.headers['if-none-match'] === etag) {
+    response.writeHead(304);
+    response.end();
+    return;
+  }
+  const ifRange = request.headers['if-range'];
+  const range = ifRange && ifRange !== etag ? null : parseByteRange(request.headers.range, info.size);
+  if (range?.unsatisfiable) {
+    response.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
+    response.end();
+    return;
+  }
+  const start = range ? range.start : 0;
+  const end = range ? range.end : info.size - 1;
+  response.setHeader('Content-Length', end - start + 1);
+  if (range) response.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`);
+  response.writeHead(range ? 206 : 200);
+  if (request.method === 'HEAD') {
+    response.end();
+    return;
+  }
+  try {
+    await pipeline(createReadStream(filePath, { start, end }), response);
+  } catch (error) {
+    // Players routinely abort a range request when the viewer seeks; that is not a server error.
+    if (response.destroyed || error?.code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+    throw error;
+  }
+}
+
 async function existingFile(candidate) {
   try {
     const metadata = await stat(candidate);
@@ -512,7 +776,7 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === 'POST' && request.url === '/api/files/upload') {
-      await uploadToDrive(request, response);
+      await uploadPrivateFile(request, response);
       return;
     }
 
@@ -523,6 +787,46 @@ const server = createServer(async (request, response) => {
     }
     if (driveMutation?.kind === 'cleanup-job') {
       await handleCleanupJob(request, response, driveMutation.id, driveMutation.purpose);
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/register/extract') {
+      await extractRegisterFields(request, response);
+      return;
+    }
+    const registerSummary = request.method === 'POST'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/register\/summarize\/([a-z0-9]{10,64})$/)
+      : null;
+    if (registerSummary) {
+      await summarizeRegisterEntry(request, response, registerSummary[1]);
+      return;
+    }
+    const registerDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/register\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (registerDownload) {
+      await downloadRegisterFile(request, response, registerDownload[1]);
+      return;
+    }
+    const recordDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/records\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (recordDownload) {
+      await downloadRecordFile(request, response, recordDownload[1]);
+      return;
+    }
+    const techReportDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/tech-reports\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (techReportDownload) {
+      await downloadTechReportFile(request, response, techReportDownload[1]);
+      return;
+    }
+    const boardingEvalDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/boarding-eval\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (boardingEvalDownload) {
+      await downloadBoardingEvalFile(request, response, boardingEvalDownload[1]);
       return;
     }
 
@@ -546,6 +850,11 @@ const server = createServer(async (request, response) => {
       await downloadAvatar(request, response);
       return;
     }
+    const evidence = privatePath.match(/^\/api\/work-evidence\/([a-z0-9]{10,64})\/([a-z0-9]{10,64})(\/metadata)?$/);
+    if (evidence) {
+      await serveWorkEvidence(request, response, evidence[1], evidence[2], Boolean(evidence[3]));
+      return;
+    }
     const privateMetadata = privatePath.match(/^\/api\/files\/([^/]+)\/metadata$/);
     if (privateMetadata) {
       await workFileMetadata(request, response, privateMetadata[1]);
@@ -554,6 +863,11 @@ const server = createServer(async (request, response) => {
     const privateDownload = privatePath.match(/^\/api\/files\/([^/]+)$/);
     if (privateDownload) {
       await downloadFromDrive(request, response, privateDownload[1]);
+      return;
+    }
+
+    if (request.method === 'GET' && privatePath === '/api/design-library') {
+      await serveDesignLibrary(request, response);
       return;
     }
 
@@ -576,10 +890,37 @@ const server = createServer(async (request, response) => {
       response.end();
       return;
     }
+    const wellKnown = request.method === 'GET' || request.method === 'HEAD' ? wellKnownResponse(pathname) : null;
+    if (wellKnown) {
+      response.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'public, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      response.end(request.method === 'HEAD' ? undefined : wellKnown);
+      return;
+    }
     if (pathname.startsWith('/api/')) {
       response.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
       response.end('{"error":"FILE_NOT_FOUND"}\n');
       return;
+    }
+
+    const guideMedia = (request.method === 'GET' || request.method === 'HEAD') ? pathname.match(GUIDE_MEDIA_ROUTE) : null;
+    if (guideMedia) {
+      const target = await guideMediaUrl(guideMedia[1], guideMedia[2] === 'mp4' ? 'video' : 'poster');
+      if (target) {
+        // no-store: Cloudflare would otherwise keep the redirect for hours, pointing at an object a
+        // republish already deleted. Viewers keep the media itself 24 h (public/huong-dan-sw.js).
+        response.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+        response.end();
+        return;
+      }
+      if (!(await existingFile(path.resolve(distRoot, `.${pathname}`)))) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Video chưa được xuất bản.\n');
+        return;
+      }
     }
 
     const candidate = path.resolve(distRoot, `.${pathname}`);
@@ -595,10 +936,19 @@ const server = createServer(async (request, response) => {
     const isHashedAsset = filePath.startsWith(`${path.join(distRoot, 'assets')}${path.sep}`);
 
     response.setHeader('Content-Type', contentTypes.get(extension) || 'application/octet-stream');
+    const servedPath = `/${path.relative(distRoot, filePath).split(path.sep).join('/')}`;
+    for (const header of staticFrameHeaders(servedPath)) response.setHeader(header.name, header.value);
+    // The guide's service worker must reach viewers at once: Cloudflare keeps a no-cache .js for
+    // 4 hours, so a worker fix would lag behind; no-store makes it bypass the edge.
     response.setHeader(
       'Cache-Control',
-      isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
+      isHashedAsset ? 'public, max-age=31536000, immutable' : servedPath === '/huong-dan-sw.js' ? 'no-store' : 'no-cache',
     );
+
+    if (extension === '.mp4') {
+      await serveStaticMedia(request, response, filePath);
+      return;
+    }
 
     if (request.method === 'HEAD') {
       response.writeHead(200);
@@ -638,7 +988,7 @@ driveFileCache.prune().catch((error) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`LVT CRM production frontend listening on http://${host}:${port}`);
+  console.log(`THCS Lê Văn Tám DMS frontend listening on http://${host}:${port}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

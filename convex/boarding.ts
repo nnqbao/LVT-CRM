@@ -1,8 +1,12 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { BOARDING_TEACHER_GROUP_CODE, keepsMenuAccess } from "./boardingPolicy";
+import { normalizeMenuAccess } from "./menuAccess";
 import {
   currentUserOrThrow,
   isOperationalManagerRole,
+  isStaffDirectoryUser,
+  NANNY_NOT_ALLOWED,
   operationalManagerPermissionOrThrow,
   resolveUserMenuAccess,
 } from "./lib";
@@ -39,7 +43,43 @@ async function assertParticipants(ctx: { db: any }, userIds: string[]) {
     if (!user || user.status !== "active") {
       throw new Error("INVALID_BOARDING_TEACHER");
     }
+    // Kỳ bán trú lists giáo viên tham gia; Bảo mẫu accounts never take part (owner 2026-12-11).
+    if (!isStaffDirectoryUser(user)) throw new Error(NANNY_NOT_ALLOWED);
   }
+}
+
+/**
+ * Teachers newly added to a kỳ move to nhóm quyền "Giáo viên phụ trách bán trú", so the Bán trú menu opens for
+ * them. Only that one group, only ordinary accounts, and never when it would take a menu level away: those
+ * people keep their group and are named in the result. Removing someone from a kỳ changes no group.
+ */
+async function giveBoardingTeacherGroup(ctx: { db: any }, actorId: string, userIds: string[], now: number) {
+  const result = { moved: [] as string[], kept: [] as string[], groupMissing: false };
+  if (!userIds.length) return result;
+  const groups = await ctx.db.query("permissionGroups").collect();
+  const target = groups.find((group: any) => group.active && group.code === BOARDING_TEACHER_GROUP_CODE);
+  if (!target) return { ...result, groupMissing: true };
+  const targetAccess = normalizeMenuAccess(target.menuAccess);
+  for (const userId of userIds) {
+    const user = await ctx.db.get(userId);
+    if (!user || user.role !== "user" || String(user.permissionGroupId || "") === String(target._id)) continue;
+    const name = user.name || user.email || "";
+    const current = groups.find((group: any) => group.active && String(group._id) === String(user.permissionGroupId || ""));
+    if (current && !keepsMenuAccess(normalizeMenuAccess(current.menuAccess), targetAccess)) {
+      result.kept.push(name);
+      continue;
+    }
+    await ctx.db.patch(user._id, { permissionGroupId: target._id, updatedAt: now });
+    await ctx.db.insert("auditLogs", {
+      actorUserId: actorId,
+      action: "user.boarding_teacher_group",
+      targetUserId: user._id,
+      details: JSON.stringify({ from: user.permissionGroupId || null, to: target._id }),
+      at: now,
+    });
+    result.moved.push(name);
+  }
+  return result;
 }
 
 async function assertUniquePeriod(
@@ -81,7 +121,7 @@ export const listAdmin = query({
       positions.map((position) => [String(position._id), position.name]),
     );
     const activeUsers = users
-      .filter((user) => user.status === "active")
+      .filter((user) => user.status === "active" && isStaffDirectoryUser(user))
       .map((user) => ({
         _id: user._id,
         name: user.name || user.email || "Chưa đặt tên",
@@ -148,7 +188,7 @@ export const create = mutation({
       }),
       at: now,
     });
-    return id;
+    return { id, groups: await giveBoardingTeacherGroup(ctx, actor.user._id, input.participantUserIds, now) };
   },
 });
 
@@ -188,6 +228,9 @@ export const update = mutation({
       }),
       at: now,
     });
+    const before = new Set(current.participantUserIds.map(String));
+    const added = input.participantUserIds.filter((userId) => !before.has(String(userId)));
+    return { id: args.id, groups: await giveBoardingTeacherGroup(ctx, actor.user._id, added, now) };
   },
 });
 
@@ -219,8 +262,8 @@ export const listMine = query({
     if (user.status !== "active") throw new Error("USER_NOT_ACTIVE");
     if (user.mustChangePassword) throw new Error("PASSWORD_CHANGE_REQUIRED");
     const menuAccess = await resolveUserMenuAccess(ctx, user);
-    if (!isOperationalManagerRole(user.role) && menuAccess.reports === "hidden") {
-      throw new Error("FORBIDDEN: reports menu hidden");
+    if (!isOperationalManagerRole(user.role) && menuAccess.boarding === "hidden") {
+      throw new Error("FORBIDDEN: boarding menu hidden");
     }
     const periods = await ctx.db.query("boardingPeriods").collect();
     return periods
@@ -252,8 +295,8 @@ export const report = query({
     if (actor.status !== "active") throw new Error("USER_NOT_ACTIVE");
     if (actor.mustChangePassword) throw new Error("PASSWORD_CHANGE_REQUIRED");
     const menuAccess = await resolveUserMenuAccess(ctx, actor);
-    if (!isOperationalManagerRole(actor.role) && menuAccess.reports === "hidden") {
-      throw new Error("FORBIDDEN: reports menu hidden");
+    if (!isOperationalManagerRole(actor.role) && menuAccess.boarding === "hidden") {
+      throw new Error("FORBIDDEN: boarding menu hidden");
     }
 
     const [periods, users, departments, positions] = await Promise.all([
@@ -263,7 +306,7 @@ export const report = query({
       ctx.db.query("positions").collect(),
     ]);
     const canViewAll =
-      isOperationalManagerRole(actor.role) || menuAccess.reports === "view_all";
+      isOperationalManagerRole(actor.role) || menuAccess.boarding === "view_all";
     const activePeriods = periods
       .filter((period) => period.active)
       .sort(
@@ -274,6 +317,7 @@ export const report = query({
     const visibleUsers = users.filter(
       (user) =>
         user.status === "active" &&
+        isStaffDirectoryUser(user) &&
         (canViewAll || (actor.departmentId && user.departmentId === actor.departmentId)),
     );
     const visiblePeriodRows = activePeriods.filter((period) =>
@@ -303,8 +347,8 @@ export const report = query({
         name: user.name || user.email || "Chưa đặt tên",
         email: user.email || "",
         departmentName: user.departmentId
-          ? departmentMap.get(String(user.departmentId)) || "Chưa gán phòng ban"
-          : "Chưa gán phòng ban",
+          ? departmentMap.get(String(user.departmentId)) || "Chưa gán tổ chuyên môn"
+          : "Chưa gán tổ chuyên môn",
         positionName: user.positionId
           ? positionMap.get(String(user.positionId)) || "Chưa gán chức vụ"
           : "Chưa gán chức vụ",

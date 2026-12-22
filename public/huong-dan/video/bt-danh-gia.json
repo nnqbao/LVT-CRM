@@ -1,0 +1,31 @@
+{
+  "id": "bt-danh-gia",
+  "title": "Bán trú: đánh giá bảo mẫu",
+  "duration": 132,
+  "chapters": [
+    {
+      "title": "Bảng điểm",
+      "start": 11.7
+    },
+    {
+      "title": "Ghi vi phạm",
+      "start": 38.8
+    },
+    {
+      "title": "Nhận xét và quyết định",
+      "start": 62.1
+    },
+    {
+      "title": "Tiêu chí",
+      "start": 91.2
+    },
+    {
+      "title": "Xuất Excel",
+      "start": 100
+    },
+    {
+      "title": "Ban Giám hiệu xem",
+      "start": 105.6
+    }
+  ]
+}

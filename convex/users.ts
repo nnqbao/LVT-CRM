@@ -6,7 +6,7 @@ import {
   modifyAccountCredentials,
   retrieveAccount,
 } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
@@ -17,17 +17,32 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { canCreateAssignments, isTeamLeadLevel } from "./assignmentPolicy";
+import { loadUnitLeads } from "./unitRoster";
+import { isDutyWeekReviewer } from "./dutyApproval";
 import {
+  activePositionLevel,
   adminPermissionOrThrow,
   authUserIdOrThrow,
   currentUserOrThrow,
+  isNannyRole,
   isOperationalManagerRole,
   isSystemRole,
   normalizeEmail,
   resolveUserMenuAccess,
   SYSTEM_ROLES,
+  ASSIGNABLE_ROLES,
+  NANNY_ROLE_RETIRED,
 } from "./lib";
 import { publicSessionUser } from "./userAvatarPolicy";
+import { syncDutiesForUnit } from "./unitRoster";
+import { loginIdErrorForRole, isLoginUsername } from "./loginId";
+import { assertGenderFitsClasses } from "./boardingMeals";
+import { canReadFeedback, canSeeFeedbackMenu } from "./feedbackPolicy";
+import { canReadRegister, canWriteRegister } from "./officeRegisterPolicy";
+import { sharedEntryIdsFor } from "./officeRegister";
+import { canSeeAiSettings } from "./ai";
+import { canReadRecords, canWriteRecords } from "./publicRecordsPolicy";
 
 const userArgs = {
   email: v.string(),
@@ -36,7 +51,13 @@ const userArgs = {
   departmentId: v.optional(v.string()),
   permissionGroupId: v.optional(v.string()),
   positionId: v.optional(v.string()),
+  /** "nam" | "nu"; omitted = unchanged. */
+  gender: v.optional(v.string()),
+  /** Phòng ban and chức vụ there; omitted = unchanged (units.setUserUnits). */
+  units: v.optional(v.array(v.object({ unitId: v.string(), role: v.union(v.literal("member"), v.literal("deputy"), v.literal("head")) }))),
 };
+
+const isGender = (value: string) => value === "nam" || value === "nu";
 
 function cleanUserInput(args: {
   email: string;
@@ -45,18 +66,24 @@ function cleanUserInput(args: {
   departmentId?: string;
   permissionGroupId?: string;
   positionId?: string;
+  gender?: string;
 }) {
   const name = args.name.trim();
   const email = normalizeEmail(args.email);
   const role = args.role.trim();
-  const departmentId = args.departmentId?.trim() || undefined;
-  const positionId = args.positionId?.trim() || undefined;
+  // Bảo mẫu: no Tổ chuyên môn, chức vụ or nhóm quyền (fixed Nghiệp vụ bán trú access, lib.resolveUserMenuAccess).
+  const departmentId = isNannyRole(role) ? undefined : args.departmentId?.trim() || undefined;
+  const positionId = isNannyRole(role) ? undefined : args.positionId?.trim() || undefined;
   if (!name || name.length > 120) throw new Error("INVALID_NAME");
   if (!isSystemRole(role)) throw new Error("INVALID_ROLE");
   const permissionGroupId =
     role === "user" ? args.permissionGroupId?.trim() || undefined : undefined;
-  if (!email || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) throw new Error("INVALID_EMAIL");
-  return { name, email, role, departmentId, permissionGroupId, positionId };
+  // Bảo mẫu: tên đăng nhập instead of email (loginId.ts). Stored in the same `email` field.
+  const loginError = loginIdErrorForRole(email, isNannyRole(role));
+  // ConvexError so the code reaches the form (self-hosted Convex masks plain errors as "Server Error").
+  if (loginError) throw new ConvexError(loginError);
+  if (args.gender && !isGender(args.gender)) throw new ConvexError("INVALID_GENDER");
+  return { name, email, role, departmentId, permissionGroupId, positionId, gender: args.gender || undefined };
 }
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -150,6 +177,7 @@ export const sessionContext = query({
       ? positions.find((p) => p._id === user.positionId)
       : undefined;
 
+    const isUnitLeader = (await loadUnitLeads(ctx, String(user._id))).length > 0;
     return {
       user: publicSessionUser(user as unknown as Record<string, unknown>),
       isAdmin: user.role === "admin",
@@ -165,6 +193,25 @@ export const sessionContext = query({
       position: position
         ? { _id: position._id, name: position.name, level: position.level, code: position.code }
         : null,
+      // UX hints only; duties mutations re-check both on the server.
+      canCreateDuties: canCreateAssignments(user.role, activePositionLevel(user, positions)) || isUnitLeader,
+      isTeamLead: !isOperationalManagerRole(user.role) && isTeamLeadLevel(activePositionLevel(user, positions)),
+      isDutyReviewer: isDutyWeekReviewer(user, activePositionLevel(user, positions)),
+      // Góp ý (convex/feedback.ts re-checks): menu for BGH 4–5★ + admin, content for BGH only.
+      canSeeFeedback: canSeeFeedbackMenu({ ...user, level: activePositionLevel(user, positions) }),
+      canReadFeedback: canReadFeedback({ ...user, level: activePositionLevel(user, positions) }),
+      // Sổ văn bản (convex/officeRegister.ts re-checks): văn thư write, BGH read.
+      canReadRegister: canReadRegister({ ...user, level: activePositionLevel(user, positions) }),
+      canWriteRegister: canWriteRegister({ ...user, level: activePositionLevel(user, positions) }),
+      // Văn bản được chia sẻ (góp ý tập huấn 2026-12-21): opens Sổ văn bản with only the shared list.
+      hasSharedRegister: (await sharedEntryIdsFor(ctx, user)).size > 0,
+      // Thiết lập AI (convex/ai.ts re-checks): Super Admin emails only.
+      canSeeAiSettings: canSeeAiSettings(user),
+      // Trưởng / Phó phòng of an active Phòng ban (work.ts and duties.ts re-check loadUnitLeads on every write).
+      isUnitLeader,
+      // Hồ sơ công khai (convex/publicRecords.ts re-checks): văn thư write, every staff member reads.
+      canReadRecords: canReadRecords(user),
+      canWriteRecords: canWriteRecords(user),
     };
   },
 });
@@ -173,19 +220,31 @@ export const bootstrap = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await adminPermissionOrThrow(ctx, "users:read");
-    const [users, departments, permissionGroups, positions] = await Promise.all([
+    const [users, departments, permissionGroups, positions, units, unitMembers] = await Promise.all([
       ctx.db.query("users").collect(),
       ctx.db.query("departments").collect(),
       ctx.db.query("permissionGroups").collect(),
       ctx.db.query("positions").collect(),
+      ctx.db.query("units").collect(),
+      ctx.db.query("unitMembers").collect(),
     ]);
     return {
+      units: units
+        .filter((unit) => unit.active)
+        .sort((a, b) => a.name.localeCompare(b.name, "vi"))
+        .map((unit) => ({
+          _id: unit._id,
+          name: unit.name,
+          headUserId: unit.headUserId || "",
+          deputyUserIds: unit.deputyUserIds || [],
+          memberUserIds: unitMembers.filter((row) => String(row.unitId) === String(unit._id)).map((row) => String(row.userId)),
+        })),
       currentUser: user,
       users,
       departments,
       permissionGroups,
       positions,
-      systemRoles: SYSTEM_ROLES,
+      systemRoles: ASSIGNABLE_ROLES,
     };
   },
 });
@@ -351,6 +410,7 @@ export const patchById = internalMutation({
     permissionGroupId: v.optional(v.union(v.string(), v.null())),
     positionId: v.optional(v.union(v.string(), v.null())),
     name: v.optional(v.string()),
+    gender: v.optional(v.string()),
     status: v.optional(v.string()),
     mustChangePassword: v.optional(v.boolean()),
     lastPasswordResetAt: v.optional(v.number()),
@@ -365,7 +425,7 @@ export const patchById = internalMutation({
         .query("users")
         .withIndex("email", (q) => q.eq("email", email))
         .unique();
-      if (duplicate && duplicate._id !== id) throw new Error("EMAIL_TAKEN");
+      if (duplicate && duplicate._id !== id) throw new ConvexError("EMAIL_TAKEN");
       patch.email = email;
     }
     if (raw.role !== undefined) {
@@ -373,6 +433,10 @@ export const patchById = internalMutation({
       patch.role = raw.role;
     }
     if (raw.name !== undefined) patch.name = raw.name;
+    if (raw.gender !== undefined) {
+      await assertGenderFitsClasses(ctx, String(id), raw.gender);
+      patch.gender = raw.gender;
+    }
     if (raw.status !== undefined) patch.status = raw.status;
     if (raw.mustChangePassword !== undefined) patch.mustChangePassword = raw.mustChangePassword;
     if (raw.lastPasswordResetAt !== undefined) patch.lastPasswordResetAt = raw.lastPasswordResetAt;
@@ -411,7 +475,20 @@ export const patchById = internalMutation({
       }
     }
 
-    await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: Date.now() });
+    const current = await ctx.db.get(id);
+    const now = Date.now();
+    if (isNannyRole((patch.role as string | undefined) ?? current?.role)) {
+      // A Bảo mẫu never keeps a Tổ chuyên môn, chức vụ, nhóm quyền or Phòng ban.
+      patch.departmentId = undefined;
+      patch.positionId = undefined;
+      patch.permissionGroupId = undefined;
+      const memberships = await ctx.db.query("unitMembers").withIndex("by_user", (q) => q.eq("userId", id)).collect();
+      for (const row of memberships) await ctx.db.delete(row._id);
+      await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: now });
+      for (const unitId of new Set(memberships.map((row) => String(row.unitId)))) await syncDutiesForUnit(ctx, unitId, now);
+      return;
+    }
+    await ctx.db.patch(id, { ...patch, updatedBy: actorUserId, updatedAt: now });
   },
 });
 
@@ -426,16 +503,27 @@ export const audit = internalMutation({
   handler: async (ctx, args) => ctx.db.insert("auditLogs", { ...args, at: Date.now() }),
 });
 
+/** The account is already saved at this point, so a failure says exactly what is missing. */
+async function saveUserUnits(ctx: any, userId: Id<"users">, units: { unitId: string; role: "member" | "deputy" | "head" }[]) {
+  try {
+    await ctx.runMutation(internal.units.setUserUnits, { userId, units });
+  } catch (error) {
+    console.error("setUserUnits failed", error);
+    throw new ConvexError("USER_UNITS_FAILED");
+  }
+}
+
 export const create = action({
   args: { ...userArgs, temporaryPassword: v.string() },
   handler: async (ctx, args): Promise<Id<"users">> => {
     const actorId = await authUserIdOrThrow(ctx);
     await ctx.runQuery(internal.users.requireAdmin, { permission: "users:write" });
     const input = cleanUserInput(args);
+    if (input.role === "nanny") throw new ConvexError(NANNY_ROLE_RETIRED);
     assertPasswordLength(args.temporaryPassword, "TEMP_PASSWORD_TOO_SHORT");
 
     if (await ctx.runQuery(internal.users.byEmail, { email: input.email })) {
-      throw new Error("EMAIL_TAKEN");
+      throw new ConvexError("EMAIL_TAKEN");
     }
     await ctx.runQuery(internal.users.assertRoleAndAssignments, {
       role: input.role,
@@ -457,6 +545,7 @@ export const create = action({
           departmentId: input.departmentId,
           permissionGroupId: input.permissionGroupId,
           positionId: input.positionId,
+          gender: input.gender,
           status: "active",
           mustChangePassword: true,
           createdBy: actorId,
@@ -475,7 +564,7 @@ export const create = action({
           targetEmail: input.email,
           details: JSON.stringify({ reason: "account_exists" }),
         });
-        throw new Error("EMAIL_TAKEN");
+        throw new ConvexError("EMAIL_TAKEN");
       }
       await auditBestEffort(ctx, {
         actorUserId: actorId,
@@ -497,6 +586,7 @@ export const create = action({
         positionId: input.positionId,
       }),
     });
+    if (args.units?.length) await saveUserUnits(ctx, userId, args.units);
     return userId;
   },
 });
@@ -509,9 +599,11 @@ export const update = action({
     const target = await ctx.runQuery(internal.users.byId, { id: args.id });
     if (!target) throw new Error("USER_NOT_FOUND");
     const input = cleanUserInput(args);
+    // Only a legacy Bảo mẫu account may keep the role; nobody new becomes one.
+    if (input.role === "nanny" && target.role !== "nanny") throw new ConvexError(NANNY_ROLE_RETIRED);
 
     const duplicateEmail = await ctx.runQuery(internal.users.byEmail, { email: input.email });
-    if (duplicateEmail && duplicateEmail._id !== target._id) throw new Error("EMAIL_TAKEN");
+    if (duplicateEmail && duplicateEmail._id !== target._id) throw new ConvexError("EMAIL_TAKEN");
 
     // Password account id is the original email. Renaming email identity is not supported
     // without a dedicated account-migration path; reject rather than leave credentials orphaned.
@@ -540,8 +632,10 @@ export const update = action({
         departmentId: input.departmentId ?? null,
         permissionGroupId: input.permissionGroupId ?? null,
         positionId: input.positionId ?? null,
+        gender: input.gender,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ConvexError) throw error;
       await auditBestEffort(ctx, {
         actorUserId: actorId,
         action: "user.update_sync_pending",
@@ -556,6 +650,33 @@ export const update = action({
       targetUserId: target._id,
       targetEmail: input.email,
     });
+    if ((input.gender && input.gender !== target.gender) || input.name !== target.name) {
+      await ctx.runMutation(internal.boardingMeals.refreshClassNames, { userId: String(args.id) });
+    }
+    if (args.units) await saveUserUnits(ctx, args.id, args.units);
+  },
+});
+
+/** One tap in the user list for accounts without giới tính (Administrator). */
+export const setGender = mutation({
+  args: { id: v.id("users"), gender: v.string() },
+  handler: async (ctx, args) => {
+    const { user: actor } = await adminPermissionOrThrow(ctx, "users:write");
+    if (!isGender(args.gender)) throw new ConvexError("INVALID_GENDER");
+    const target = await ctx.db.get(args.id);
+    if (!target) throw new Error("USER_NOT_FOUND");
+    await assertGenderFitsClasses(ctx, String(args.id), args.gender);
+    const now = Date.now();
+    await ctx.db.patch(args.id, { gender: args.gender, updatedBy: String(actor._id), updatedAt: now });
+    await ctx.db.insert("auditLogs", {
+      actorUserId: String(actor._id),
+      action: "user.set_gender",
+      targetUserId: args.id,
+      targetEmail: target.email,
+      details: JSON.stringify({ from: target.gender || null, to: args.gender }),
+      at: now,
+    });
+    await ctx.scheduler.runAfter(0, internal.boardingMeals.refreshClassNames, { userId: String(args.id) });
   },
 });
 
@@ -583,6 +704,7 @@ export const setDisabled = action({
         await invalidateSessions(ctx, { userId: args.id });
         await ctx.runMutation(internal.push.removeAllForUser, { userId: String(args.id) });
         await ctx.runMutation(internal.sessions.removeAllMetadataForUser, { userId: args.id });
+        await ctx.runMutation(internal.deviceAuth.revokeAllForUser, { userId: String(args.id), reason: "account_disabled" });
       } catch {
         await auditBestEffort(ctx, {
           actorUserId: actorId,
@@ -637,6 +759,7 @@ export const remove = action({
       await invalidateSessions(ctx, { userId: args.id });
       await ctx.runMutation(internal.push.removeAllForUser, { userId: String(args.id) });
       await ctx.runMutation(internal.sessions.removeAllMetadataForUser, { userId: args.id });
+      await ctx.runMutation(internal.deviceAuth.revokeAllForUser, { userId: String(args.id), reason: "account_removed" });
     } catch {
       await auditBestEffort(ctx, {
         actorUserId: actorId,
@@ -682,6 +805,7 @@ export const resetPassword = action({
       await invalidateSessions(ctx, { userId: args.id });
       await ctx.runMutation(internal.push.removeAllForUser, { userId: String(args.id) });
       await ctx.runMutation(internal.sessions.removeAllMetadataForUser, { userId: args.id });
+      await ctx.runMutation(internal.deviceAuth.revokeAllForUser, { userId: String(args.id), reason: "password_reset" });
       await ctx.runMutation(internal.users.clearLoginLock, { id: args.id, actorUserId: actorId });
     } catch {
       await auditBestEffort(ctx, {
@@ -712,6 +836,8 @@ export const requestPasswordReset = action({
   args: { email: v.string() },
   handler: async (ctx, args): Promise<{ ok: true }> => {
     const email = normalizeEmail(args.email);
+    // Tên đăng nhập accounts (Bảo mẫu) have no mailbox: the administrator resets them.
+    if (isLoginUsername(email)) throw new ConvexError("PASSWORD_RESET_USERNAME");
     if (!email || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) {
       throw new Error("INVALID_EMAIL");
     }
@@ -759,6 +885,7 @@ export const requestPasswordReset = action({
       await invalidateSessions(ctx, { userId: user._id });
       await ctx.runMutation(internal.push.removeAllForUser, { userId: String(user._id) });
       await ctx.runMutation(internal.sessions.removeAllMetadataForUser, { userId: user._id });
+      await ctx.runMutation(internal.deviceAuth.revokeAllForUser, { userId: String(user._id), reason: "password_reset" });
       await ctx.runMutation(internal.users.patchById, {
         id: user._id,
         actorUserId: "system:requestPasswordReset",
@@ -889,7 +1016,7 @@ export const provisionFirstAdmin = internalAction({
     assertPasswordLength(args.temporaryPassword, "TEMP_PASSWORD_TOO_SHORT");
 
     if (await ctx.runQuery(internal.users.byEmail, { email: input.email })) {
-      throw new Error("EMAIL_TAKEN");
+      throw new ConvexError("EMAIL_TAKEN");
     }
     const now = Date.now();
     const created = await createAccount(ctx, {

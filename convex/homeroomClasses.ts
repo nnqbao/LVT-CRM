@@ -1,6 +1,8 @@
 import { v } from "convex/values";
+import { leaveBoardingOnWithdraw } from "./boardingMeals";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import {
   assertSingleActiveEnrollment,
   assertSchoolYearEditable,
@@ -9,6 +11,7 @@ import {
   findOverlappingHomeroomTeacher,
   HOMEROOM_TEACHER_OVERLAP,
   isActiveAssignmentCandidate,
+  planHomeroomTeacherEnd,
   planHomeroomTeacherReplacement,
   planStudentTransfer,
   toAssignmentCandidate,
@@ -184,7 +187,7 @@ export const listAssignmentCandidates = query({
     await homeroomCatalogWriterOrThrow(ctx);
     const users = await ctx.db.query("users").collect();
     return users
-      .filter((row) => isActiveAssignmentCandidate(row))
+      .filter((row) => isActiveAssignmentCandidate(row) && isStaffDirectoryUser(row))
       .map((row) => toAssignmentCandidate(row))
       .sort((a, b) => a.name.localeCompare(b.name, "vi") || a._id.localeCompare(b._id));
   },
@@ -329,6 +332,8 @@ export const assignUser = mutation({
     const targetId = ctx.db.normalizeId("users", args.userId);
     const target = targetId ? await ctx.db.get(targetId) : null;
     if (!target || target.status !== "active") throw new Error("USER_NOT_FOUND");
+    // Bảo mẫu is never a GVCN.
+    if (!isStaffDirectoryUser(target)) throw new Error(NANNY_NOT_ALLOWED);
     assertHomeroomTeacherAssignmentInput({
       assignmentType: args.assignmentType,
       scopeKind: args.scopeKind,
@@ -382,6 +387,39 @@ export const assignUser = mutation({
       details: JSON.stringify({ id, classId: args.classId, assignmentType, scopeKind }),
     });
     return id;
+  },
+});
+
+/**
+ * "Kết thúc phân công": admin/mod end a GVCN assignment without naming a new
+ * teacher. `date` = first day the class has no GVCN (row ends the day before).
+ * History stays; the class shows "Chưa có GVCN" until a new assignment.
+ */
+export const endAssignment = mutation({
+  args: { assignmentId: v.string(), date: v.string() },
+  handler: async (ctx, args) => {
+    const { user } = await homeroomCatalogWriterOrThrow(ctx);
+    const assignmentId = ctx.db.normalizeId("homeroomAssignments", args.assignmentId);
+    const row = assignmentId ? await ctx.db.get(assignmentId) : null;
+    if (!row || row.scopeKind !== "class") throw new Error("ASSIGNMENT_NOT_FOUND");
+    const klass = await getClassById(ctx, row.classId);
+    if (!klass) throw new Error("CLASS_NOT_FOUND");
+    assertClassNotArchived(klass);
+    const date = assertYmd(args.date);
+    const plan = planHomeroomTeacherEnd({ assignment: row, date });
+    await ctx.db.patch(row._id, { ...plan.patch, endedBy: String(user._id), updatedAt: Date.now() });
+    await writeAudit(ctx, {
+      actorUserId: String(user._id),
+      action: "homeroomAssignment.end",
+      details: JSON.stringify({
+        id: row._id,
+        classId: row.classId,
+        userId: row.userId,
+        noTeacherFrom: date,
+        previousEffectiveTo: row.effectiveTo ?? null,
+        revoked: plan.revoked,
+      }),
+    });
   },
 });
 
@@ -468,6 +506,13 @@ export const withdrawStudent = mutation({
       actorUserId: String(user._id),
       action: "student.withdraw",
       details: JSON.stringify({ enrollmentId: args.enrollmentId, date }),
+    });
+    // Nghỉ học also ends bán trú (last meal the day before) and tells the people in charge.
+    await leaveBoardingOnWithdraw(ctx, {
+      studentId: String(enrollment.studentId),
+      schoolYearId: String(enrollment.schoolYearId),
+      date,
+      actorUserId: String(user._id),
     });
   },
 });
