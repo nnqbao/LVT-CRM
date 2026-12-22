@@ -82,6 +82,21 @@ export function canWriteEvaluationTextRule(args: {
   return false;
 }
 
+/**
+ * Evaluation files of a Tổ are uploaded by its tổ trưởng (members at 1–2★) or tổ phó (members at 1★). Levels
+ * are the positions, whatever the account role: a teacher with an admin / văn thư account is evaluated like
+ * the rest of their Tổ, and a tổ trưởng with such an account evaluates their members (owner 2026-12-22).
+ */
+export function canUploadTeamEvaluation(args: {
+  actorLevel: number;
+  targetLevel: number;
+  sameDepartmentSubordinate: boolean;
+}) {
+  if (!args.sameDepartmentSubordinate) return false;
+  if (args.targetLevel === 1) return args.actorLevel === 2 || args.actorLevel === 3;
+  return args.targetLevel === 2 && args.actorLevel === 3;
+}
+
 /** The BGH member an approved comment counts for (null while pending/returned). */
 export function countedEvaluatorId(text: EvaluationTextRow): string | null {
   if (!isEvaluationTextApproved(text)) return null;

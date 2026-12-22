@@ -267,3 +267,18 @@ test('web: status badges, Duyệt / Trả lại actions and the notifications se
   assert.match(shell, /<PeopleReviewView focusTarget=\{activeFocusTarget\} \/>/);
   assert.match(shell, /<StaffFaultsView focusTarget=\{activeFocusTarget\} \/>/);
 });
+
+test('tổ trưởng đánh giá mọi tổ viên theo chức vụ, kể cả tài khoản admin / văn thư', async () => {
+  const { canUploadTeamEvaluation } = await import('../convex/peopleReviewPolicy.ts');
+  const can = (actorLevel, targetLevel, sameDepartmentSubordinate = true) => canUploadTeamEvaluation({ actorLevel, targetLevel, sameDepartmentSubordinate });
+  assert.equal(can(3, 1), true);
+  assert.equal(can(3, 2), true);
+  assert.equal(can(2, 1), true);
+  assert.equal(can(2, 2), false);
+  assert.equal(can(1, 1), false);
+  assert.equal(can(3, 1, false), false, 'another Tổ');
+  assert.equal(can(4, 1), false, 'BGH writes comments, does not upload the file');
+  const source = readFileSync(new URL('../convex/peopleReview.ts', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function canUploadEvaluationFile'), source.indexOf('function canWriteEvaluationText('));
+  assert.doesNotMatch(body, /targetIsOps/);
+});

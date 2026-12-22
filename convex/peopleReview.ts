@@ -37,6 +37,7 @@ import {
   hasCountedEvaluation,
   isBghReviewer,
   staffFaultPushText,
+  canUploadTeamEvaluation,
 } from "./peopleReviewPolicy";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -263,8 +264,6 @@ function canRecordFault(actor: ActorCtx, target: any) {
 
 function canUploadEvaluationFile(actor: ActorCtx, target: any) {
   if (!isStaffDirectoryUser(target)) return false;
-  const targetIsOps = isOperationalManagerRole(target.role);
-  const targetLevel = targetLevelOf(target, actor.positions, targetIsOps);
   const isSelf = String(actor.user._id) === String(target._id);
 
   if (isSelf) {
@@ -273,20 +272,11 @@ function canUploadEvaluationFile(actor: ActorCtx, target: any) {
     return actor.level >= 2 && actor.level <= 5;
   }
 
-  // L1 files are compiled/uploaded by same-dept L2/L3 only.
-  if (!targetIsOps && targetLevel === 1) {
-    return (
-      (actor.level === 2 || actor.level === 3) &&
-      isSameDepartmentSubordinate(actor.user, target, actor.positions)
-    );
-  }
-
-  // L2 files may be uploaded by same-dept L3.
-  if (!targetIsOps && targetLevel === 2) {
-    return actor.level === 3 && isSameDepartmentSubordinate(actor.user, target, actor.positions);
-  }
-
-  return false;
+  return canUploadTeamEvaluation({
+    actorLevel: activePositionLevel(actor.user, actor.positions),
+    targetLevel: activePositionLevel(target, actor.positions),
+    sameDepartmentSubordinate: isSameDepartmentSubordinate(actor.user, target, actor.positions),
+  });
 }
 
 function canWriteEvaluationText(actor: ActorCtx, target: any) {
