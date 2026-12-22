@@ -19,7 +19,7 @@ Số liệu tổng hợp: công việc theo người và theo kỳ, thực đơn
 | Mục | Dùng để | Hướng dẫn |
 |---|---|---|
 | Công việc | Lịch công việc, số việc đúng hạn, trễ hạn, chất lượng | [Báo cáo công việc](#bc-bao-cao-cong-viec) |
-| Bán trú | Thực đơn hôm nay (mặn, chay) và học sinh không ăn hôm nay, lấy từ điểm danh cuối buổi. Quản lý bán trú, Văn thư, Ban Giám hiệu thấy mọi lớp; giáo viên phụ trách, bảo mẫu chỉ thấy lớp của mình | [Bán trú](#bt-ban-tru) |
+| Bán trú | Thực đơn hôm nay (mặn, chay) và học sinh không ăn hôm nay, lấy từ điểm danh cuối buổi. Quản lý bán trú, Văn thư, Ban Giám hiệu thấy mọi lớp; bảo mẫu chỉ thấy lớp của mình | [Bán trú](#bt-ban-tru) |
 
 ::: note
 Mức **Xem** chỉ hiện số liệu trong phạm vi của mình (tổ chuyên môn); **Xem tối cao** hiện toàn trường. Lịch công tác chung nằm ở menu **Lịch công tác**, tab **Lịch công tác chung**.

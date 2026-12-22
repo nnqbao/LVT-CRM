@@ -37,7 +37,7 @@ export const BOARDING_STAFF_INVALID = "BOARDING_STAFF_INVALID";
 /** A lớp bán trú needs at least one giáo viên phụ trách bán trú or bảo mẫu (owner 2026-12-11). */
 export const BOARDING_STAFF_REQUIRED = "BOARDING_STAFF_REQUIRED";
 
-/** Phân công slot of a person: Bảo mẫu accounts (role "nanny") vs giáo viên phụ trách bán trú. */
+/** Stored slot of older rows. Since 2026-12-22 the two are one: everybody assigned is the bảo mẫu of the lớp. */
 export function boardingStaffKind(role: string | undefined): "nanny" | "teacher" {
   return role === "nanny" ? "nanny" : "teacher";
 }
@@ -122,6 +122,71 @@ export function cleanAllergyNote(value: string | undefined): string | undefined 
   const note = String(value || "").replace(/\s+/g, " ").trim();
   if (note.length > 300) throw new Error(BOARDING_NOTE_TOO_LONG);
   return note || undefined;
+}
+
+/**
+ * Owner 2026-12-22: a lớp bán trú has exactly one bảo mẫu, who has no other lớp; the lớp is named after her.
+ * A phòng ngủ may hold several lớp (Hội trường, 7/5), each with its own bảo mẫu.
+ */
+export const BOARDING_NANNIES_MAX = 1;
+export const BOARDING_NANNY_BUSY = "BOARDING_NANNY_BUSY";
+export const BOARDING_ROOM_REQUIRED = "BOARDING_ROOM_REQUIRED";
+export const BOARDING_GENDER_REQUIRED = "BOARDING_GENDER_REQUIRED";
+
+export const BOARDING_NANNY_GENDER = "BOARDING_NANNY_GENDER";
+
+/**
+ * Trường's rule (owner 2026-12-22): a male bảo mẫu keeps only lớp NAM; a female one lớp NAM or NỮ. An account
+ * without giới tính cannot take a lớp NỮ until it is set.
+ */
+export function canKeepBoardingClass(nannyGender: string | undefined, classGender: string | undefined): boolean {
+  return classGender !== "nu" || nannyGender === "nu";
+}
+
+type NannyName = { name: string; gender?: string };
+const words = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+const sameWord = (a: string, b: string) => a.toLocaleLowerCase("vi") === b.toLocaleLowerCase("vi");
+const givenName = (name: string) => words(name).slice(-1)[0] || "";
+
+/** Thầy / Cô from the account's giới tính; "" while nobody has set it. */
+export function teacherTitle(gender: string | undefined): "Thầy" | "Cô" | "" {
+  return gender === "nam" ? "Thầy" : gender === "nu" ? "Cô" : "";
+}
+
+/**
+ * "Cô Cần", "Thầy Phong" (owner 2026-12-22). Another bảo mẫu with the same given name → "Cô Bích Thủy"; a name
+ * still taken by another lớp → the full họ tên. Without giới tính the full họ tên is used until it is set.
+ */
+export function boardingClassName(people: NannyName[], others: { nannyNames: string[]; classNames: string[] } = { nannyNames: [], classNames: [] }): string {
+  const taken = (label: string) => others.classNames.some((name) => sameWord(name.normalize("NFC").trim(), label));
+  return people
+    .map((person) => {
+      const title = teacherTitle(person.gender);
+      const all = words(person.name);
+      if (!title || all.length < 2) return [title, ...all].filter(Boolean).join(" ");
+      const shared = others.nannyNames.some((name) => sameWord(givenName(name), givenName(person.name)));
+      const options = [...(shared ? [] : [1]), 2, all.length].map((count) => `${title} ${all.slice(-count).join(" ")}`);
+      return options.find((label) => !taken(label)) || options[options.length - 1];
+    })
+    .join(" – ")
+    .slice(0, 80);
+}
+
+/** The school's own "Cô Hạnh Vp", "Cô Tâm (cn)" stay as they are while they still name the bảo mẫu. */
+export function keepsClassName(current: string, people: NannyName[]): boolean {
+  const parts = words(current.replace(/[-–()]/g, " "));
+  return people.every((person) => {
+    const title = teacherTitle(person.gender);
+    const titles = parts.filter((word) => word === "Cô" || word === "Thầy");
+    return titles.length === people.length && (!title || titles.some((word) => word === title)) && parts.some((word) => sameWord(word, givenName(person.name)));
+  });
+}
+
+/** Names the Excel import may use for a lớp after it is renamed; another bảo mẫu starts with a clean list. */
+export function nextImportNames(current: { name: string; importNames?: string[] }, nextName: string, samePeople: boolean): string[] {
+  if (!samePeople) return [];
+  const names = [...(current.importNames || []), current.name].filter((name) => matchName(name) !== matchName(nextName));
+  return [...new Set(names)];
 }
 
 /** Name used to match a student from the school's Excel file to the database ("Tên (NT)" → "tên"). */

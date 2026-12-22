@@ -92,8 +92,7 @@ export const access = query({
 });
 
 /**
- * Bảng điểm: every active Bảo mẫu account (role "nanny", owner 2026-12-11 — giáo viên phụ trách bán trú
- * are not evaluated here), plus anyone already scored that year so history stays visible, counts per criterion, deduction, score and the manager's decision. `month` (YYYY-MM)
+ * Bảng điểm: the bảo mẫu of this year's lớp bán trú (Phân công) and older Bảo mẫu accounts, plus anyone already scored that year so history stays visible, counts per criterion, deduction, score and the manager's decision. `month` (YYYY-MM)
  * narrows the events to that month.
  */
 export const summary = query({
@@ -114,7 +113,8 @@ export const summary = query({
         classes.map((row) => ctx.db.query("boardingClassStaff").withIndex("by_class", (q) => q.eq("classId", String(row._id))).collect()),
       )
     ).flat();
-    const classNames = new Map(classes.map((row) => [String(row._id), row.name]));
+    // The lớp carries the bảo mẫu's own name, so the sheet shows its phòng ngủ.
+    const classNames = new Map(classes.map((row) => [String(row._id), row.room || row.name]));
     const inPeriod = events.filter((event) => !args.month || event.date.startsWith(args.month));
     const nannies = (await ctx.db.query("users").withIndex("by_status", (q) => q.eq("status", "active")).collect()).filter((user) => isNannyRole(user.role));
     // Anyone already scored or reviewed that year stays listed (history), even if not a Bảo mẫu (any more).
@@ -140,15 +140,8 @@ export const summary = query({
         isNanny: isNannyRole(user.role),
         // Can receive a new violation now: active Bảo mẫu or someone in this year's Phân công.
         canScore: user.status === "active" && (isNannyRole(user.role) || staff.some((row) => String(row.userId) === userId)),
-        // Phân công slot(s) this year (row kind; older rows from the role): teacher, nanny or both.
-        staffKind: (() => {
-          const kinds = new Set(
-            staff.filter((row) => String(row.userId) === userId).map((row) => (row.kind === "nanny" || (!row.kind && isNannyRole(user.role)) ? "nanny" : "teacher")),
-          );
-          if (kinds.size === 2) return "both";
-          if (kinds.size === 1) return [...kinds][0];
-          return isNannyRole(user.role) ? "nanny" : "";
-        })(),
+        // Since 2026-12-22 everybody assigned to a lớp is its bảo mẫu.
+        staffKind: isNannyRole(user.role) || staff.some((row) => String(row.userId) === userId) ? "nanny" : "",
         classes: staff.filter((row) => String(row.userId) === userId).map((row) => classNames.get(String(row.classId)) || "").filter(Boolean),
         counts,
         events: mine.length,

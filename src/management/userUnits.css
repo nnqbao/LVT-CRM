@@ -24,3 +24,17 @@
   .users-management .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .modern-management.users-management .user-table .user-row .row-actions button { min-height: 42px; padding: 0 14px; font-size: 14px; }
 }
+
+/* Giới tính (owner 2026-12-22): two large choices in the form, one tap in the list while it is missing. */
+.user-gender-field { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.user-gender-field legend { margin: 0 0 8px; padding: 0; color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+.user-gender-field small { grid-column: 1 / -1; color: var(--lvt-muted); font-size: 13px; }
+.user-gender-field label { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin: 0; border: 2px solid var(--lvt-line); border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; }
+.user-gender-field label input { width: 18px !important; min-width: 18px; height: 18px !important; min-height: 18px !important; margin: 0; padding: 0; }
+.user-gender-field label.is-nam, .user-gender-quick button.is-nam { color: var(--lvt-nam) !important; }
+.user-gender-field label.is-nu, .user-gender-quick button.is-nu { color: var(--lvt-nu) !important; }
+.user-gender-field label.is-nam.is-chosen { border-color: var(--lvt-nam); background: var(--lvt-nam-bg); }
+.user-gender-field label.is-nu.is-chosen { border-color: var(--lvt-nu); background: var(--lvt-nu-bg); }
+.user-gender-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.user-gender-quick button { min-width: 56px; min-height: 32px; padding: 0 10px; border: 2px solid currentColor; border-radius: 8px; background: var(--lvt-surface); font-size: 13px; font-weight: 800; }
+@media (max-width: 640px) { .user-gender-quick button { min-height: 42px; min-width: 64px; } }

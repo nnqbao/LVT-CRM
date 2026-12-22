@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useConvex, useQuery } from 'convex/react';
 import { exportMonthReport } from './boardingMonthExcel.js';
 import { anyApi } from 'convex/server';
+import BoardingGenderBadge from './BoardingGenderBadge.jsx';
 import * as XLSX from 'xlsx';
 import { messageFor } from '../lib/appErrorMessage';
 import { DIET_LABELS, MENU_LABELS, formatVnDate, todayVn } from './boardingMealLabels.js';
@@ -14,7 +15,7 @@ function exportDayList(data) {
   const allergySheet = [
     [`⚠ LƯU Ý DỊ ỨNG NGÀY ${formatVnDate(data.date)} — ${allergies.length} học sinh`],
     [],
-    ['STT', 'Họ và tên', 'Lớp', 'Lớp bán trú', 'Phòng', 'Suất hôm nay', 'KHÔNG ĐƯỢC ĂN / DỊ ỨNG'],
+    ['STT', 'Họ và tên', 'Lớp', 'Lớp bán trú', 'Phòng ngủ', 'Suất hôm nay', 'KHÔNG ĐƯỢC ĂN / DỊ ỨNG'],
     ...allergies.map((r, i) => [i + 1, r.fullName, r.mainClass, r.classLabel || r.className, r.room, MENU_LABELS[r.menu], r.allergyNote]),
   ];
   const summary = [
@@ -23,14 +24,14 @@ function exportDayList(data) {
       ? [`Thực đơn — Bình thường: ${data.menu.normal || '—'} | Chay Phật giáo: ${data.menu.buddhist || '—'} | Chay Công giáo: ${data.menu.catholic || '—'} | Tráng miệng: ${data.menu.dessert || '—'}`]
       : ['Chưa có thực đơn'],
     [],
-    // Góp ý tập huấn 2026-12-21: no Phụ trách column; Lớp bán trú = họ tên giáo viên phụ trách.
-    ['Lớp bán trú', 'Phòng', 'Sĩ số', 'Báo nghỉ', 'Tổng suất', 'Bình thường', 'Chay Phật giáo', 'Chay Công giáo', 'Vắng cuối buổi', 'Đã điểm danh'],
+    // Góp ý tập huấn 2026-12-21: no Phụ trách column; Lớp bán trú = họ tên bảo mẫu.
+    ['Lớp bán trú', 'Phòng ngủ', 'Sĩ số', 'Báo nghỉ', 'Tổng suất', 'Bình thường', 'Chay Phật giáo', 'Chay Công giáo', 'Vắng cuối buổi', 'Đã điểm danh'],
     ...data.byClass.map((c) => [c.classLabel || c.className, c.room, c.members, c.cancelled, c.total, c.normal, c.buddhist, c.catholic, c.absent, c.attendanceTaken ? 'Có' : 'Chưa']),
     ['Toàn trường', '', data.totals.members, data.totals.cancelled, data.totals.total, data.totals.normal, data.totals.buddhist, data.totals.catholic, data.totals.absent, ''],
     [],
     [`Học sinh có lưu ý dị ứng (đang ăn): ${allergies.length} — xem sheet LUU Y DI UNG`],
   ];
-  const header = ['STT', 'Lớp bán trú', 'Phòng', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Lớp', 'Chế độ ăn', 'Suất hôm nay', 'Báo nghỉ', 'Vắng cuối buổi', 'Lưu ý dị ứng'];
+  const header = ['STT', 'Lớp bán trú', 'Phòng ngủ', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Lớp', 'Chế độ ăn', 'Suất hôm nay', 'Báo nghỉ', 'Vắng cuối buổi', 'Lưu ý dị ứng'];
   const rows = data.rows.map((r, i) => [
     i + 1, r.classLabel || r.className, r.room, r.fullName, formatVnDate(r.dateOfBirth), r.gender, r.mainClass,
     DIET_LABELS[r.diet], r.cancelled ? '—' : MENU_LABELS[r.menu], r.cancelled ? 'Nghỉ' : '', r.absent ? 'Vắng' : '', r.allergyNote,
@@ -134,13 +135,13 @@ export default function BoardingDayList() {
             <div className="bt-table-wrap">
               <table className="bt-table bt-keep-first">
                 <thead>
-                  <tr><th>Phòng</th><th>Lớp bán trú</th><th>Sĩ số</th><th>Báo nghỉ</th><th>Suất ăn</th><th>Chay</th><th>Vắng cuối buổi</th></tr>
+                  <tr><th>Phòng ngủ</th><th>Lớp bán trú</th><th>Sĩ số</th><th>Báo nghỉ</th><th>Suất ăn</th><th>Chay</th><th>Vắng cuối buổi</th></tr>
                 </thead>
                 <tbody>
                   {data.byClass.map((c) => (
                     <tr key={c.classId} className={c.absent ? 'has-absent' : ''}>
-                      <td data-label="Phòng">{c.room || '—'}</td>
-                      <td>{c.className}{c.staff.length ? <small>{c.staff.join(', ')}</small> : null}</td>
+                      <td data-label="Phòng ngủ">{c.room || '—'}</td>
+                      <td><BoardingGenderBadge gender={c.gender} /> {c.className}{c.staff.length ? null : <small>Chưa có bảo mẫu</small>}</td>
                       <td data-label="Sĩ số">{c.members}</td>
                       <td data-label="Báo nghỉ">{c.cancelled}</td>
                       <td data-label="Suất ăn"><b>{c.total}</b></td>

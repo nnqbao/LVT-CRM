@@ -1311,12 +1311,14 @@ function emptyUserForm() {
     departmentId: '',
     permissionGroupId: '',
     positionId: '',
+    gender: '',
     units: [],
     temporaryPassword: '',
   };
 }
 
 const NO_DEPARTMENT_FILTER = '__none__';
+const NO_GENDER_FILTER = '__no_gender__';
 
 /** Tên đăng nhập của Bảo mẫu: bỏ dấu, chữ thường, chỉ giữ a–z và 0–9 (khớp convex/loginId.ts). */
 function toLoginUsername(value) {
@@ -1340,6 +1342,16 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
         Họ tên
         <input required maxLength={120} value={form.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
+      <fieldset className="user-gender-field">
+        <legend>Giới tính</legend>
+        {[['nam', 'NAM'], ['nu', 'NỮ']].map(([value, label]) => (
+          <label key={value} className={`is-${value}${form.gender === value ? ' is-chosen' : ''}`}>
+            <input type="radio" name={`gender-${userId || 'new'}`} required={!editing} checked={form.gender === value} onChange={() => setField('gender', value)} />
+            {label}
+          </label>
+        ))}
+        <small>Dùng để đặt tên lớp bán trú: Thầy hoặc Cô + tên.</small>
+      </fieldset>
       {isNanny ? (
         // Bảo mẫu (owner 2026-12-21): tên đăng nhập thay cho email — chữ thường không dấu và số (convex/loginId.ts).
         <label>
@@ -1399,7 +1411,7 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
         </select>
         <small>
           {isNanny
-            ? 'Bảo mẫu làm thời vụ: chỉ dùng menu Bán trú (lớp được phân công) và có tên trong Đánh giá bảo mẫu; không hiện ở các danh sách nhân sự khác.'
+            ? 'Vai trò cũ: chỉ dùng menu Bán trú (lớp được phân công) và có tên trong Đánh giá bảo mẫu; không hiện ở các danh sách nhân sự khác.'
             : 'Administrator và Moderator không dùng nhóm quyền. User phụ thuộc nhóm quyền được gán. Bảo mẫu chỉ dùng Bán trú.'}
         </small>
       </label>
@@ -1515,6 +1527,7 @@ function UserManagement() {
   const setDisabled = useAction(anyApi.users.setDisabled);
   const remove = useAction(anyApi.users.remove);
   const resetPassword = useAction(anyApi.users.resetPassword);
+  const setGender = useMutation(anyApi.users.setGender);
   // `form` is the Tạo tài khoản form at the top. Row actions open a popup over the list instead
   // (owner request 2026-11-18: no scrolling back to the top to edit a user far down the list).
   const [form, setForm] = useState(emptyUserForm);
@@ -1542,11 +1555,14 @@ function UserManagement() {
   const [userDepartmentFilter, setUserDepartmentFilter] = useState('');
   const usersInDepartment = !userDepartmentFilter
     ? users
+    : userDepartmentFilter === NO_GENDER_FILTER
+      ? users.filter((u) => u.status === 'active' && !u.gender)
     : userDepartmentFilter === NO_DEPARTMENT_FILTER
       ? users.filter((u) => !departments.some((d) => d._id === u.departmentId))
       : users.filter((u) => u.departmentId === userDepartmentFilter);
   const visibleUsers = filterByPickerSearch(usersInDepartment, userSearch, (u) => `${u.name || ''} ${u.email || ''}`);
   const [userSort, setUserSort] = useState('default');
+  const missingGender = users.filter((u) => u.status === 'active' && !u.gender).length;
   const sortedUsers = sortUsersBy(visibleUsers, userSort, departments, positions);
   const systemRoles = data?.systemRoles || [
     { key: 'admin', name: 'Administrator' },
@@ -1562,6 +1578,7 @@ function UserManagement() {
     // Administrator and Moderator have full feature access and ignore permission groups; Bảo mẫu is fixed.
     permissionGroupId: values.role === 'user' ? values.permissionGroupId || undefined : undefined,
     positionId: values.role === 'nanny' ? undefined : values.positionId || undefined,
+    gender: values.gender || undefined,
     units: values.role === 'nanny' ? undefined : values.units.filter((row) => row.unitId),
   });
 
@@ -1586,6 +1603,7 @@ function UserManagement() {
         departmentId: user.departmentId || '',
         permissionGroupId: user.permissionGroupId || '',
         positionId: user.positionId || '',
+        gender: user.gender || '',
         units: userUnitsOf(data?.units, user._id),
         temporaryPassword: '',
       });
@@ -1782,6 +1800,7 @@ function UserManagement() {
             </option>
           ))}
           <option value={NO_DEPARTMENT_FILTER}>Chưa gán tổ</option>
+          {missingGender ? <option value={NO_GENDER_FILTER}>Chưa có giới tính ({missingGender})</option> : null}
         </select>
         <select aria-label="Sắp xếp người dùng" value={userSort} onChange={(e) => setUserSort(e.target.value)}>
           <option value="default">Sắp xếp mặc định</option>
@@ -1812,6 +1831,18 @@ function UserManagement() {
               <span className="role-tag">{ROLE_LABELS[item.role] || item.role}</span>
             </div>
             <div className="meta-stack">
+              {item.gender ? (
+                <span>Giới tính: {item.gender === 'nam' ? 'Nam' : 'Nữ'}</span>
+              ) : (
+                <div className="user-gender-quick" role="group" aria-label={`Chọn giới tính cho ${item.name}`}>
+                  <span>Giới tính:</span>
+                  {[['nam', 'NAM'], ['nu', 'NỮ']].map(([value, label]) => (
+                    <button key={value} type="button" className={`is-${value}`} disabled={Boolean(pending)} onClick={() => void runInRow(`gender-${item._id}`, () => setGender({ id: item._id, gender: value }), `Đã lưu giới tính của ${item.name}.`)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <span>{departments.find((d) => d._id === item.departmentId)?.name || 'Chưa gán tổ'}</span>
               <span>{positions.find((p) => p._id === item.positionId)?.name || 'Chưa gán chức vụ'}</span>
               <span>{groups.find((g) => g._id === item.permissionGroupId)?.name || 'Chưa gán nhóm quyền'}</span>

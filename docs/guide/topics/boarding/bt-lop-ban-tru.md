@@ -2,7 +2,7 @@
 id: bt-lop-ban-tru
 title: Bán trú: lớp bán trú, báo cơm, điểm danh, thực đơn
 menu: Bán trú
-roles: Quản lý bán trú, Nghiệp vụ bán trú (giáo viên bán trú, bảo mẫu)
+roles: Quản lý bán trú, Nghiệp vụ bán trú (bảo mẫu)
 keywords: ban tru, lop ban tru, bao com, huy suat, diem danh ban tru, thuc don, an chay, phat giao, cong giao, di ung, bep, xuat excel, bao mau
 ---
 Quản lý học sinh ăn và ngủ trưa bán trú: lớp bán trú, chế độ ăn, **lưu ý dị ứng**, báo cơm, điểm danh cuối buổi và tổng hợp cho bếp.
@@ -11,15 +11,17 @@ Quản lý học sinh ăn và ngủ trưa bán trú: lớp bán trú, chế đ�
 
 | Quyền (dòng **Bán trú** trong nhóm quyền) | Làm được |
 |---|---|
-| **Quản lý bán trú** (và Văn thư, Administrator) | Mọi lớp bán trú: tạo lớp, thêm học sinh, phân công người phụ trách, **chốt ăn / không ăn (báo cơm)**, thực đơn, lịch ngày chay |
+| **Quản lý bán trú** (và Văn thư, Administrator) | Mọi lớp bán trú: tạo lớp, thêm học sinh, chọn bảo mẫu, phòng ngủ, **chốt ăn / không ăn (báo cơm)**, thực đơn, lịch ngày chay |
 | **Nghiệp vụ bán trú** | Chỉ lớp được phân công: phần ăn, điểm danh cuối buổi; xem báo cơm và thực đơn |
 
 #### Lớp bán trú (Quản lý)
-Tab **Lớp bán trú** [[1]]: **Nhập Excel** [[2]] đúng file danh sách của trường (mỗi sheet một lớp; có bước xem trước, chỉ thêm học sinh đã có trong hệ thống) hoặc **+ Tạo lớp bán trú** [[3]]. Bấm một lớp [[4]] để mở, **Phân công** [[5]] để chọn **giáo viên phụ trách bán trú** (giống giáo viên chủ nhiệm) và/hoặc **bảo mẫu bán trú** (giống giáo viên bộ môn), ít nhất một người. Cả hai nhóm chọn từ danh sách giáo viên có quyền Bán trú: một thầy cô có thể phụ trách lớp này và làm bảo mẫu nhiều lớp khác.
+Tab **Lớp bán trú** [[1]]: **Nhập Excel** [[2]] đúng file danh sách của trường (mỗi sheet một lớp; có bước xem trước, chỉ thêm học sinh đã có trong hệ thống) hoặc **+ Tạo lớp bán trú** [[3]]. Bấm một lớp [[4]] để mở, **Sửa** [[5]] để đổi bảo mẫu, phòng ngủ.
+
+Mỗi lớp bán trú có một **bảo mẫu phụ trách** và mỗi bảo mẫu chỉ phụ trách một lớp; **tên lớp tự đặt theo giới tính và tên bảo mẫu** (Cô Cần, Thầy Phong; trùng tên thì thêm tên đệm). Giới tính chọn ở **Thiết lập người dùng**. Lớp toàn **NAM** hoặc toàn **NỮ** (nhãn màu ở đầu thẻ, có nút lọc), gồm học sinh từ nhiều lớp chính, và có **phòng ngủ** cố định cả năm học. **Bảo mẫu nam chỉ giữ lớp NAM**; bảo mẫu nữ giữ được lớp NAM hoặc NỮ. Nhiều lớp ngủ chung một phòng lớn (Hội trường…) là bình thường: ghi cùng tên phòng, thẻ lớp hiện **Chung phòng với…**. Chưa thấy tên thầy cô trong danh sách: thêm ở **Kỳ bán trú → Giáo viên tham gia**.
 
 Menu Lớp học đã ẩn nên danh sách học sinh nằm ở Bán trú: khi **Nhập Excel**, học sinh chưa có sẽ được **tạo mới** kèm lớp chính của năm học (đầu năm học mới nhập lại file của năm đó). Muốn thêm một em, mở lớp → **+ Thêm học sinh** → **Học sinh mới**.
 
-![Lớp bán trú: 1 tab, 2 Nhập Excel, 3 Tạo lớp, 4 một lớp, 5 Phân công](bt-lop-ban-tru)
+![Lớp bán trú: 1 tab, 2 Nhập Excel, 3 Tạo lớp, 4 một lớp, 5 Sửa](bt-lop-ban-tru)
 
 #### Phần ăn và lưu ý dị ứng
 Trong lớp, khung đỏ **LƯU Ý DỊ ỨNG** [[1]] luôn ở trên cùng; bấm vào khung (mũi tên ›) để xổ ra hoặc thu gọn danh sách, số em có dị ứng luôn hiện ngay cả khi thu gọn. Chọn việc cần làm [[2]]; bấm **Phần ăn** [[3]] ở từng em để chọn chế độ ăn (không chay, chay cả năm, **chay Phật giáo 1-15**: ăn chay mùng 1 và rằm âm lịch, **chay Phật giáo 14-30**: ngày 14 và 30 âm lịch — tháng âm chỉ 29 ngày thì chỉ ngày 14, chay Công giáo), ghi **lưu ý dị ứng**, thêm ngày ăn chay hoặc ăn mặn riêng.
@@ -41,7 +43,7 @@ Chọn **Điểm danh cuối buổi**, bấm vào em vắng [[1]] rồi **Lưu �
 ![Điểm danh cuối buổi trên điện thoại: 1 em vắng, 2 Lưu điểm danh](bt-diem-danh-mobile)
 
 #### Báo cơm & bếp
-Tab **Báo cơm & bếp**: tổng suất theo từng loại thực đơn [[1]], **Xuất Excel ngày** [[2]] cho bếp, danh sách dị ứng [[3]] và bảng theo phòng: sĩ số, báo nghỉ, suất ăn, vắng cuối buổi [[4]]. Trong file Excel, cột Lớp bán trú ghi **họ tên giáo viên phụ trách**.
+Tab **Báo cơm & bếp**: tổng suất theo từng loại thực đơn [[1]], **Xuất Excel ngày** [[2]] cho bếp, danh sách dị ứng [[3]] và bảng theo phòng: sĩ số, báo nghỉ, suất ăn, vắng cuối buổi [[4]]. Trong file Excel, cột Lớp bán trú ghi **họ tên bảo mẫu**.
 
 Chọn **Tháng** rồi bấm **Xuất Excel tháng**: mỗi học sinh một dòng, ghi rõ **số buổi vắng cuối buổi**, số buổi báo nghỉ (không ăn) và những ngày đó; sheet thứ hai tổng hợp theo lớp.
 

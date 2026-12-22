@@ -53,7 +53,7 @@ export default function BoardingEvalGuide({ onClose }) {
         <header className="page-help-head">
           <div>
             <p className="page-help-kicker">Hướng dẫn sử dụng · chỉ Quản lý bán trú</p>
-            <h2 id={titleId}>Bán trú: đánh giá bảo mẫu và giáo viên phụ trách</h2>
+            <h2 id={titleId}>Bán trú: đánh giá bảo mẫu</h2>
           </div>
           <button ref={closeRef} type="button" className="page-help-close" onClick={onClose} aria-label="Đóng hướng dẫn" title="Đóng (Esc)">
             <span aria-hidden="true">×</span>
@@ -61,7 +61,7 @@ export default function BoardingEvalGuide({ onClose }) {
         </header>
         <div className="page-help-body bt-guide">
           <p className="bt-guide-lead">
-            Chấm điểm giáo viên bán trú, bảo mẫu theo bảng tiêu chí của trường: mỗi người bắt đầu <b>100 điểm</b>, bị trừ theo từng lần vi phạm.
+            Chấm điểm bảo mẫu theo bảng tiêu chí của trường: mỗi người bắt đầu <b>100 điểm</b>, bị trừ theo từng lần vi phạm.
             Quản lý bán trú <b>tự quyết định</b> tiếp tục hay ngưng hợp tác.
           </p>
 
@@ -86,7 +86,7 @@ export default function BoardingEvalGuide({ onClose }) {
               <tbody>
                 <tr><td><b>Quản lý bán trú</b> (và Văn thư, Administrator)</td><td>Ghi vi phạm, xóa lần ghi nhầm, sửa tiêu chí, viết nhận xét, chọn Tiếp tục / Ngưng hợp tác</td></tr>
                 <tr><td>Dòng <b>Bán trú</b> ở mức <b>Xem tối cao</b> (Ban Giám hiệu)</td><td>Xem bảng điểm, chi tiết từng người, xuất Excel</td></tr>
-                <tr><td>Bảo mẫu, giáo viên phụ trách (Nghiệp vụ bán trú)</td><td>Không xem được đánh giá</td></tr>
+                <tr><td>Bảo mẫu (Nghiệp vụ bán trú)</td><td>Không xem được đánh giá</td></tr>
               </tbody>
             </table>
           </div>
@@ -103,7 +103,7 @@ export default function BoardingEvalGuide({ onClose }) {
           <section className="bt-guide-step">
             <h4>Ghi vi phạm</h4>
             <p>
-              Chọn người vi phạm (bảo mẫu hoặc giáo viên phụ trách) <N n={1} />, lỗi vi phạm <N n={2} />, ngày và số lần <N n={3} />, ghi chú và <b>hình minh chứng</b> nếu cần (JPG/PNG, không bắt buộc), rồi bấm <b>Ghi</b> <N n={4} /> (nút cho biết số điểm bị trừ). Hình xem lại ở <b>Chi tiết</b> → <b>Xem hình minh chứng</b>.
+              Chọn bảo mẫu vi phạm <N n={1} />, lỗi vi phạm <N n={2} />, ngày và số lần <N n={3} />, ghi chú và <b>hình minh chứng</b> nếu cần (JPG/PNG, không bắt buộc), rồi bấm <b>Ghi</b> <N n={4} /> (nút cho biết số điểm bị trừ). Hình xem lại ở <b>Chi tiết</b> → <b>Xem hình minh chứng</b>.
             </p>
             <img src="/huong-dan/bt-ghi-vi-pham.webp" alt="Ghi vi phạm: 1 bảo mẫu, 2 lỗi, 3 ngày và số lần, 4 Ghi" loading="lazy" />
           </section>
@@ -118,7 +118,7 @@ export default function BoardingEvalGuide({ onClose }) {
           </section>
 
           <p className="bt-guide-note">
-            Danh sách gồm mọi tài khoản <b>Bảo mẫu</b> và mọi người có tên trong <b>Phân công</b> các lớp bán trú năm học đó (cả <b>giáo viên phụ trách</b>); nhãn cạnh tên cho biết Bảo mẫu hay GV phụ trách, cột lớp lấy theo Phân công. Sửa điểm trừ của một tiêu chí chỉ áp dụng cho các lần ghi sau; các lần đã ghi giữ nguyên điểm lúc ghi.
+            Danh sách gồm <b>bảo mẫu</b> của các lớp bán trú năm học đó, kèm phòng ngủ của lớp. Sửa điểm trừ của một tiêu chí chỉ áp dụng cho các lần ghi sau; các lần đã ghi giữ nguyên điểm lúc ghi.
           </p>
 
           <section className="bt-guide-step">

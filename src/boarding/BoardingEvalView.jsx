@@ -11,8 +11,6 @@ import { formatVnDate, todayVn } from './boardingMealLabels.js';
 import { DECISION_LABELS, buildEvalSheet, groupsOf, styleEvalSheet } from './boardingEvalSheet.js';
 
 
-/** Góp ý tập huấn 2026-12-21: Đánh giá covers giáo viên phụ trách as well as bảo mẫu. */
-const STAFF_KIND_LABELS = { nanny: 'Bảo mẫu', teacher: 'GV phụ trách', both: 'GV phụ trách · Bảo mẫu' };
 
 function fold(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
@@ -73,7 +71,7 @@ export default function BoardingEvalView() {
       <div className="bt-toolbar">
         <div>
           <div className="bt-title-row">
-            <h3>Đánh giá bảo mẫu &amp; giáo viên phụ trách</h3>
+            <h3>Đánh giá bảo mẫu</h3>
             {data.canEdit ? (
               <button
                 type="button"
@@ -124,7 +122,7 @@ export default function BoardingEvalView() {
       ) : null}
 
       {data.people.length === 0 ? (
-        <div className="bt-empty">Chưa có ai để đánh giá. Danh sách gồm bảo mẫu và giáo viên phụ trách có trong Phân công của các lớp bán trú năm học này.</div>
+        <div className="bt-empty">Chưa có ai để đánh giá. Danh sách gồm bảo mẫu của các lớp bán trú năm học này.</div>
       ) : (
         <div className="bt-table-wrap">
           <table className="bt-table">
@@ -135,7 +133,7 @@ export default function BoardingEvalView() {
               {people.map((p, i) => (
                 <tr key={p.userId} className={p.decision === 'stop' ? 'has-allergy' : ''}>
                   <td>{i + 1}</td>
-                  <td><strong>{p.name}</strong>{p.staffKind ? <span className={`bt-staff-kind is-${p.staffKind}`}>{STAFF_KIND_LABELS[p.staffKind]}</span> : null}{p.classes.length ? <small>{p.classes.join(', ')}</small> : null}</td>
+                  <td><strong>{p.name}</strong>{p.staffKind ? <span className={`bt-staff-kind is-${p.staffKind}`}>Bảo mẫu</span> : null}{p.classes.length ? <small>{p.classes.join(', ')}</small> : null}</td>
                   <td data-label="Số lần vi phạm">{Object.values(p.counts).reduce((a, b) => a + b, 0)}</td>
                   <td data-label="Tổng điểm trừ">{p.deduction ? `-${p.deduction}` : '0'}</td>
                   <td data-label="Điểm thực tế"><b className={p.score < 80 ? 'bt-warn-text' : ''}>{p.score}</b></td>
@@ -211,7 +209,7 @@ function AddEventDialog({ data, person, onClose, onDone }) {
       }}
     >
       <label className="bt-field">
-        Người vi phạm (bảo mẫu / giáo viên phụ trách)
+        Bảo mẫu vi phạm
         <select required value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
           <option value="">Chọn người…</option>
           {data.people.filter((p) => p.canScore).map((p) => <option key={p.userId} value={p.userId}>{p.name}{p.classes.length ? ` — ${p.classes.join(', ')}` : ''}</option>)}

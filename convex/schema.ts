@@ -38,6 +38,8 @@ export default defineSchema({
     username: v.optional(v.string()),
     /** System role: admin | moderator | user. Only regular users use permission groups. */
     role: v.string(),
+    /** "nam" | "nu" (Thiết lập người dùng, owner 2026-12-22): Thầy / Cô in the name of a lớp bán trú. */
+    gender: v.optional(v.string()),
     departmentId: v.optional(v.string()),
     permissionGroupId: v.optional(v.string()),
     positionId: v.optional(v.string()),
@@ -197,7 +199,10 @@ export default defineSchema({
    */
   boardingClasses: defineTable({
     schoolYearId: v.string(),
+    /** "Cô Cần" / "Thầy Phong" from its bảo mẫu (owner 2026-12-22), set by boardingMeals.setClassStaff. */
     name: v.string(),
+    /** Earlier names ("Cô Cần"): the school's Excel still calls the lớp that way (importRoster matches both). */
+    importNames: v.optional(v.array(v.string())),
     room: v.optional(v.string()),
     /** "nam" | "nu" | undefined (mixed). */
     gender: v.optional(v.string()),

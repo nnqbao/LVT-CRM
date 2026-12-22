@@ -292,7 +292,6 @@
 .bt-title-row { display: flex; align-items: center; gap: 10px; }
 .bt-staff-kind { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-info-bg); color: var(--lvt-blue); font-size: 12px; font-weight: 700; vertical-align: middle; }
 .bt-staff-kind.is-nanny { background: var(--lvt-success-bg); color: var(--lvt-success-text); }
-.bt-link-button { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--lvt-teal-text); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 /* Thực đơn tuần / tháng + import (góp ý tập huấn 2026-12-21). */
 .bt-mode-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--lvt-line); border-radius: 10px; background: var(--lvt-surface-muted); }
@@ -330,3 +329,31 @@
   .bt-today-cards { display: grid; gap: 8px; }
   .bt-today-table { display: none; }
 }
+
+/* Lớp bán trú: one bảo mẫu, fixed phòng ngủ (shared by several lớp when large) (owner 2026-12-22) */
+.bt-class-no-nanny { color: var(--lvt-danger-text); font-weight: 700; }
+.bt-gender { display: inline-block; justify-self: start; padding: 3px 12px; border-radius: 7px; color: var(--lvt-paper); font-size: 14px; font-weight: 800; line-height: 1.4; letter-spacing: .04em; vertical-align: middle; }
+.bt-gender.is-large { padding: 4px 16px; font-size: 18px; }
+.bt-gender.is-nam { background: var(--lvt-nam); }
+.bt-gender.is-nu { background: var(--lvt-nu); }
+.bt-gender.is-none { color: var(--lvt-danger-text); background: var(--lvt-danger-bg); font-size: 12px; }
+.bt-class-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bt-class-card.is-nam { border-left: 6px solid var(--lvt-nam); background: linear-gradient(90deg, var(--lvt-nam-bg), var(--lvt-surface) 55%); }
+.bt-class-card.is-nu { border-left: 6px solid var(--lvt-nu); background: linear-gradient(90deg, var(--lvt-nu-bg), var(--lvt-surface) 55%); }
+.bt-gender-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 460px; }
+.bt-gender-filter button { min-height: 44px; border: 2px solid var(--lvt-line); border-radius: 10px; color: var(--lvt-ink-soft); background: var(--lvt-surface); font-size: 15px; font-weight: 800; }
+.bt-gender-filter button.is-nam { color: var(--lvt-nam); }
+.bt-gender-filter button.is-nu { color: var(--lvt-nu); }
+.bt-gender-filter button[aria-pressed="true"] { border-color: var(--lvt-navy); color: var(--lvt-paper); background: var(--lvt-navy); }
+.bt-gender-filter button.is-nam[aria-pressed="true"] { border-color: var(--lvt-nam); background: var(--lvt-nam); }
+.bt-gender-filter button.is-nu[aria-pressed="true"] { border-color: var(--lvt-nu); background: var(--lvt-nu); }
+.bt-gender-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; border: 0; }
+.bt-gender-choice legend { margin-bottom: 6px; padding: 0; }
+.bt-gender-choice label { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border: 2px solid var(--lvt-line); border-radius: 12px; font-size: 18px; font-weight: 800; cursor: pointer; }
+.bt-gender-choice label.is-nam { color: var(--lvt-nam); }
+.bt-gender-choice label.is-nu { color: var(--lvt-nu); }
+.bt-gender-choice label.is-nam.is-chosen { border-color: var(--lvt-nam); color: var(--lvt-paper); background: var(--lvt-nam); }
+.bt-gender-choice label.is-nu.is-chosen { border-color: var(--lvt-nu); color: var(--lvt-paper); background: var(--lvt-nu); }
+.bt-gender-choice input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--lvt-navy); }
+.bt-gender-choice small { grid-column: 1 / -1; color: var(--lvt-muted); font-size: 13px; }
+.bt-roommates { display: block; margin-top: 2px; color: var(--lvt-muted); font-size: 13px; }

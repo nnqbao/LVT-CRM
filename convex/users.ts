@@ -37,6 +37,7 @@ import {
 import { publicSessionUser } from "./userAvatarPolicy";
 import { syncDutiesForUnit } from "./unitRoster";
 import { loginIdErrorForRole, isLoginUsername } from "./loginId";
+import { assertGenderFitsClasses } from "./boardingMeals";
 import { canReadFeedback, canSeeFeedbackMenu } from "./feedbackPolicy";
 import { canReadRegister, canWriteRegister } from "./officeRegisterPolicy";
 import { sharedEntryIdsFor } from "./officeRegister";
@@ -50,9 +51,13 @@ const userArgs = {
   departmentId: v.optional(v.string()),
   permissionGroupId: v.optional(v.string()),
   positionId: v.optional(v.string()),
+  /** "nam" | "nu"; omitted = unchanged. */
+  gender: v.optional(v.string()),
   /** Phòng ban and chức vụ there; omitted = unchanged (units.setUserUnits). */
   units: v.optional(v.array(v.object({ unitId: v.string(), role: v.union(v.literal("member"), v.literal("deputy"), v.literal("head")) }))),
 };
+
+const isGender = (value: string) => value === "nam" || value === "nu";
 
 function cleanUserInput(args: {
   email: string;
@@ -61,6 +66,7 @@ function cleanUserInput(args: {
   departmentId?: string;
   permissionGroupId?: string;
   positionId?: string;
+  gender?: string;
 }) {
   const name = args.name.trim();
   const email = normalizeEmail(args.email);
@@ -76,7 +82,8 @@ function cleanUserInput(args: {
   const loginError = loginIdErrorForRole(email, isNannyRole(role));
   // ConvexError so the code reaches the form (self-hosted Convex masks plain errors as "Server Error").
   if (loginError) throw new ConvexError(loginError);
-  return { name, email, role, departmentId, permissionGroupId, positionId };
+  if (args.gender && !isGender(args.gender)) throw new ConvexError("INVALID_GENDER");
+  return { name, email, role, departmentId, permissionGroupId, positionId, gender: args.gender || undefined };
 }
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -403,6 +410,7 @@ export const patchById = internalMutation({
     permissionGroupId: v.optional(v.union(v.string(), v.null())),
     positionId: v.optional(v.union(v.string(), v.null())),
     name: v.optional(v.string()),
+    gender: v.optional(v.string()),
     status: v.optional(v.string()),
     mustChangePassword: v.optional(v.boolean()),
     lastPasswordResetAt: v.optional(v.number()),
@@ -425,6 +433,10 @@ export const patchById = internalMutation({
       patch.role = raw.role;
     }
     if (raw.name !== undefined) patch.name = raw.name;
+    if (raw.gender !== undefined) {
+      await assertGenderFitsClasses(ctx, String(id), raw.gender);
+      patch.gender = raw.gender;
+    }
     if (raw.status !== undefined) patch.status = raw.status;
     if (raw.mustChangePassword !== undefined) patch.mustChangePassword = raw.mustChangePassword;
     if (raw.lastPasswordResetAt !== undefined) patch.lastPasswordResetAt = raw.lastPasswordResetAt;
@@ -533,6 +545,7 @@ export const create = action({
           departmentId: input.departmentId,
           permissionGroupId: input.permissionGroupId,
           positionId: input.positionId,
+          gender: input.gender,
           status: "active",
           mustChangePassword: true,
           createdBy: actorId,
@@ -619,8 +632,10 @@ export const update = action({
         departmentId: input.departmentId ?? null,
         permissionGroupId: input.permissionGroupId ?? null,
         positionId: input.positionId ?? null,
+        gender: input.gender,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ConvexError) throw error;
       await auditBestEffort(ctx, {
         actorUserId: actorId,
         action: "user.update_sync_pending",
@@ -635,7 +650,33 @@ export const update = action({
       targetUserId: target._id,
       targetEmail: input.email,
     });
+    if ((input.gender && input.gender !== target.gender) || input.name !== target.name) {
+      await ctx.runMutation(internal.boardingMeals.refreshClassNames, { userId: String(args.id) });
+    }
     if (args.units) await saveUserUnits(ctx, args.id, args.units);
+  },
+});
+
+/** One tap in the user list for accounts without giới tính (Administrator). */
+export const setGender = mutation({
+  args: { id: v.id("users"), gender: v.string() },
+  handler: async (ctx, args) => {
+    const { user: actor } = await adminPermissionOrThrow(ctx, "users:write");
+    if (!isGender(args.gender)) throw new ConvexError("INVALID_GENDER");
+    const target = await ctx.db.get(args.id);
+    if (!target) throw new Error("USER_NOT_FOUND");
+    await assertGenderFitsClasses(ctx, String(args.id), args.gender);
+    const now = Date.now();
+    await ctx.db.patch(args.id, { gender: args.gender, updatedBy: String(actor._id), updatedAt: now });
+    await ctx.db.insert("auditLogs", {
+      actorUserId: String(actor._id),
+      action: "user.set_gender",
+      targetUserId: args.id,
+      targetEmail: target.email,
+      details: JSON.stringify({ from: target.gender || null, to: args.gender }),
+      at: now,
+    });
+    await ctx.scheduler.runAfter(0, internal.boardingMeals.refreshClassNames, { userId: String(args.id) });
   },
 });
 

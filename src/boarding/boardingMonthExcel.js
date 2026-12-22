@@ -13,7 +13,7 @@ export function monthLabel(month) {
 export function exportMonthReport(data) {
   const label = monthLabel(data.month);
   const allergies = data.rows.filter((r) => r.allergyNote);
-  const header = ['STT', 'Lớp bán trú (GV phụ trách)', 'Phòng', 'Họ và tên', 'Lớp', 'Chế độ ăn', 'Lưu ý dị ứng', 'Số buổi báo nghỉ (không ăn)', 'Ngày báo nghỉ', 'Số buổi vắng cuối buổi', 'Ngày vắng', 'Ghi chú'];
+  const header = ['STT', 'Lớp bán trú (bảo mẫu)', 'Phòng ngủ', 'Họ và tên', 'Lớp', 'Chế độ ăn', 'Lưu ý dị ứng', 'Số buổi báo nghỉ (không ăn)', 'Ngày báo nghỉ', 'Số buổi vắng cuối buổi', 'Ngày vắng', 'Ghi chú'];
   const rows = data.rows.map((r, i) => [
     i + 1, r.classLabel, r.room, r.fullName, r.mainClass, DIET_LABELS[r.diet] || '', r.allergyNote,
     r.cancelledDays.length, r.cancelledDays.map(dayOf).join(', '),
@@ -23,7 +23,7 @@ export function exportMonthReport(data) {
   const summary = [
     [`TỔNG HỢP BÁN TRÚ THÁNG ${label}`],
     [],
-    ['Lớp bán trú (GV phụ trách)', 'Phòng', 'Sĩ số', 'Số buổi đã điểm danh', 'Tổng lượt vắng', 'Tổng lượt báo nghỉ'],
+    ['Lớp bán trú (bảo mẫu)', 'Phòng ngủ', 'Sĩ số', 'Số buổi đã điểm danh', 'Tổng lượt vắng', 'Tổng lượt báo nghỉ'],
     ...data.classes.map((c) => [c.classLabel, c.room, c.members, c.attendanceDays, c.absences, c.cancellations]),
     [],
     [`Học sinh có lưu ý dị ứng: ${allergies.length}`],

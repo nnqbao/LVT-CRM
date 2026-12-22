@@ -40,6 +40,10 @@
 
 Mọi cặp chữ/nền ở trên đạt ≥ 5.3:1.
 
+### Token lớp bán trú nam / nữ
+
+`--lvt-nam` `#1f5586` / `--lvt-nam-bg` `#e4eef8` và `--lvt-nu` `#a3285f` / `--lvt-nu-bg` `#fce8f1`. Luôn kèm chữ **NAM** / **NỮ** (`BoardingGenderBadge`), đặt ngay đầu thẻ lớp.
+
 ### Token nguồn lịch công tác (người tạo lịch)
 
 | Nguồn | Chữ / vạch | Nền |

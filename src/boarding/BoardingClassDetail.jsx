@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
+import BoardingGenderBadge from './BoardingGenderBadge.jsx';
 import { messageFor } from '../lib/appErrorMessage';
 import BoardingModal from './BoardingModal.jsx';
 import { AllergyBadge, AllergyBanner } from './AllergyAlert.jsx';
-import { DIET_LABELS, DIET_OPTIONS, MENU_LABELS, formatVnDate, genderLabel, todayVn } from './boardingMealLabels.js';
+import { DIET_LABELS, DIET_OPTIONS, MENU_LABELS, formatVnDate, todayVn } from './boardingMealLabels.js';
 
 function fold(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -78,10 +79,9 @@ export default function BoardingClassDetail({ classId, schoolYearId, classes, on
       <button type="button" className="bt-back" onClick={onBack}>← Tất cả lớp bán trú</button>
       <div className="bt-toolbar">
         <div>
-          <h3>{data.class.name}</h3>
+          <h3 className="bt-class-title"><BoardingGenderBadge gender={data.class.gender} large /> {data.class.name}</h3>
           <p className="bt-muted">
-            {[data.class.room, genderLabel(data.class.gender)].filter(Boolean).join(' · ')}
-            {data.class.room || data.class.gender ? ' · ' : ''}
+            {data.class.room ? `Phòng ngủ ${data.class.room} · ` : ''}
             {data.members.length} học sinh
           </p>
         </div>
@@ -588,7 +588,7 @@ function AttendancePanel({ data, classId, date, onToast }) {
     <section className="bt-panel">
       <p className={data.day.canAttend ? 'bt-muted' : 'bt-lock'}>
         {data.day.canAttend
-          ? 'Bấm vào em vắng, rồi bấm “Lưu điểm danh”. Giáo viên bán trú và cô bảo mẫu phụ trách lớp đều điểm danh được.'
+          ? 'Bấm vào em vắng, rồi bấm “Lưu điểm danh”. Bảo mẫu phụ trách lớp điểm danh.'
           : date > todayVn()
             ? 'Chưa đến ngày này.'
             : 'Chỉ điểm danh cho hôm nay. Quản lý bán trú sửa được ngày trước.'}

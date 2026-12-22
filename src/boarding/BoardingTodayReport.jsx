@@ -63,7 +63,7 @@ export default function BoardingTodayReport() {
         <section className="bt-panel" aria-labelledby="bt-today-absent">
           <h3 id="bt-today-absent">Học sinh không ăn hôm nay</h3>
           <p className="bt-muted">
-            Lấy từ điểm danh cuối buổi. {data.scope === 'all' ? 'Bạn đang xem toàn bộ lớp bán trú.' : 'Bạn đang xem các lớp bạn phụ trách hoặc làm bảo mẫu.'}
+            Lấy từ điểm danh cuối buổi. {data.scope === 'all' ? 'Bạn đang xem toàn bộ lớp bán trú.' : 'Bạn đang xem lớp bạn phụ trách.'}
           </p>
           {data.classCount ? (
             <>
@@ -92,7 +92,7 @@ export default function BoardingTodayReport() {
                 </ul>
                 <div className="bt-table-wrap bt-today-table">
                   <table className="bt-table">
-                    <thead><tr><th>#</th><th>Học sinh</th><th>Lớp</th><th>Lớp bán trú</th><th>Phòng</th><th>Giáo viên phụ trách</th></tr></thead>
+                    <thead><tr><th>#</th><th>Học sinh</th><th>Lớp</th><th>Lớp bán trú (bảo mẫu)</th><th>Phòng ngủ</th></tr></thead>
                     <tbody>
                       {absent.map((row, index) => (
                         <tr key={row._id}>
@@ -100,8 +100,7 @@ export default function BoardingTodayReport() {
                           <td><strong>{row.fullName}</strong>{row.allergyNote ? <AllergyBadge note={row.allergyNote} /> : null}</td>
                           <td data-label="Lớp">{row.mainClass || '—'}</td>
                           <td data-label="Lớp bán trú">{row.className}</td>
-                          <td data-label="Phòng">{row.room || '—'}</td>
-                          <td data-label="Giáo viên phụ trách">{row.teacher === row.className ? '—' : row.teacher}</td>
+                          <td data-label="Phòng ngủ">{row.room || '—'}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -148,7 +148,7 @@ export default function AssistantWidget({ persona = {}, onChatPage = false, canS
       if (!String(error?.message || '').includes('BOARDING_FORBIDDEN') && canSeeBoarding) throw error;
       report = { scope: 'menu' };
     }
-    if (report.scope === 'menu') return [{ text: 'Chỉ giáo viên phụ trách bán trú, bảo mẫu, Quản lý bán trú, văn thư và Ban Giám hiệu xem được học sinh không ăn.' }];
+    if (report.scope === 'menu') return [{ text: 'Chỉ bảo mẫu, Quản lý bán trú, văn thư và Ban Giám hiệu xem được học sinh không ăn.' }];
     if (!report.classCount) return [{ text: report.scope === 'all' ? `Không có lớp bán trú nào ${label}.` : 'Bạn chưa được phân công lớp bán trú nào.' }];
     const where = report.scope === 'all' ? 'toàn trường' : 'lớp của bạn';
     const taken = report.classCount - report.notTaken.length;

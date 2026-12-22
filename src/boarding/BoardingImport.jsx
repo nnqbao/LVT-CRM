@@ -93,7 +93,7 @@ export default function BoardingImport({ schoolYearId, onClose }) {
   return (
     <BoardingModal
       title="Nhập danh sách bán trú từ Excel"
-      subtitle="Dùng đúng file của trường: mỗi sheet là một lớp bán trú (dòng tiêu đề có phòng và thầy/cô phụ trách), cột STT, Lớp, Họ và tên, Ngày sinh, Ghi chú."
+      subtitle="Dùng đúng file của trường: mỗi sheet là một lớp bán trú (dòng tiêu đề có phòng ngủ và tên bảo mẫu), cột STT, Lớp, Họ và tên, Ngày sinh, Ghi chú."
       wide
       busy={busy}
       error={error}
