@@ -82,6 +82,7 @@ export function menuForNotification(item) {
   }
   if (item?.kind === 'boarding') return 'boarding';
   if (item?.kind === 'feedback') return 'feedback';
+  if (item?.kind === 'tech') return 'tech-reports';
   if (item?.kind === 'people') {
     // The server picks the menu the person can open (Ghi nhận lỗi, else Đánh giá nhân sự).
     if (item.menu === 'staff-faults' || item.menu === 'people-review') return item.menu;

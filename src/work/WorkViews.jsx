@@ -48,6 +48,7 @@ import {
   WORK_FILE_PREVIEW_OPEN_EVENT,
   WORK_FILE_PREVIEW_SPLIT_MEDIA,
 } from './workFilePreview';
+import { compressPhoto } from '../lib/compressPhoto.js';
 import { filterByPickerSearch, personPickerHaystack } from '../lib/pickerSearch';
 import PersonalReminderPanel, {
   PersonalReminderLayout,
@@ -64,7 +65,7 @@ const WORK_SOURCE_GROUPS = [
   ['unit', 'Việc từ Phòng ban'],
 ];
 
-const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg'];
+const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg', 'webp'];
 
 function workUploadErrorMessage(code) {
   if (code === 'UPLOAD_REGISTRATION_FAILED') {
@@ -285,7 +286,9 @@ function PrivateFileLink({
       }
     } catch (error) {
       console.error('Document file action failed', error);
-      window.alert('Không thể mở tệp công văn. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.');
+      window.alert(/:503$/.test(String(error?.message))
+        ? 'File này đã cũ nên được chuyển sang ổ lưu trữ, hiện tạm chưa mở được. Vui lòng thử lại sau ít phút.'
+        : 'Không thể mở tệp công văn. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.');
     } finally {
       setBusyAction('');
     }
@@ -495,14 +498,26 @@ function WorkStatus({ status }) {
   return <span className={`work-status ${status || 'pending'}`}>{workStatusLabel(status)}</span>;
 }
 
-function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đây' }) {
+function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đây', prepare = null }) {
   const [dragging, setDragging] = useState(false);
-  const handleFile = (candidate) => {
+  const [preparing, setPreparing] = useState(false);
+  const latest = useRef(null);
+  const handleFile = async (candidate) => {
     if (!candidate) return;
     const extension = candidate.name.toLowerCase().split('.').pop();
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
       onFile(null, 'Chỉ chấp nhận PDF, DOCX, Excel, PNG hoặc JPG.');
       return;
+    }
+    if (prepare) {
+      latest.current = candidate;
+      onFile(null, '');
+      setPreparing(true);
+      const ready = await prepare(candidate);
+      // Another file was chosen while this one was being prepared.
+      if (latest.current !== candidate) return;
+      setPreparing(false);
+      candidate = ready;
     }
     if (candidate.size > 20 * 1024 * 1024) {
       onFile(null, 'Dung lượng tệp tối đa là 20MB.');
@@ -526,11 +541,13 @@ function WorkFileDropzone({ file, onFile, label = 'Kéo thả công văn vào đ
     >
       <input
         type="file"
-        accept=".pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg"
+        accept=".pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg,.webp"
         onChange={(event) => handleFile(event.target.files?.[0])}
       />
       <span className="work-file-orbit">↥</span>
-      {file ? (
+      {preparing ? (
+        <strong role="status">Đang nén ảnh…</strong>
+      ) : file ? (
         <>
           <strong>{file.name}</strong>
           <small>{fileSizeLabel(file.size)} · Nhấn để đổi tệp</small>
@@ -660,6 +677,7 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
         <WorkFileDropzone
           file={file}
           label="Kéo thả tài liệu/hình vào đây"
+          prepare={compressPhoto}
           onFile={(nextFile, fileError) => {
             setFile(nextFile);
             if (!nextFile) {

@@ -38,6 +38,8 @@ Prod đang có khách (Trường THCS Lê Văn Tám) sử dụng. **Mọi thay �
 
 - LaunchAgent `ai.lvt.crm.convex-backup` chạy `~/ops/scripts/lvt-crm-convex-backup.sh` lúc 00:30 mỗi đêm: `convex export --include-file-storage` từ prod, kiểm tra zip, lưu `~/projects/LVT-CRM/.runtime/backups/convex/selfhosted-*.zip` (xuất từ Convex prod tự host qua `lvt-convex-local-env.sh`). Các bản `cloud-*.zip` cuối cùng của Convex Cloud được giữ 30 ngày.
 - Giữ **7 ngày** gần nhất (`LVT_CONVEX_BACKUP_RETENTION_DAYS` để đổi). Log: `~/ops/logs/ai.lvt.crm.convex-backup*.log`.
+- Từ 2026-12-22 máy chỉ giữ **1 bản mới nhất**: `ai.backups.nas-move` (04:40, `~/ops/scripts/backups-to-nas.sh`) mã hoá và chuyển các bản còn lại sang My Cloud (`Public/mac-mini-backups/nightly/lvt-crm-convex`, giữ 30 ngày). Khôi phục: xem đầu script đó.
+- **File công việc cũ:** `scripts/archive-work-files.mjs` chạy 02:10 mỗi đêm qua LaunchAgent `ai.lvt.crm.file-archive`, log `~/ops/logs/ai.lvt.crm.file-archive*.log`. File đã lưu trữ **không còn trong bản sao lưu Convex**; hai bản mã hoá nằm ở My Cloud (`mac-mini-backups/lvt-files/`) và Google Drive, khoá `~/ops/secrets/convex-nas-backup.key`. Mất khoá là mất file.
 - `scripts/lvt-convex-backup.sh` và `ops/production/*.plist` trong repo là bản cũ thời self-hosted, **không phải** thứ đang chạy.
 
 ### Những chỗ dễ nhầm

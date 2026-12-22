@@ -13,7 +13,7 @@ export const CONVEX_OBJECT_PREFIX = "cvx_";
 export const MAX_PRIVATE_FILE_BYTES = 20 * 1024 * 1024;
 /** A freshly stored object must be registered quickly; older objects can't be claimed. */
 export const UPLOAD_REGISTRATION_WINDOW_MS = 10 * 60 * 1000;
-export const PRIVATE_FILE_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "xls", "png", "jpg", "jpeg"]);
+export const PRIVATE_FILE_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "xls", "png", "jpg", "jpeg", "webp"]);
 
 export function convexObjectKey(storageId: string): string {
   const id = String(storageId || "");
@@ -69,6 +69,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  webp: "image/webp",
 };
 
 /** MIME derived from the validated name, never from the client's Content-Type claim. */

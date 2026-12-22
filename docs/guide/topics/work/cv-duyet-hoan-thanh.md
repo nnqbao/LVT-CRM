@@ -21,7 +21,7 @@ Người có quyền duyệt xác nhận bài nộp đạt yêu cầu, chấm m�
 ![Hộp Duyệt hoàn thành: 1 Duyệt, 2 mức độ %, 3 Chưa duyệt, 4 nút xác nhận](cv-duyet-modal)
 
 #### Xem lại việc đã duyệt
-Bấm **Xem lại việc đã duyệt hoàn thành** trong trang **Công việc**: có người nộp, mức độ %, người duyệt, lời nhắn và **File bằng chứng** của 100 bài gần nhất. Việc do mình tạo cũng xem được file trong **Việc tôi tạo**, bấm **›** trên thẻ.
+Bấm **Xem lại việc đã duyệt hoàn thành** trong trang **Công việc**: có người nộp, mức độ %, người duyệt, lời nhắn và **File bằng chứng** của 100 bài gần nhất. File 30 ngày không ai mở được chuyển sang ổ lưu trữ: vẫn bấm xem như thường, chỉ chờ thêm vài giây ở lần đầu. Việc do mình tạo cũng xem được file trong **Việc tôi tạo**, bấm **›** trên thẻ.
 
 ::: note Ai duyệt bài nộp?
 - Việc do **Văn thư, Administrator** giao: Ban Giám hiệu đã duyệt việc đó, **tổ trưởng** của người nộp, hoặc **trưởng phòng ban** nếu việc giao cho phòng ban. Một người duyệt là đủ. Văn thư, Administrator không duyệt.

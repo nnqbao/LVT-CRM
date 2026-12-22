@@ -19,8 +19,10 @@ import {
   convexSiteUrl,
   isConvexObjectKey,
   readConvexObject,
+  restoreConvexObject,
   storeConvexObject,
 } from './lib/convex-file-objects.mjs';
+import { archiveConfig, readArchivedFile } from './lib/file-archive.mjs';
 import { downloadContentPolicy } from './lib/file-content-policy.mjs';
 import { FileHttpError, classifyFileError } from './lib/file-http-errors.mjs';
 import { matchAvatarFileRoute, matchDriveMutationRoute } from './lib/file-route-policy.mjs';
@@ -63,7 +65,7 @@ const convexSite = convexSiteUrl(
 // Legacy Drive objects (uploaded before files moved to Convex Storage) are still read/deleted via gog.
 const driveAccount = process.env.LVT_DRIVE_ACCOUNT || 'bemiagent@gmail.com';
 const maxFileSize = 20 * 1024 * 1024;
-const acceptedExtensions = new Set(['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg']);
+const acceptedExtensions = new Set(['pdf', 'docx', 'xlsx', 'xls', 'png', 'jpg', 'jpeg', 'webp']);
 const execFileAsync = promisify(execFile);
 const driveFileCache = new DriveFileCache({
   directory: process.env.LVT_DRIVE_CACHE_PATH || path.join(projectRoot, '.runtime', 'drive-file-cache'),
@@ -269,7 +271,7 @@ async function uploadPrivateFile(request, response) {
 
   const client = await authorizedClient(request);
   const requestedPurpose = String(request.headers['x-lvt-upload-purpose'] || '').trim();
-  const purpose = ['people-review', 'register', 'records', 'boarding-eval'].includes(requestedPurpose) ? requestedPurpose : 'work';
+  const purpose = ['people-review', 'register', 'records', 'boarding-eval', 'tech-report'].includes(requestedPurpose) ? requestedPurpose : 'work';
   const actor = await authorizeUpload(client, purpose);
 
   const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'lvt-file-upload-'));
@@ -374,6 +376,38 @@ async function readLegacyStorageFile(file) {
   return bytes;
 }
 
+const archiveReads = new Map();
+
+/**
+ * Reads a Convex file. An old work file may be archived (convex/fileArchive.ts): Convex has just authorized the
+ * caller and names the copies; the bytes come from My Cloud, else Drive, and go back to Convex in the background.
+ */
+async function readConvexFile(request, file, query) {
+  const token = bearerToken(request);
+  try {
+    return await readConvexObject({ siteUrl: convexSite, token, query, expectedChecksum: file.driveChecksum || null });
+  } catch (error) {
+    const archived = error instanceof FileHttpError ? error.archived : null;
+    if (!archived) throw error;
+    const config = archiveConfig();
+    if (!config) throw new FileHttpError(503, 'FILE_ARCHIVE_UNAVAILABLE', error);
+    // Several people opening the same old file share one read.
+    let reading = archiveReads.get(archived.key);
+    if (!reading) {
+      reading = readArchivedFile(config, archived).finally(() => archiveReads.delete(archived.key));
+      archiveReads.set(archived.key, reading);
+    }
+    const { bytes, from } = await reading.catch((cause) => {
+      throw new FileHttpError(503, 'FILE_ARCHIVE_UNAVAILABLE', cause);
+    });
+    console.log('LVT archived file opened', { from, bytes: bytes.length });
+    restoreConvexObject({ siteUrl: convexSite, token, query, bytes }).catch((cause) => {
+      console.error('LVT archived file restore failed', { code: cause instanceof Error ? cause.message : 'UNKNOWN' });
+    });
+    return bytes;
+  }
+}
+
 /**
  * Files stored in Convex (`cvx_` objects and legacy `fileId` rows) pass through memory only: the
  * gateway never writes school files to its disk. Legacy Drive objects keep the 24-hour disk cache
@@ -392,12 +426,7 @@ async function serveAuthorizedDriveFile(request, response, file, requestLabel, c
       return;
     }
     const bytes = await driveDownloadSemaphore.run(() => (file.driveFileId
-      ? readConvexObject({
-        siteUrl: convexSite,
-        token: bearerToken(request),
-        query: convexQuery,
-        expectedChecksum: file.driveChecksum || null,
-      })
+      ? readConvexFile(request, file, convexQuery)
       : readLegacyStorageFile(file)));
     applyPrivateDownloadHeaders(response, file.fileName, bytes.length, etag, 'BYPASS');
     response.writeHead(200);
@@ -457,6 +486,16 @@ async function downloadBoardingEvalFile(request, response, eventId) {
   await serveAuthorizedDriveFile(request, response, file, `boarding-eval:${eventId}`, {
     purpose: 'boarding-eval',
     eventId,
+  });
+}
+
+/** Góp ý kỹ thuật: the screenshot of a report (Super Admin only). */
+async function downloadTechReportFile(request, response, reportId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.techReports.authorizeFileDownload, { reportId });
+  await serveAuthorizedDriveFile(request, response, file, `tech-report:${reportId}`, {
+    purpose: 'tech-report',
+    reportId,
   });
 }
 
@@ -774,6 +813,13 @@ const server = createServer(async (request, response) => {
       : null;
     if (recordDownload) {
       await downloadRecordFile(request, response, recordDownload[1]);
+      return;
+    }
+    const techReportDownload = request.method === 'GET'
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/tech-reports\/files\/([a-z0-9]{10,64})$/)
+      : null;
+    if (techReportDownload) {
+      await downloadTechReportFile(request, response, techReportDownload[1]);
       return;
     }
     const boardingEvalDownload = request.method === 'GET'

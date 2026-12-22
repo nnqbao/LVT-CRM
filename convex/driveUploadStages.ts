@@ -1,7 +1,7 @@
 import { storageIdFromObjectKey, storedObjectRegistrable } from "./fileObjects";
 
 /** Modules that stage private uploads through the gateway; each authorizes its own stages. */
-export type UploadPurpose = "work" | "people-review" | "register" | "records" | "boarding-eval";
+export type UploadPurpose = "work" | "people-review" | "register" | "records" | "boarding-eval" | "tech-report";
 
 const STAGED = "staged";
 const COMMITTED = "committed";
@@ -114,10 +114,15 @@ export async function completeDriveUploadCleanup(
 
 /** Deletes the Convex Storage object behind a `cvx_` key (no-op for Drive keys / missing objects). */
 export async function deleteConvexObject(ctx: any, key: string) {
-  const storageId = storageIdFromObjectKey(key);
-  if (!storageId) return;
+  const ownId = storageIdFromObjectKey(key);
+  if (!ownId) return;
+  const row = await ctx.db.query("fileArchive").withIndex("by_key", (q: any) => q.eq("key", key)).unique();
+  const storageId = row?.storageId || ownId;
   const object = await ctx.db.system.get("_storage", storageId).catch(() => null);
   if (object) await ctx.storage.delete(storageId);
+  // Copies on My Cloud / Drive are removed by the nightly job (scripts/archive-work-files.mjs).
+  if (row?.archivedAt) await ctx.db.patch(row._id, { status: "deleted", storageId: undefined });
+  else if (row) await ctx.db.delete(row._id);
 }
 
 export async function releaseDriveUploadCleanup(

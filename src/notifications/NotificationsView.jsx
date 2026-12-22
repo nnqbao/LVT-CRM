@@ -118,6 +118,8 @@ export default function NotificationsView({ data, onOpenItem }) {
   const peopleItems = data.items.filter((item) => item.kind === 'people');
   // Góp ý (web-only, feedback:bell, Ban giám hiệu): new anonymous entries; never on the phone.
   const feedbackItems = data.items.filter((item) => item.kind === 'feedback');
+  // Góp ý kỹ thuật (techReports:bell, Super Admin).
+  const techItems = data.items.filter((item) => item.kind === 'tech');
   const unreadKeys = data.items.filter((item) => !item.read).map((item) => item.key);
 
   const openOne = async (item) => {
@@ -186,6 +188,18 @@ export default function NotificationsView({ data, onOpenItem }) {
             onOpen={openOne}
             onDismiss={dismissOne}
             canDelete={data.canDelete}
+            pending={pending}
+          />
+        ) : null}
+        {techItems.length ? (
+          <NotificationSection
+            kind="feedback"
+            title="Góp ý kỹ thuật"
+            subtitle="Báo lỗi và góp ý thầy cô gửi cho đội kỹ thuật, chưa được xử lý."
+            items={techItems}
+            onOpen={openOne}
+            onDismiss={dismissOne}
+            canDelete={false}
             pending={pending}
           />
         ) : null}

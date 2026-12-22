@@ -7,6 +7,10 @@ import '@fontsource-variable/montserrat';
 import '@fontsource-variable/montserrat/wght-italic.css';
 import './styles.css';
 import { installTextSize } from './lib/textSize.js';
+import AppErrorBoundary from './tech/AppErrorBoundary.jsx';
+import TechReportButton from './tech/TechReportButton.jsx';
+import TechReportsPage from './tech/TechReportsPage.jsx';
+import { installErrorLog, setErrorSender } from './tech/errorLog.js';
 import WorkReportsView from './reports/WorkReportsView';
 import DutyReportsView from './reports/DutyReportsView';
 import SharedDutyScheduleView from './duties/SharedDutyScheduleView';
@@ -216,13 +220,21 @@ function AppShell({ session }) {
   // Góp ý bell items come from their own web-only query (never notifications:feed, which the Android
   // app turns into phone notifications): Ban giám hiệu only, chuông only (owner 2026-12-12).
   const feedbackBell = useQuery(anyApi.feedback.bell, session.canReadFeedback ? {} : 'skip');
+  // Góp ý kỹ thuật: Super Admin only, same way.
+  const techBell = useQuery(anyApi.techReports.bell, session.canSeeAiSettings ? {} : 'skip');
+  const logError = useMutation(anyApi.techReports.logError);
+  useEffect(() => {
+    setErrorSender((entry) => void logError(entry).catch(() => {}));
+    return () => setErrorSender(null);
+  }, [logError]);
   const notificationFeed = useMemo(() => {
-    if (!baseNotificationFeed || !feedbackBell?.items?.length) return baseNotificationFeed;
-    const items = [...feedbackBell.items, ...baseNotificationFeed.items].sort(
+    const extra = [...(feedbackBell?.items || []), ...(techBell?.items || [])];
+    if (!baseNotificationFeed || !extra.length) return baseNotificationFeed;
+    const items = [...extra, ...baseNotificationFeed.items].sort(
       (a, b) => Number(Boolean(a.read)) - Number(Boolean(b.read)) || (b.availableAt || 0) - (a.availableAt || 0),
     );
-    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + feedbackBell.unreadCount };
-  }, [baseNotificationFeed, feedbackBell]);
+    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + (feedbackBell?.unreadCount || 0) + (techBell?.unreadCount || 0) };
+  }, [baseNotificationFeed, feedbackBell, techBell]);
   const visiblePrimaryMenus = useMemo(
     () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), hasSharedRegister: Boolean(session.hasSharedRegister), canReadRecords: Boolean(session.canReadRecords), canSeeAiSettings: Boolean(session.canSeeAiSettings) })),
     [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.hasSharedRegister, session.canReadRecords, session.canSeeAiSettings],
@@ -497,7 +509,7 @@ function AppShell({ session }) {
                 <NavButton
                   id={id}
                   label={label}
-                  badge={id === 'work' ? workBadge?.count : id === 'chat' ? chatUnread?.count : id === 'feedback' ? feedbackBell?.newCount : 0}
+                  badge={id === 'work' ? workBadge?.count : id === 'chat' ? chatUnread?.count : id === 'feedback' ? feedbackBell?.newCount : id === 'tech-reports' ? techBell?.newCount : 0}
                   active={active}
                   onClick={choose}
                 />
@@ -572,6 +584,7 @@ function AppShell({ session }) {
             </div>
           </div>
           <div className="header-user">
+            <TechReportButton pageTitle={title} />
             {canUseChat ? (
               <ChatHeaderButton
                 active={active === 'chat'}
@@ -590,6 +603,7 @@ function AppShell({ session }) {
           </div>
         </header>
         <UpdateBanner />
+        <AppErrorBoundary resetKey={active}>
         {active === 'users' && isAdmin ? (
           <UserManagement />
         ) : active === 'departments' && isAdmin ? (
@@ -668,6 +682,8 @@ function AppShell({ session }) {
           <RegisterPage sharedOnly={!session.canReadRegister} />
         ) : active === 'ai-settings' && session.canSeeAiSettings ? (
           <AiSettingsPage />
+        ) : active === 'tech-reports' && session.canSeeAiSettings ? (
+          <TechReportsPage counts={techBell} />
         ) : active === 'records' && session.canReadRecords ? (
           <RecordsPage />
         ) : active === 'feedback' && session.canSeeFeedback ? (
@@ -691,6 +707,7 @@ function AppShell({ session }) {
             isAdmin={canManageOperations}
           />
         )}
+        </AppErrorBoundary>
       </main>
       {/* Trợ lý (góp ý tập huấn 2026-12-21): rule-based, never AI. */}
       <AssistantWidget canSeeBoarding={canSeeBoardingReport}
@@ -778,7 +795,7 @@ function NotificationBell({ data, onViewAll, onOpenItem }) {
                   title={item.sourceType === 'group_chat' || item.kind === 'group' ? 'Mở nhóm trao đổi' : item.kind === 'duty' ? 'Mở công tác này' : item.kind === 'todo' ? 'Mở Việc của tôi' : item.kind === 'people' ? `Mở ${peopleNotificationLabel(item)}` : 'Mở công việc này'}
                   onClick={() => openItem(item)}
                 >
-                  <span>{item.sourceType === 'group_chat' || item.kind === 'group' ? 'Nhóm' : item.kind === 'duty' ? 'Công tác' : item.kind === 'todo' ? 'Việc của tôi' : item.kind === 'people' ? peopleNotificationLabel(item) : item.sourceType === 'completion_rejected' ? 'Từ chối hoàn thành' : 'Công việc'} · {item.milestoneLabel}</span>
+                  <span>{item.sourceType === 'group_chat' || item.kind === 'group' ? 'Nhóm' : item.kind === 'duty' ? 'Công tác' : item.kind === 'todo' ? 'Việc của tôi' : item.kind === 'people' ? peopleNotificationLabel(item) : item.kind === 'tech' ? 'Kỹ thuật' : item.kind === 'feedback' ? 'Phản hồi' : item.sourceType === 'completion_rejected' ? 'Từ chối hoàn thành' : 'Công việc'} · {item.milestoneLabel}</span>
                   <strong>{item.title}</strong>
                   <small>{item.description}</small>
                 </button>
@@ -3079,6 +3096,7 @@ function LoadingView({ label }) {
   );
 }
 
+installErrorLog();
 installTextSize();
 installAppBridge();
 createRoot(document.getElementById('root')).render(<Root />);

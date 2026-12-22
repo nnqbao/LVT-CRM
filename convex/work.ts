@@ -90,7 +90,7 @@ import {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const APPROVAL_HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
-const ACCEPTED_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "xls", "png", "jpg", "jpeg"]);
+const ACCEPTED_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "xls", "png", "jpg", "jpeg", "webp"]);
 
 function todayInVietnam() {
   return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);

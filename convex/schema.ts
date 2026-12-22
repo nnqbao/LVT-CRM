@@ -521,6 +521,53 @@ export default defineSchema({
   })
     .index("by_at", ["at"])
     .index("by_month", ["month"]),
+  /** Góp ý kỹ thuật (owner 2026-12-22, convex/techReports.ts): sent from the header bug icon, read by Super Admin only. */
+  techReports: defineTable({
+    userId: v.string(),
+    /** bug | idea */
+    kind: v.string(),
+    message: v.string(),
+    path: v.string(),
+    pageTitle: v.optional(v.string()),
+    device: v.string(),
+    screen: v.optional(v.string()),
+    /** Optional screenshot: private `cvx_` object, purpose "tech-report". */
+    driveFileId: v.optional(v.string()),
+    driveChecksum: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
+    /** new | doing | done */
+    status: v.string(),
+    note: v.optional(v.string()),
+    handledBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_created", ["createdAt"])
+    .index("by_status_created", ["status", "createdAt"])
+    .index("by_user_created", ["userId", "createdAt"]),
+  /** Log lỗi hệ thống: one row per distinct error met by a browser (cleaned text, counted). */
+  systemErrors: defineTable({
+    fingerprint: v.string(),
+    /** screen | action | network | background */
+    source: v.string(),
+    message: v.string(),
+    where: v.string(),
+    path: v.string(),
+    stack: v.string(),
+    requestId: v.string(),
+    build: v.string(),
+    device: v.string(),
+    lastUserId: v.string(),
+    count: v.number(),
+    status: v.string(),
+    firstAt: v.number(),
+    lastAt: v.number(),
+  })
+    .index("by_fingerprint", ["fingerprint"])
+    .index("by_first", ["firstAt"])
+    .index("by_last", ["lastAt"])
+    .index("by_status_last", ["status", "lastAt"]),
   systemSettings: defineTable({
     key: v.string(),
     value: v.optional(v.boolean()),
@@ -993,6 +1040,23 @@ export default defineSchema({
     .index("by_file_evaluator", ["fileId", "evaluatorUserId"])
     .index("by_evaluator", ["evaluatorUserId", "active"])
     .index("by_status", ["status", "active"]),
+  /**
+   * Where the bytes of a `cvx_` work file are (owner 2026-12-22, convex/fileArchive.ts). No row = in Convex under
+   * its own id, never opened since. hot = in Convex (`storageId` after a restore), archived = only the encrypted
+   * copies on My Cloud and Google Drive, deleted = record gone, copies still to be removed.
+   */
+  fileArchive: defineTable({
+    key: v.string(),
+    status: v.string(),
+    lastOpenedAt: v.number(),
+    storageId: v.optional(v.id("_storage")),
+    sha256: v.optional(v.string()),
+    size: v.optional(v.number()),
+    driveCopyId: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
+  })
+    .index("by_key", ["key"])
+    .index("by_status", ["status"]),
   /** Trusted cleanup queue for file objects (Convex `cvx_` keys or legacy Drive ids) superseded by an atomic metadata update. */
   driveCleanupJobs: defineTable({
     driveFileId: v.string(),

@@ -18,7 +18,7 @@ Nhận việc nhà trường giao, làm xong thì nộp file bằng chứng đ�
 ![Công việc được giao: 1 tab Công việc, 2 bốn tab trạng thái, 3 thẻ công việc, 4 Nộp bằng chứng, 5 nhắc nhở](cv-viec-duoc-giao)
 
 #### Nộp bằng chứng
-1. Kéo thả hoặc bấm để chọn file [[1]] (PDF, DOCX, Excel, PNG, JPG — tối đa 20 MB).
+1. Kéo thả hoặc bấm để chọn file [[1]] (PDF, DOCX, Excel, PNG, JPG — tối đa 20 MB). Ảnh chụp từ điện thoại được tự nén cho nhẹ và nhanh, chữ trong ảnh vẫn đọc được.
 2. Chọn **Loại văn bản** [[2]], ví dụ Kế hoạch, Biên bản, Báo cáo.
 3. Ghi lời nhắn cho người giao nếu cần [[3]].
 4. Bấm **Nộp** [[4]]. Việc chuyển sang tab **Đang chờ duyệt**.

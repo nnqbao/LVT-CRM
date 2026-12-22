@@ -7,6 +7,7 @@ export function uploadApiForPurpose(purpose, api = anyApi) {
   if (purpose === 'register') return api.officeRegister;
   if (purpose === 'records') return api.publicRecords;
   if (purpose === 'boarding-eval') return api.boardingEval;
+  if (purpose === 'tech-report') return api.techReports;
   throw new FileHttpError(400, 'INVALID_UPLOAD_PURPOSE');
 }
 

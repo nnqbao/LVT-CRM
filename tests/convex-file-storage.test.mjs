@@ -170,7 +170,8 @@ test('Convex-stored files never touch the gateway disk', async () => {
   const serve = server.slice(server.indexOf('async function serveAuthorizedDriveFile('), server.indexOf('async function downloadPeopleReviewFile('));
   const memoryPath = serve.slice(0, serve.indexOf('const entry = await driveFileCache.getOrCreate('));
   assert.match(memoryPath, /if \(!file\.driveFileId \|\| isConvexObjectKey\(file\.driveFileId\)\)/);
-  assert.match(memoryPath, /readConvexObject\(/);
+  assert.match(memoryPath, /readConvexFile\(request, file, convexQuery\)/);
+  assert.match(server, /return await readConvexObject\(\{ siteUrl: convexSite, token, query, expectedChecksum/);
   assert.match(memoryPath, /readLegacyStorageFile\(file\)/);
   assert.match(memoryPath, /return;\n  \}\n  $/, 'Convex path returns before the disk cache');
   assert.doesNotMatch(server, /copyFile|writeFile/, 'no upload prewarm or legacy download to disk');

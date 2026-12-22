@@ -29,7 +29,10 @@ async function transferError(response, fallbackCode) {
   const body = await response.json().catch(() => null);
   const code = typeof body?.error === 'string' ? body.error : fallbackCode;
   const status = response.status >= 400 && response.status < 500 ? response.status : 502;
-  return new FileHttpError(status, code);
+  const failure = new FileHttpError(status, code);
+  // FILE_ARCHIVED names the copies to read (convex/fileHttp.ts).
+  if (code === 'FILE_ARCHIVED') failure.archived = { key: String(body.key || ''), sha256: String(body.sha256 || ''), driveCopyId: String(body.driveCopyId || '') };
+  return failure;
 }
 
 export async function storeConvexObject({
@@ -99,4 +102,15 @@ export async function readConvexObject({
     throw new FileHttpError(502, 'FILE_CHECKSUM_MISMATCH');
   }
   return bytes;
+}
+
+/** Puts an archived file back into Convex after someone opened it (Convex re-checks access and checksum). */
+export async function restoreConvexObject({ siteUrl, token, query, bytes, fetchImpl = fetch }) {
+  const response = await fetchImpl(`${siteUrl}/lvt-files/restore?${new URLSearchParams(query)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
+    body: bytes,
+    signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+  });
+  if (!response.ok) throw await transferError(response, 'FILE_RESTORE_FAILED');
 }

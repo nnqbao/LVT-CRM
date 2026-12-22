@@ -1,3 +1,5 @@
+import { reportError } from '../tech/errorLog.js';
+
 /** Flatten Convex/client errors so wrapped `data` objects do not hide the code. */
 export function convexErrorText(error) {
   if (error == null) return 'UNKNOWN_ERROR';
@@ -203,6 +205,9 @@ export function messageFor(error) {
     WORK_DEPARTMENTS_REQUIRED: 'Vui lòng thêm ít nhất một tổ chuyên môn nhận việc.',
     WORK_DEPARTMENT_DUPLICATE: 'Mỗi tổ chuyên môn chỉ được nhận một đầu việc trong cùng công văn.',
     WORK_UNIT_DUPLICATE: 'Mỗi phòng ban chỉ được nhận một đầu việc trong cùng công việc.',
+    TECH_TOO_MANY: 'Hôm nay thầy cô đã gửi nhiều góp ý rồi. Vui lòng gửi tiếp vào ngày mai.',
+    TECH_INVALID: 'Nội dung hoặc ảnh chưa hợp lệ (ảnh JPG, PNG).',
+    TECH_FORBIDDEN: 'Bạn không có quyền xem mục này.',
     WORK_DEPARTMENT_EMPTY: 'Tổ của bạn chưa có tổ viên nào để nhận việc.',
     WORK_UNIT_EMPTY: 'Phòng ban được chọn chưa có thành viên nào để nhận việc.',
     WORK_UNIT_FORBIDDEN: 'Chỉ Văn thư được giao việc theo phòng ban.',
@@ -430,5 +435,7 @@ export function messageFor(error) {
 
   if (/invalid credentials|invalidsecret/i.test(raw)) return messages['Invalid credentials'];
   if (/FORBIDDEN/i.test(raw)) return 'Bạn không có quyền thực hiện thao tác này.';
+  // Nothing we know: a real system error, logged for the Super Admin (Góp ý kỹ thuật → Log lỗi).
+  reportError('action', error);
   return 'Không thể hoàn tất thao tác. Vui lòng thử lại hoặc liên hệ quản trị viên.';
 }

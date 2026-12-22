@@ -148,7 +148,7 @@ test('private files: register / records go through the staged gateway upload and
   assert.match(http, /api\.officeRegister\.authorizeFileDownload/);
   assert.match(http, /api\.publicRecords\.authorizeFileDownload/);
   const gateway = read('scripts/serve-production.mjs');
-  assert.match(gateway, /\['people-review', 'register', 'records', 'boarding-eval'\]\.includes\(requestedPurpose\)/);
+  assert.match(gateway, /\['people-review', 'register', 'records', 'boarding-eval', 'tech-report'\]\.includes\(requestedPurpose\)/);
   assert.match(gateway, /anyApi\.officeRegister\.authorizeFileUpload/);
   // Extraction keeps the bytes in memory (stdin/stdout only).
   const extract = read('scripts/lib/document-extract.mjs');

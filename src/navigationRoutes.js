@@ -14,6 +14,7 @@ const MENU_PATHS = Object.freeze({
   register: '/so-van-ban',
   records: '/ho-so-cong-khai',
   'ai-settings': '/thiet-lap-ai',
+  'tech-reports': '/gop-y-ky-thuat',
   profile: '/thong-tin-ca-nhan',
   'change-password': '/doi-mat-khau',
   devices: '/quan-ly-thiet-bi-dang-nhap',
@@ -51,6 +52,7 @@ const PRIMARY_MENUS = Object.freeze([
   ['records', 'Hồ sơ công khai'],
   ['feedback', 'Góp ý'],
   ['ai-settings', 'Thiết lập AI'],
+  ['tech-reports', 'Góp ý kỹ thuật'],
 ]);
 
 /** "Thiết lập tối cao" (Administrator only). */
@@ -94,8 +96,8 @@ export const VISIBLE_SETTINGS = Object.freeze(SUPREME_SETTINGS.filter(([id]) => 
 
 export function isPrimaryMenuVisible(menuId, { canManageOperations = false, menuAccess = {}, isNanny = false, canSeeFeedback = false, canReadRegister = false, hasSharedRegister = false, canReadRecords = false, canSeeAiSettings = false } = {}) {
   if (RETIRED_MENUS.includes(menuId)) return false;
-  // Thiết lập AI: only the Super Admin emails (server env LVT_AI_SUPER_ADMINS), never by role.
-  if (menuId === 'ai-settings') return Boolean(canSeeAiSettings);
+  // Thiết lập AI, Góp ý kỹ thuật: only the Super Admin emails (server env LVT_AI_SUPER_ADMINS), never by role.
+  if (menuId === 'ai-settings' || menuId === 'tech-reports') return Boolean(canSeeAiSettings);
   // Góp ý: Ban giám hiệu 4–5★ and Administrator only (never by role alone: moderators do not see it).
   if (menuId === 'feedback') return Boolean(canSeeFeedback);
   // Sổ văn bản: văn thư (admin/mod) and Ban giám hiệu 4–5★ only (owner 2026-12-16).
@@ -307,6 +309,7 @@ const GUIDE_ANCHORS = Object.freeze({
   register: 'vb-so-van-ban',
   records: 'hs-ho-so-cong-khai',
   'ai-settings': 'ai-thiet-lap',
+  'tech-reports': 'ky-thuat-gop-y',
   profile: 'tai-khoan-ca-nhan',
   settings: 'tai-khoan-ca-nhan',
   'change-password': 'doi-mat-khau',

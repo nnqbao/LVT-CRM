@@ -73,6 +73,13 @@ const NAV_ICONS = {
       <path d="M12 16.6h.01" />
     </NavGlyph>
   ),
+  'tech-reports': () => (
+    <NavGlyph>
+      <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0" />
+      <rect x="7" y="8.5" width="10" height="11" rx="5" />
+      <path d="M12 11.5v8M3.5 13.5H7M17 13.5h3.5M4.5 7l3 2.6M19.5 7l-3 2.6M4.5 20l3-2.4M19.5 20l-3-2.4" />
+    </NavGlyph>
+  ),
   'ai-settings': () => (
     <NavGlyph>
       <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" />
