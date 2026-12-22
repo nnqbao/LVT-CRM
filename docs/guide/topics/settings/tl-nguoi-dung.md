@@ -12,7 +12,7 @@ Cấp tài khoản cho một thầy cô, chọn vai trò, tổ chuyên môn, ch�
 1. Vào **Thiết lập tối cao → Thiết lập người dùng**, phần **Tạo tài khoản**.
 2. Nhập **Họ tên** [[1]] và **Email (đăng nhập)** [[2]] — email phải chưa có trong hệ thống.
 3. Chọn **Vai trò** [[3]]: Administrator, Moderator hoặc User. Bảo mẫu bán trú là giáo viên của trường nên không còn vai trò Bảo mẫu riêng: chọn giáo viên làm bảo mẫu ở **Bán trú → Phân công**.
-4. Chọn **Tổ chuyên môn** [[4]] và **Chức vụ** [[5]].
+4. Chọn **Tổ chuyên môn** [[4]] và **Chức vụ** [[5]]. Người thuộc phòng ban: bấm **+ Thêm phòng ban**, chọn phòng ban và chức vụ ở đó (Thành viên, Phó phòng, Trưởng phòng). Một người thêm được nhiều phòng ban, mỗi nơi một chức vụ.
 5. Với **User**, chọn **Nhóm quyền** [[6]] (Administrator và Moderator không dùng nhóm quyền).
 6. Nhập **Mật khẩu tạm thời** [[7]] (ít nhất 8 ký tự), bấm **+ Tạo tài khoản** [[8]].
 

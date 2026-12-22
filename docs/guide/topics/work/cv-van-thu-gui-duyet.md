@@ -73,11 +73,11 @@ Nếu người nhận duy nhất là chính Administrator đang sửa thì công
 Mỗi lần sửa, thẻ công việc ghi dòng nhỏ “Đã chỉnh sửa bởi {Họ tên} lúc giờ:phút ngày/tháng/năm” để mọi người liên quan đều biết.
 
 ::: warn Đã có người nộp kết quả
-Khi đã có người nộp kết quả, công việc **chỉ xem** với mọi người, kể cả Administrator và người tạo. Thẻ ghi “Đã có người nộp kết quả — công việc chỉ xem.” Người tạo vẫn duyệt kết quả nộp như bình thường.
+Khi đã có người nộp kết quả, công việc **chỉ xem** với mọi người, kể cả Administrator và người tạo. Thẻ ghi “Đã có người nộp kết quả — công việc chỉ xem.” Bài nộp do Ban Giám hiệu, tổ trưởng của người nộp hoặc trưởng phòng ban duyệt; Văn thư không duyệt.
 :::
 
 #### Sau khi công việc đã giao
-Mục **Việc tôi tạo** có 4 tab như phần Việc được giao. Bấm **›** trên thẻ [[2]] để xem từng người: **Chưa hoàn thành**, **Chờ duyệt hoàn thành**, **Đã hoàn thành · %**. Duyệt bài nộp theo [Duyệt kết quả hoàn thành](#cv-duyet-hoan-thanh).
+Mục **Việc tôi tạo** có 4 tab như phần Việc được giao. Bấm **›** trên thẻ [[2]] để xem từng người: **Chưa hoàn thành**, **Chờ duyệt hoàn thành**, **Đã hoàn thành · %**. Ai duyệt bài nộp: xem [Duyệt kết quả hoàn thành](#cv-duyet-hoan-thanh).
 
 ![Việc tôi tạo: 1 Tạo công việc, 2 tiến độ từng người, 3 đã có người nộp, chỉ xem](cv-viec-toi-tao)
 

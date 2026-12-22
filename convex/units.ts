@@ -1,5 +1,5 @@
-import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { ConvexError, v } from "convex/values";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { assertEntityCode } from "./entityCodes";
 import { adminPermissionOrThrow, hasActiveNameConflict, isStaffDirectoryUser, NANNY_NOT_ALLOWED } from "./lib";
 import { syncDutiesForUnit } from "./unitRoster";
@@ -196,6 +196,56 @@ export const setLeaders = mutation({
       details: JSON.stringify({ unitId: args.unitId, headUserId, deputyUserIds }),
       at: now,
     });
+  },
+});
+
+/**
+ * Thiết lập người dùng (owner 2026-12-22): every Phòng ban of one account with its chức vụ there, saved at once.
+ * One Trưởng phòng per Phòng ban: naming a new one makes the previous one an ordinary member.
+ */
+export const setUserUnits = internalMutation({
+  args: {
+    userId: v.id("users"),
+    units: v.array(v.object({ unitId: v.string(), role: v.union(v.literal("member"), v.literal("deputy"), v.literal("head")) })),
+  },
+  handler: async (ctx, args) => {
+    const actor = await adminPermissionOrThrow(ctx, "units:write");
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new Error("USER_NOT_FOUND");
+    const userId = String(args.userId);
+    // Bảo mẫu never belong to a Phòng ban.
+    const wanted = new Map(isStaffDirectoryUser(user) ? args.units.map((row) => [row.unitId, row.role]) : []);
+    const now = Date.now();
+    const units = await ctx.db.query("units").collect();
+    for (const unitId of wanted.keys()) {
+      if (!units.some((unit) => unit.active && String(unit._id) === unitId)) throw new ConvexError("INVALID_UNIT");
+    }
+    const rows = await ctx.db.query("unitMembers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
+    for (const unit of units.filter((item) => item.active)) {
+      const role = wanted.get(String(unit._id));
+      const mine = rows.filter((row) => String(row.unitId) === String(unit._id));
+      const deputies = (unit.deputyUserIds || []).filter((id) => id !== userId);
+      const headUserId = role === "head" ? userId : unit.headUserId === userId ? undefined : unit.headUserId;
+      const deputyUserIds = role === "deputy" ? [...deputies, userId] : deputies;
+      const before = mine.length ? (unit.headUserId === userId ? "head" : (unit.deputyUserIds || []).includes(userId) ? "deputy" : "member") : undefined;
+      if (before === role) continue;
+      if (deputyUserIds.length > 10) throw new ConvexError("UNIT_LEADER_INVALID");
+      if (role && !mine.length) {
+        if (user.status !== "active") throw new ConvexError("USER_NOT_ACTIVE");
+        await ctx.db.insert("unitMembers", { unitId: unit._id, userId: args.userId, createdBy: String(actor.user._id), createdAt: now });
+      }
+      if (!role) for (const row of mine) await ctx.db.delete(row._id);
+      await ctx.db.patch(unit._id, { headUserId, deputyUserIds, updatedAt: now });
+      await ctx.db.insert("auditLogs", {
+        actorUserId: actor.user._id,
+        action: "unit.set_user_role",
+        targetUserId: args.userId,
+        targetEmail: user.email,
+        details: JSON.stringify({ unitId: unit._id, from: before || null, to: role || null, replacedHead: role === "head" ? unit.headUserId || null : null }),
+        at: now,
+      });
+      if (Boolean(role) !== Boolean(mine.length)) await syncDutiesForUnit(ctx, String(unit._id), now);
+    }
   },
 });
 

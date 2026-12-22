@@ -50,6 +50,8 @@ const userArgs = {
   departmentId: v.optional(v.string()),
   permissionGroupId: v.optional(v.string()),
   positionId: v.optional(v.string()),
+  /** Phòng ban and chức vụ there; omitted = unchanged (units.setUserUnits). */
+  units: v.optional(v.array(v.object({ unitId: v.string(), role: v.union(v.literal("member"), v.literal("deputy"), v.literal("head")) }))),
 };
 
 function cleanUserInput(args: {
@@ -211,13 +213,25 @@ export const bootstrap = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await adminPermissionOrThrow(ctx, "users:read");
-    const [users, departments, permissionGroups, positions] = await Promise.all([
+    const [users, departments, permissionGroups, positions, units, unitMembers] = await Promise.all([
       ctx.db.query("users").collect(),
       ctx.db.query("departments").collect(),
       ctx.db.query("permissionGroups").collect(),
       ctx.db.query("positions").collect(),
+      ctx.db.query("units").collect(),
+      ctx.db.query("unitMembers").collect(),
     ]);
     return {
+      units: units
+        .filter((unit) => unit.active)
+        .sort((a, b) => a.name.localeCompare(b.name, "vi"))
+        .map((unit) => ({
+          _id: unit._id,
+          name: unit.name,
+          headUserId: unit.headUserId || "",
+          deputyUserIds: unit.deputyUserIds || [],
+          memberUserIds: unitMembers.filter((row) => String(row.unitId) === String(unit._id)).map((row) => String(row.userId)),
+        })),
       currentUser: user,
       users,
       departments,
@@ -477,6 +491,16 @@ export const audit = internalMutation({
   handler: async (ctx, args) => ctx.db.insert("auditLogs", { ...args, at: Date.now() }),
 });
 
+/** The account is already saved at this point, so a failure says exactly what is missing. */
+async function saveUserUnits(ctx: any, userId: Id<"users">, units: { unitId: string; role: "member" | "deputy" | "head" }[]) {
+  try {
+    await ctx.runMutation(internal.units.setUserUnits, { userId, units });
+  } catch (error) {
+    console.error("setUserUnits failed", error);
+    throw new ConvexError("USER_UNITS_FAILED");
+  }
+}
+
 export const create = action({
   args: { ...userArgs, temporaryPassword: v.string() },
   handler: async (ctx, args): Promise<Id<"users">> => {
@@ -549,6 +573,7 @@ export const create = action({
         positionId: input.positionId,
       }),
     });
+    if (args.units?.length) await saveUserUnits(ctx, userId, args.units);
     return userId;
   },
 });
@@ -610,6 +635,7 @@ export const update = action({
       targetUserId: target._id,
       targetEmail: input.email,
     });
+    if (args.units) await saveUserUnits(ctx, args.id, args.units);
   },
 });
 

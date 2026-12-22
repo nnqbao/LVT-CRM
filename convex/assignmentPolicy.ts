@@ -367,23 +367,43 @@ export function workMenuBadgeCount(parts: {
   );
 }
 
-export function canReviewWorkCompletion(args: {
-  actorUserId: string;
-  createdBy: string;
-}) {
-  return String(args.actorUserId) === String(args.createdBy);
-}
-
 /**
- * Admin/mod completing their own assignment with a quality score
- * skip the creator review queue (they already self-score in the app).
- * Web submit-with-file still omits qualityPercent and stays pending.
+ * Who approves a submitted completion (owner 2026-12-22: admin and văn thư never approve; only Ban giám hiệu,
+ * tổ trưởng and trưởng phòng ban do). Any one of the returned people is enough, never the submitter.
+ * - work created by anyone but admin/mod: its creator (BGH, tổ trưởng / tổ phó, trưởng / phó phòng);
+ * - work created by admin/mod: the BGH members designated on that document, the tổ trưởng (3★ by position,
+ *   whatever the account role) of the submitter's Tổ, and `unitHeadIds` (Trưởng phòng of the item's Phòng ban;
+ *   for an admin/mod submitter also of every Phòng ban they belong to).
+ * An admin/mod who gave themself a task closes it alone only when they have no such leader; nobody else's
+ * submission ever falls back to admin/mod (then any BGH member).
  */
-export function shouldBypassWorkCompletionReview(
-  isOperationalManager: boolean,
-  qualityPercent: number | undefined,
-) {
-  return Boolean(isOperationalManager && qualityPercent !== undefined);
+export function completionReviewerIds(args: {
+  submitter: { _id: string; positionLevel: number; departmentId?: string | null };
+  createdBy: string;
+  creatorIsOps: boolean;
+  approverUserIds?: string[];
+  unitHeadIds?: string[];
+  /** Active accounts. */
+  users: Array<{ _id: string; positionLevel: number; departmentId?: string | null; isOps: boolean }>;
+}): Set<string> {
+  const createdBy = String(args.createdBy);
+  if (!args.creatorIsOps) return new Set([createdBy]);
+  const submitterId = String(args.submitter._id);
+  const named = new Set([...(args.approverUserIds || []), ...(args.unitHeadIds || [])].map(String));
+  const department = String(args.submitter.departmentId || "");
+  const reviewers = new Set<string>();
+  for (const user of args.users) {
+    const id = String(user._id);
+    if (id === submitterId) continue;
+    const teamLead =
+      user.positionLevel === 3 && args.submitter.positionLevel < 3 && Boolean(department) && String(user.departmentId || "") === department;
+    if (named.has(id) || teamLead) reviewers.add(id);
+  }
+  if (reviewers.size) return reviewers;
+  if (submitterId === createdBy) return new Set([createdBy]);
+  return new Set(
+    args.users.filter((user) => !user.isOps && user.positionLevel >= WORK_BGH_MIN_LEVEL && String(user._id) !== submitterId).map((user) => String(user._id)),
+  );
 }
 
 /** Who should get a work-assignment notification for this work item. */

@@ -37,7 +37,7 @@ Khi Văn thư gửi (hoặc gửi lại) công việc, chuông hiện **Công vi
 :::
 
 ::: note
-Đây là bước duyệt **trước khi giao**. Duyệt **kết quả** người nhận nộp là việc của người tạo công việc, xem [Duyệt kết quả hoàn thành](#cv-duyet-hoan-thanh).
+Đây là bước duyệt **trước khi giao**. Duyệt **kết quả** người nhận nộp là bước sau, xem [Duyệt kết quả hoàn thành](#cv-duyet-hoan-thanh).
 :::
 
 ### Câu hỏi thường gặp

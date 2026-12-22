@@ -100,7 +100,7 @@ export const uploadPrivateFile = httpAction(async (ctx, request) => {
 });
 
 /**
- * GET /lvt-files/object?purpose=work&documentId=… | ?purpose=people-review&kind=fault|evaluation&fileId=…
+ * GET /lvt-files/object?purpose=work&documentId=… | ?purpose=work-evidence&workItemId=…&userId=… | ?purpose=people-review&kind=fault|evaluation&fileId=…
  *   | ?purpose=register&entryId=… | ?purpose=records&recordId=… | ?purpose=boarding-eval&eventId=…
  * Re-authorizes the caller for that record, then streams its Convex Storage object.
  */
@@ -112,6 +112,11 @@ export const downloadPrivateFile = httpAction(async (ctx, request) => {
     if (purpose === "work") {
       file = await ctx.runQuery(api.work.authorizeFileDownload, {
         documentId: String(params.get("documentId") || "") as Id<"officeDocuments">,
+      });
+    } else if (purpose === "work-evidence") {
+      file = await ctx.runQuery(api.work.authorizeEvidenceDownload, {
+        workItemId: String(params.get("workItemId") || ""),
+        userId: String(params.get("userId") || ""),
       });
     } else if (purpose === "people-review") {
       const kind = params.get("kind");

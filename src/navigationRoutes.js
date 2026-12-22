@@ -85,6 +85,13 @@ const SUPREME_SETTINGS = Object.freeze([
  */
 export const RETIRED_MENUS = Object.freeze(['homeroom', 'attendance']);
 
+/**
+ * Settings that only served Lớp học (owner 2026-12-22): hidden for Administrator too, a direct link falls back
+ * to the default page. Data and server rules stay.
+ */
+export const RETIRED_SETTINGS = Object.freeze(['teachers', 'timetable', 'subjects', 'test-types']);
+export const VISIBLE_SETTINGS = Object.freeze(SUPREME_SETTINGS.filter(([id]) => !RETIRED_SETTINGS.includes(id)));
+
 export function isPrimaryMenuVisible(menuId, { canManageOperations = false, menuAccess = {}, isNanny = false, canSeeFeedback = false, canReadRegister = false, hasSharedRegister = false, canReadRecords = false, canSeeAiSettings = false } = {}) {
   if (RETIRED_MENUS.includes(menuId)) return false;
   // Thiết lập AI: only the Super Admin emails (server env LVT_AI_SUPER_ADMINS), never by role.

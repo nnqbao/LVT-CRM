@@ -560,6 +560,28 @@ async function downloadFromDrive(request, response, documentId) {
   });
 }
 
+/** File bằng chứng of a work submission: the submitter and the people who may approve it (convex/work.ts). */
+async function serveWorkEvidence(request, response, workItemId, userId, metadataOnly) {
+  const client = await authorizedClient(request);
+  let file;
+  try {
+    file = await client.query(anyApi.work.authorizeEvidenceDownload, { workItemId, userId });
+  } catch (error) {
+    // Self-hosted Convex masks the code ("Server Error"); a refusal must not look like an outage.
+    throw new FileHttpError(403, 'FILE_ACCESS_DENIED', error);
+  }
+  if (metadataOnly) {
+    response.writeHead(200, { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(`${JSON.stringify({ fileName: file.fileName, fileSize: file.fileSize, fileVersion: workFileVersion(file) })}\n`);
+    return;
+  }
+  await serveAuthorizedDriveFile(request, response, file, `work-evidence:${workItemId}:${userId}`, {
+    purpose: 'work-evidence',
+    workItemId,
+    userId,
+  });
+}
+
 async function avatarFileMetadata(request, response) {
   const client = await authorizedClient(request);
   const file = await client.query(anyApi.userAvatar.authorizeAvatarDownload, {});
@@ -780,6 +802,11 @@ const server = createServer(async (request, response) => {
     }
     if (avatarRoute?.kind === 'download') {
       await downloadAvatar(request, response);
+      return;
+    }
+    const evidence = privatePath.match(/^\/api\/work-evidence\/([a-z0-9]{10,64})\/([a-z0-9]{10,64})(\/metadata)?$/);
+    if (evidence) {
+      await serveWorkEvidence(request, response, evidence[1], evidence[2], Boolean(evidence[3]));
       return;
     }
     const privateMetadata = privatePath.match(/^\/api\/files\/([^/]+)\/metadata$/);

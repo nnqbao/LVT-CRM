@@ -98,3 +98,9 @@ html.mobile-nav-open .lvt-bot { display: none; }
 /* New version available (src/lib/UpdateBanner.jsx), every screen size. */
 .update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; color: var(--lvt-warning-text); background: var(--lvt-warning-bg); font-size: 15px; font-weight: 700; }
 .update-banner button { min-height: 42px; padding: 0 16px; border: 0; border-radius: 9px; color: var(--lvt-paper); background: var(--lvt-navy); font-size: 15px; font-weight: 700; }
+
+/* Duyệt hoàn thành: BGH / tổ trưởng / trưởng phòng ban review on phones. */
+.work-modal #review-quality { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--lvt-line); border-radius: 10px; color: var(--lvt-ink); background: var(--lvt-surface); font: inherit; font-size: 16px; }
+@media (max-width: 760px) {
+  .work-completion-review-actions .work-primary-button, .work-modal .work-outline-button { min-height: 44px; }
+}

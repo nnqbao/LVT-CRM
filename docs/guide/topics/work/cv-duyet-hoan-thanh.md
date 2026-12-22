@@ -2,15 +2,15 @@
 id: cv-duyet-hoan-thanh
 title: Duyệt kết quả hoàn thành
 menu: Công việc
-roles: Người tạo công việc (Văn thư, Tổ trưởng, Tổ phó, Ban Giám hiệu, Administrator)
+roles: Ban Giám hiệu, Tổ trưởng, Trưởng phòng, người tạo công việc
 keywords: duyet hoan thanh, cham diem, muc do, phan tram, tra ve, chua duyet
 ---
-Người tạo việc xác nhận bài nộp đạt yêu cầu, chấm mức độ hoàn thành hoặc trả về cho làm lại.
+Người có quyền duyệt xác nhận bài nộp đạt yêu cầu, chấm mức độ hoàn thành hoặc trả về cho làm lại.
 
 @video(cv-cong-viec "Duyệt kết quả hoàn thành")
 
 1. Đầu trang **Công việc** có khung **DUYỆT HOÀN THÀNH** liệt kê bài nộp đang chờ [[1]], kèm người nộp, hạn và lời nhắn. Bài nộp sau hạn có nhãn **Nộp trễ**.
-2. Bấm **Duyệt / Chưa duyệt** [[2]].
+2. Xem **File bằng chứng** (biểu tượng mắt để xem, mũi tên để tải; chỉ người nộp và người được duyệt mở được), rồi bấm **Duyệt / Chưa duyệt** [[2]].
 
 ![Hàng chờ duyệt hoàn thành: 1 bài nộp, 2 nút Duyệt / Chưa duyệt](cv-duyet-hoan-thanh)
 
@@ -19,6 +19,12 @@ Người tạo việc xác nhận bài nộp đạt yêu cầu, chấm mức đ�
 5. Bấm nút xác nhận [[4]] (**Duyệt hoàn thành** hoặc **Trả về user**).
 
 ![Hộp Duyệt hoàn thành: 1 Duyệt, 2 mức độ %, 3 Chưa duyệt, 4 nút xác nhận](cv-duyet-modal)
+
+::: note Ai duyệt bài nộp?
+- Việc do **Văn thư, Administrator** giao: Ban Giám hiệu đã duyệt việc đó, **tổ trưởng** của người nộp, hoặc **trưởng phòng ban** nếu việc giao cho phòng ban. Một người duyệt là đủ. Văn thư, Administrator không duyệt.
+- **Văn thư, Administrator** nộp bài thì tổ trưởng của mình hoặc trưởng phòng ban mình thuộc về cũng duyệt được, kể cả việc tự giao cho mình.
+- Việc do **Ban Giám hiệu, tổ trưởng, trưởng phòng** giao: chính người giao duyệt.
+:::
 
 ::: note
 Đây là duyệt **kết quả** sau khi giao. Khác với bước Ban Giám hiệu duyệt công việc Văn thư gửi **trước khi giao**, xem [Duyệt công việc](#cv-bgh-duyet-cong-viec).

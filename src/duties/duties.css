@@ -1396,3 +1396,22 @@
 .duty-private-schedule .todo-intro { margin: 0 0 12px; color: var(--lvt-ink-soft); font-size: 14px; }
 .duty-approve-todos:empty { display: none; }
 .duty-approve-todos .todo-to-approve { margin: 0 0 18px; }
+
+/* Việc được giao: details always shown, the button folds only the reminder panel. */
+.duty-workspace .duty-card-toggle.is-static { cursor: default; }
+.duty-card-layout.is-folded { grid-template-columns: minmax(0, 1fr); }
+.reminder-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--lvt-line); border-radius: 9px; color: var(--lvt-ink-soft); background: var(--lvt-surface); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.reminder-fold.is-open { color: var(--lvt-teal-text); background: var(--lvt-success-bg); }
+.reminder-fold svg { width: 16px; height: 16px; }
+.work-detail-inline { padding-top: 0; border-top: 0; }
+.work-detail-inline:empty { display: none; }
+@media (max-width: 760px) {
+  .reminder-fold { justify-self: start; min-height: 42px; font-size: 14px; }
+}
+.work-evidence { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; background: var(--lvt-surface); }
+.work-evidence > strong { color: var(--lvt-muted); font-size: 13px; }
+.work-evidence .work-file-actions { margin: 0; padding: 0; }
+.work-evidence .work-file-name { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .work-evidence .work-file-icon-button { width: 44px; height: 44px; }
+}

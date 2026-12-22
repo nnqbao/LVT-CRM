@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const topicsDir = path.join(root, 'docs/guide/topics');
-const HIDDEN = /^(lh-|cn-|dd-|nh-|menu-lop-chu-nhiem|menu-diem-danh)/;
+const HIDDEN = /^(lh-|cn-|dd-|nh-|menu-lop-chu-nhiem|menu-diem-danh|tl-giao-vien|tl-lich-day|tl-mon-hoc|tl-loai-kiem-tra)/;
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

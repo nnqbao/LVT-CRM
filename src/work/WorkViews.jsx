@@ -145,6 +145,8 @@ function PrivateFileLink({
   privateFile,
   className = '',
   children,
+  // Another private file with the same /metadata + content pair (a submission's file bằng chứng).
+  path = '',
 }) {
   const { fetchAccessToken } = useConvexAuth();
   const [busyAction, setBusyAction] = useState('');
@@ -212,7 +214,7 @@ function PrivateFileLink({
     const token = await fetchAccessToken({ forceRefreshToken: false });
     if (!token) throw new Error('AUTH_REQUIRED');
     headers.set('Authorization', 'Bearer ' + token);
-    const basePath = `/api/files/${encodeURIComponent(documentId)}`;
+    const basePath = path || `/api/files/${encodeURIComponent(documentId)}`;
     const metadataResponse = await fetch(`${basePath}/metadata`, { headers, cache: 'no-store' });
     if (!metadataResponse.ok) {
       if ('caches' in window) {
@@ -653,7 +655,7 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
         <button type="button" className="work-modal-close" onClick={onClose} aria-label="Đóng">×</button>
         <span className="work-kicker">Nộp công việc</span>
         <h3>{title}</h3>
-        <p className="work-modal-context">Đính kèm file bằng chứng hoàn thành rồi bấm Nộp. Có thể gửi thêm nội dung cho người giao. Người tạo việc sẽ đánh dấu hoàn thành.</p>
+        <p className="work-modal-context">Đính kèm file bằng chứng hoàn thành rồi bấm Nộp. Có thể gửi thêm nội dung cho người giao. Người có quyền duyệt sẽ đánh dấu hoàn thành.</p>
         <WorkFileDropzone
           file={file}
           label="Kéo thả tài liệu/hình vào đây"
@@ -700,6 +702,26 @@ function CompletionSubmitModal({ title, onClose, onSubmit, saving, documentTypes
   );
 }
 
+/** File bằng chứng of a submission; the server lets only the submitter and its approvers open it. */
+function EvidenceFile({ workItemId, userId, fileName }) {
+  if (!workItemId || !userId || !fileName) return null;
+  return (
+    <div className="work-evidence">
+      <strong>File bằng chứng</strong>
+      <PrivateFileLink
+        className="work-file-link"
+        documentId={workItemId}
+        path={`/api/work-evidence/${encodeURIComponent(workItemId)}/${encodeURIComponent(userId)}`}
+        fileName={fileName}
+        fileUrl={null}
+        privateFile
+      >
+        {fileName}
+      </PrivateFileLink>
+    </div>
+  );
+}
+
 function CompletionReviewModal({ item, onClose, onSubmit, saving }) {
   const [qualityPercent, setQualityPercent] = useState('100');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -736,6 +758,11 @@ function CompletionReviewModal({ item, onClose, onSubmit, saving }) {
           {item.submittedLate ? ' · Nộp trễ' : ''}
         </p>
         <SubmitterNote note={item.note} />
+        {item.kind === 'work_item' ? (
+          item.evidenceFileName
+            ? <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
+            : <p className="work-modal-context">Người nộp không đính kèm file bằng chứng.</p>
+        ) : null}
         <div className="work-assignment-actions">
           <button type="button" className={`work-outline-button ${mode === 'approve' ? 'is-active' : ''}`} onClick={() => setMode('approve')}>Duyệt</button>
           <button type="button" className={`work-outline-button ${mode === 'reject' ? 'is-active' : ''}`} onClick={() => setMode('reject')}>Chưa duyệt</button>
@@ -1259,6 +1286,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                     {item.submittedLate ? <span className="work-late-flag">Nộp trễ</span> : null}
                   </div>
                   <SubmitterNote note={item.note} />
+                  <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
                 </div>
                 <div className="work-completion-review-actions">
                   <WorkStatus status="pending_completion" />
@@ -1707,7 +1735,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
       });
       await settleWorkUploadedFile(fetchAccessToken, uploaded.cleanupToken, true);
       setCompleting(null);
-      setFeedback({ type: 'success', text: 'Đã nộp công việc. Người tạo sẽ đánh dấu hoàn thành.' });
+      setFeedback({ type: 'success', text: 'Đã nộp công việc. Người có quyền duyệt sẽ xem và đánh dấu hoàn thành.' });
     } catch {
       setFeedback({ type: 'error', text: 'Không thể đánh dấu hoàn thành lúc này.' });
     } finally {
@@ -1798,6 +1826,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                     {item.submittedLate ? <span className="work-late-flag">Nộp trễ</span> : null}
                   </div>
                   <SubmitterNote note={item.note} />
+                  <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
                 </div>
                 <div className="work-completion-review-actions">
                   <WorkStatus status="pending_completion" />
@@ -1849,11 +1878,11 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                 <section className="work-source-group" key={source} aria-label={heading}>
                 <h4 className="work-source-heading">{heading} <span>{groupTasks.length}</span></h4>
                 {groupTasks.map((task) => {
-                  const cardOpen = String(expanded || '') === String(task._id);
                   return (
-                    <article className={`duty-modern-card ${cardOpen ? 'is-open' : ''}`} key={task._id} data-focus-id={task._id} data-document-id={task.documentId}>
+                    <article className="duty-modern-card" key={task._id} data-focus-id={task._id} data-document-id={task.documentId}>
                       <PersonalReminderLayout
                         show={showWorkReminders}
+                        enabled={Boolean(workReminderMap.get(String(task._id))?.enabled)}
                         panel={(
                           <PersonalReminderPanel
                             kind="work"
@@ -1865,20 +1894,14 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                           />
                         )}
                       >
-                      <button
-                        type="button"
-                        className="duty-card-toggle"
-                        onClick={() => setExpanded(cardOpen ? null : task._id)}
-                        aria-expanded={cardOpen}
-                        aria-label={cardOpen ? 'Thu gọn' : 'Chi tiết'}
-                        title={cardOpen ? 'Thu gọn' : 'Chi tiết'}
-                      >
+                      {(reminderToggle) => (<>
+                      <div className="duty-card-toggle is-static">
                         <WorkListSummary
                           item={task}
                           status={<WorkStatus status={task.status === 'pending' ? 'pending_task' : task.status} />}
                         />
-                        <WorkExpandHint open={cardOpen} />
-                      </button>
+                        {reminderToggle}
+                      </div>
                       <div className="row-actions duty-actions">
                         <WorkChatButton documentId={task.documentId} title={task.documentTitle || task.content} />
                         {task.status === 'pending' || task.status === 'pending_task' || task.status === 'overdue' || task.status === 'rejected_completion' ? (
@@ -1893,8 +1916,8 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                           </button>
                         ) : null}
                       </div>
-                      {cardOpen ? (
-                        <div className="duty-detail">
+                        {/* Always shown (owner 2026-12-22): there is little in it. */}
+                        <div className="duty-detail work-detail-inline">
                           {task.rejectionReason ? (
                             <div className="work-rejection-banner" role="status">
                               <strong>Lý do chưa duyệt</strong>
@@ -1902,6 +1925,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                             </div>
                           ) : null}
                           <SubmitterNote note={task.completion?.note} label="Nội dung đã gửi người giao" />
+                          <EvidenceFile workItemId={task._id} userId={data?.userId} fileName={task.completion?.evidenceFileName} />
                           <PrivateFileLink
                             className="work-file-link"
                             documentId={task.documentId}
@@ -1936,13 +1960,17 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
                             </details>
                           ) : null}
                           {task.status === 'pending_completion' ? (
-                            <small className="work-overdue-note">Đang chờ người giao việc duyệt hoàn thành.</small>
+                            <small className="work-overdue-note">
+                              {task.reviewedByLeaders
+                                ? 'Đang chờ Ban Giám hiệu, tổ trưởng hoặc trưởng phòng ban duyệt hoàn thành.'
+                                : 'Đang chờ người giao việc duyệt hoàn thành.'}
+                            </small>
                           ) : null}
                           {task.status === 'completed_late' ? (
                             <small className="work-overdue-note">Đã hoàn thành trễ hạn — sẽ ghi nhận vào KPI.</small>
                           ) : null}
                         </div>
-                      ) : null}
+                      </>)}
                       </PersonalReminderLayout>
                     </article>
                   );

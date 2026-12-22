@@ -13,6 +13,7 @@ import { isDutyWeekNotification } from './duties/dutyWeekApproval.js';
 import { PersonalScheduleHead } from './duties/PersonalScheduleSection';
 import { dutyCreateCopy } from './duties/dutySource.js';
 import { fromIsoDate, startOfWeekMonday, toIsoDate as toDutyIsoDate } from './duties/sharedDutySchedule.js';
+import UserUnitsField, { userUnitsLabel, userUnitsOf } from './management/UserUnitsField.jsx';
 import WorkHub from './work/WorkHub';
 import DocumentTypeSettings from './settings/DocumentTypeSettings';
 import SchoolYearSettings from './settings/SchoolYearSettings';
@@ -29,6 +30,7 @@ import {
   ACCOUNT_MENU_IDS,
   PRIMARY_MENUS,
   SUPREME_SETTINGS,
+  VISIBLE_SETTINGS,
   isAccountMenu,
   isPrimaryMenuVisible,
   isSidebarPrimaryMenu,
@@ -262,7 +264,7 @@ function AppShell({ session }) {
   const allowedMenus = useMemo(() => new Set([
     ...visiblePrimaryMenus.map(([id]) => id),
     ...(canManageOperations ? SYSTEM_MANAGEMENT_MENUS.map(([id]) => id) : []),
-    ...(isAdmin ? SUPREME_SETTINGS.map(([id]) => id) : []),
+    ...(isAdmin ? VISIBLE_SETTINGS.map(([id]) => id) : []),
     ...ACCOUNT_MENU_IDS,
     'settings',
   ]), [canManageOperations, isAdmin, visiblePrimaryMenus]);
@@ -519,7 +521,7 @@ function AppShell({ session }) {
           {isAdmin ? (
             <>
               <p className="nav-label admin-label">Thiết lập tối cao</p>
-              {SUPREME_SETTINGS.map(([id, label]) => (
+              {VISIBLE_SETTINGS.map(([id, label]) => (
                 <NavButton key={id} id={id} label={label} active={active} onClick={choose} nested />
               ))}
             </>
@@ -1309,6 +1311,7 @@ function emptyUserForm() {
     departmentId: '',
     permissionGroupId: '',
     positionId: '',
+    units: [],
     temporaryPassword: '',
   };
 }
@@ -1326,7 +1329,7 @@ function toLoginUsername(value) {
     .slice(0, 32);
 }
 
-function UserFormFields({ form, setForm, editing, departments, positions, groups, systemRoles }) {
+function UserFormFields({ form, setForm, editing, departments, positions, groups, systemRoles, units = [], users = [], userId = '' }) {
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
   const usesPermissionGroup = form.role === 'user';
   // Bảo mẫu (owner 2026-12-11): thời vụ, chỉ Bán trú — không Tổ chuyên môn / Chức vụ / nhóm quyền (server cũng xóa).
@@ -1427,6 +1430,9 @@ function UserFormFields({ form, setForm, editing, departments, positions, groups
           ))}
         </select>
       </label>
+      {isNanny ? null : (
+        <UserUnitsField units={units} users={users} userId={userId} value={form.units} onChange={(value) => setField('units', value)} />
+      )}
       <label className={!usesPermissionGroup ? 'field-disabled' : undefined}>
         Nhóm quyền
         <select
@@ -1556,6 +1562,7 @@ function UserManagement() {
     // Administrator and Moderator have full feature access and ignore permission groups; Bảo mẫu is fixed.
     permissionGroupId: values.role === 'user' ? values.permissionGroupId || undefined : undefined,
     positionId: values.role === 'nanny' ? undefined : values.positionId || undefined,
+    units: values.role === 'nanny' ? undefined : values.units.filter((row) => row.unitId),
   });
 
   const submitCreate = async (event) => {
@@ -1579,6 +1586,7 @@ function UserManagement() {
         departmentId: user.departmentId || '',
         permissionGroupId: user.permissionGroupId || '',
         positionId: user.positionId || '',
+        units: userUnitsOf(data?.units, user._id),
         temporaryPassword: '',
       });
     }
@@ -1747,6 +1755,8 @@ function UserManagement() {
           positions={positions}
           groups={groups}
           systemRoles={systemRoles}
+          units={data.units || []}
+          users={users}
         />
         <button className="primary-button" disabled={Boolean(pending)}>
           {pending === 'create' ? 'Đang tạo…' : '+ Tạo tài khoản'}
@@ -1787,7 +1797,7 @@ function UserManagement() {
         <div className="user-table-head user-table-head-5">
           <span>Người dùng</span>
           <span>Vai trò</span>
-          <span>Tổ CM / Chức vụ / Nhóm quyền</span>
+          <span>Tổ CM / Chức vụ / Nhóm quyền / Phòng ban</span>
           <span>Trạng thái</span>
           <span>Thao tác</span>
         </div>
@@ -1805,6 +1815,7 @@ function UserManagement() {
               <span>{departments.find((d) => d._id === item.departmentId)?.name || 'Chưa gán tổ'}</span>
               <span>{positions.find((p) => p._id === item.positionId)?.name || 'Chưa gán chức vụ'}</span>
               <span>{groups.find((g) => g._id === item.permissionGroupId)?.name || 'Chưa gán nhóm quyền'}</span>
+              {userUnitsLabel(data.units, item._id) ? <span>Phòng ban: {userUnitsLabel(data.units, item._id)}</span> : null}
             </div>
             <span
               className={
@@ -1879,10 +1890,13 @@ function UserManagement() {
             form={editForm}
             setForm={setEditForm}
             editing
+            userId={dialog.user._id}
             departments={departments}
             positions={positions}
             groups={groups}
             systemRoles={systemRoles}
+            units={data.units || []}
+            users={users}
           />
         </UserDialog>
       ) : null}

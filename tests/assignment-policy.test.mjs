@@ -4,8 +4,7 @@ import test from 'node:test';
 import {
   canCreateAssignments,
   canCreatorMutateWork,
-  canReviewWorkCompletion,
-  shouldBypassWorkCompletionReview,
+  completionReviewerIds,
   canSeeArchivedWork,
   canSeeLiveWork,
   cleanDutyContent,
@@ -176,12 +175,19 @@ test('nội dung nộp hoàn thành là tùy chọn và tối đa 500 ký tự',
 });
 
 test('người tạo mới được duyệt hoàn thành; khóa sửa khi đã có nộp', () => {
-  assert.equal(canReviewWorkCompletion({ actorUserId: 'lead', createdBy: 'lead' }), true);
-  assert.equal(canReviewWorkCompletion({ actorUserId: 'admin', createdBy: 'lead' }), false);
-  assert.equal(shouldBypassWorkCompletionReview(true, 100), true);
-  assert.equal(shouldBypassWorkCompletionReview(true, 0), true);
-  assert.equal(shouldBypassWorkCompletionReview(true, undefined), false);
-  assert.equal(shouldBypassWorkCompletionReview(false, 100), false);
+  const who = (_id, positionLevel = 1, departmentId = 'toan', isOps = false) => ({ _id, positionLevel, departmentId, isOps });
+  const users = [who('gv'), who('tt', 3), who('tp2', 2), who('tt2', 3, 'van'), who('ht', 5, 'bgh'), who('hp', 4, 'bgh'), who('tp', 1, 'van'), who('vt', 1, 'toan', true), who('ad', 0, null, true)];
+  const by = Object.fromEntries(users.map((user) => [user._id, user]));
+  const ids = (args) => [...completionReviewerIds({ users, creatorIsOps: true, ...args })].sort();
+  assert.deepEqual(ids({ submitter: by.gv, createdBy: 'tt', creatorIsOps: false }), ['tt'], 'the creator');
+  // Owner 2026-12-22: admin / văn thư never approve; BGH who approved the work, tổ trưởng, trưởng phòng ban do.
+  assert.deepEqual(ids({ submitter: by.gv, createdBy: 'vt', approverUserIds: ['ht'], unitHeadIds: ['tp'] }), ['ht', 'tp', 'tt']);
+  assert.deepEqual(ids({ submitter: by.tt, createdBy: 'vt', approverUserIds: ['ht'] }), ['ht'], 'never oneself');
+  assert.deepEqual(ids({ submitter: by.vt, createdBy: 'ad', approverUserIds: ['ht'] }), ['ht', 'tt'], 'admin/mod as tổ viên');
+  assert.deepEqual(ids({ submitter: by.vt, createdBy: 'vt' }), ['tt'], 'their own task too');
+  assert.deepEqual(ids({ submitter: by.ad, createdBy: 'ad', unitHeadIds: ['tp'] }), ['tp'], 'as nhân viên phòng ban');
+  assert.deepEqual(ids({ submitter: by.ad, createdBy: 'ad' }), ['ad'], 'no leader: closes their own task');
+  assert.deepEqual(ids({ submitter: by.ad, createdBy: 'vt' }), ['hp', 'ht'], 'never falls back to admin / văn thư');
   assert.equal(canCreatorMutateWork([{ completions: [] }]), true);
   assert.equal(
     canCreatorMutateWork([{ completions: [{ status: 'pending_approval' }] }]),

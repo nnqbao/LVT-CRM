@@ -187,5 +187,5 @@ test('thiết lập: menu Tổ chuyên môn rồi Phòng ban; Phòng ban nhiều
     assert.match(units.slice(start, start + 400), /adminPermissionOrThrow\(ctx, "units:write"\)/, name);
   }
   // Membership changes keep open duties in sync.
-  assert.equal((units.match(/syncDutiesForUnit\(ctx/g) || []).length, 2);
+  assert.equal((units.match(/syncDutiesForUnit\(ctx/g) || []).length, 3);
 });

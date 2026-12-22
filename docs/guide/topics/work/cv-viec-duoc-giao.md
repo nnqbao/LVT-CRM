@@ -5,7 +5,7 @@ menu: Công việc → tab Công việc
 roles: Giáo viên, GVCN, Giám thị
 keywords: cong viec, giao viec, nop bang chung, hoan thanh, han chot, loai van ban
 ---
-Nhận việc nhà trường giao, làm xong thì nộp file bằng chứng để người giao duyệt.
+Nhận việc nhà trường giao, làm xong thì nộp file bằng chứng để được duyệt hoàn thành.
 
 @video(cv-viec-duoc-giao)
 
@@ -26,7 +26,7 @@ Nhận việc nhà trường giao, làm xong thì nộp file bằng chứng đ�
 ![Hộp Nộp công việc: 1 file, 2 loại văn bản, 3 nội dung gửi người giao, 4 Nộp](cv-nop-bang-chung)
 
 ::: note
-Việc chỉ được tính **hoàn thành** khi người giao duyệt. Nộp sau hạn chót sẽ được ghi là **hoàn thành trễ**.
+Việc chỉ được tính **hoàn thành** khi bài nộp được duyệt (việc Văn thư giao: Ban Giám hiệu, tổ trưởng hoặc trưởng phòng ban duyệt; việc khác: người giao duyệt). Nộp sau hạn chót sẽ được ghi là **hoàn thành trễ**.
 :::
 
 ::: tip Việc từ Văn thư
