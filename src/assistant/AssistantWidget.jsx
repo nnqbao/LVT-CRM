@@ -3,10 +3,12 @@ import { useConvex } from 'convex/react';
 import { anyApi } from 'convex/server';
 import guideIndex from './guideIndex.json';
 import { OFF_TOPIC_REPLY, detectIntent, detectPeriod, personaTags, searchGuide, topicFits } from './assistantEngine.js';
+import { filterWorksByTab, workListTabCounts } from '../work/workDisplay.js';
 import './assistant.css';
 
 const SUGGESTIONS = [
   'Hôm nay tôi có công tác gì?',
+  'Tôi có bao nhiêu việc cần làm?',
   'Tuần này tôi có công tác gì?',
   'Tháng này tôi có công việc gì?',
   'Thực đơn hôm nay là gì?',
@@ -163,8 +165,27 @@ export default function AssistantWidget({ persona = {}, onChatPage = false, canS
     return parts;
   };
 
+  /** "Việc tôi tạo": the same four numbers as the tabs of that list. */
+  const createdWorkAnswer = async () => {
+    let documents;
+    try {
+      documents = (await convex.query(anyApi.work.listAdmin, {})).documents || [];
+    } catch {
+      return [{ text: 'Tài khoản của bạn không giao việc cho người khác. Việc của riêng bạn nằm ở Công việc → Việc của tôi.' }];
+    }
+    const counts = workListTabCounts(documents);
+    const open = filterWorksByTab(documents, 'todo');
+    return [
+      { text: `Mục Việc tôi tạo có ${documents.length} công việc:` },
+      { list: [`Cần làm: ${counts.todo}`, `Đang chờ duyệt: ${counts.pending}`, `Quá hạn: ${counts.overdue}`, `Đã duyệt hoàn thành: ${counts.completed}`] },
+      ...(open.length ? [{ text: 'Đang cần làm:' }, { list: open.slice(0, 5).map((d) => d.title || d.content || 'Công việc') }] : []),
+      { link: { href: '/cong-viec', label: 'Mở Công việc' } },
+    ];
+  };
+
   /** Counts of the person's work by status (góp ý 2026-12-21): chờ duyệt / quá hạn / đã duyệt / bị trả lại. */
   const workStatusAnswer = async (status, period, label) => {
+    if (status === 'created') return createdWorkAnswer();
     let work;
     try {
       work = await convex.query(anyApi.work.listMine, {});
@@ -172,6 +193,22 @@ export default function AssistantWidget({ persona = {}, onChatPage = false, canS
       return [{ text: 'Tài khoản của bạn không dùng menu Công việc.' }];
     }
     const tasks = work.myTasks || [];
+    if (status === 'todo' || status === 'all') {
+      // Same grouping as the tabs of Công việc → Việc được giao, so the numbers match the screen.
+      const counts = workListTabCounts(tasks);
+      const todo = filterWorksByTab(tasks, 'todo');
+      const overdue = filterWorksByTab(tasks, 'overdue');
+      /** @type {Array<any>} */
+      const parts = [{ text: `Bạn có ${counts.todo} việc cần làm${counts.overdue ? ` và ${counts.overdue} việc quá hạn` : ''}.` }];
+      if (overdue.length) parts.push({ text: 'Quá hạn:' }, { list: overdue.slice(0, 5).map((t) => `${t.content} · hạn ${dmy(t.deadline)}`) });
+      if (todo.length) parts.push({ text: 'Cần làm:' }, { list: todo.slice(0, 10).map((t) => `${t.content} · hạn ${dmy(t.deadline)}`) });
+      if (todo.length > 10) parts.push({ text: `… và ${todo.length - 10} việc khác.` });
+      const waiting = (work.approvals || []).filter((d) => d.awaitingMyDecision).length + (work.pendingCompletionReviews || []).length;
+      const more = [counts.pending ? `${counts.pending} việc đã nộp chờ duyệt` : '', status === 'all' && counts.completed ? `${counts.completed} việc đã duyệt hoàn thành` : '', waiting ? `${waiting} mục đang chờ bạn duyệt` : ''].filter(Boolean);
+      if (more.length) parts.push({ text: 'Ngoài ra:' }, { list: more });
+      parts.push({ link: { href: '/cong-viec', label: 'Mở Công việc' } });
+      return parts;
+    }
     // A period ("tuần này", "tháng này") narrows by deadline; no period = all the work assigned to you.
     const inPeriod = (task) => period.single && period.label === 'hôm nay' ? true : task.deadline >= period.start && task.deadline <= period.end;
     const scope = period.single && period.label === 'hôm nay' ? '' : ` ${label}`;

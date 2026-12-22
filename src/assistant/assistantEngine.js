@@ -68,15 +68,27 @@ export function detectDate(text, today) {
 const HOW_TO = / (lam sao|lam the nao|the nao|cach|huong dan|o dau|nhu the nao|muon|lam gi de|bang cach) /;
 const has = (t, re) => re.test(` ${t} `);
 
-/** Status asked about in a work question: pending (chờ duyệt) / overdue / done / returned, else ''. */
+const PERIOD = / (hom nay|ngay mai|hom qua|ngay kia|tuan nay|tuan sau|tuan toi|tuan truoc|thang nay|thang sau|thang toi|thang truoc|ngay \d{1,2}\/\d{1,2}(\/\d{4})?) /;
+
+/**
+ * What a work question counts, by the words of the Công việc tabs: todo (việc cần làm) / pending (chờ duyệt) /
+ * overdue / done / returned / created (việc tôi tạo) / all (bao nhiêu việc), else ''. Order matters: "chưa hoàn
+ * thành" is todo, not done.
+ */
 export function workStatusOf(text) {
   const t = fold(text);
-  const asks = has(t, / (co|nao|bao nhieu|may|nhung|gi|ko|khong|chua) /) || has(t, / (viec|cong viec) /);
+  // "Việc riêng / việc của tôi" is the private to-do list, "ghi nhận lỗi…" and công tác are other modules.
+  if (has(t, / (viec rieng|lich rieng) /) || (has(t, / viec cua toi /) && !has(t, / cong viec cua toi /))) return '';
+  const work = has(t, / viec /);
+  const asks = work || has(t, / (co|nao|bao nhieu|may|nhung|gi|ko|khong|chua) /);
   if (!asks) return '';
   if (has(t, / (bi tra lai|tra lai|tra ve|chua dat) /)) return 'returned';
-  if (has(t, / (cho duyet|dang cho|chua duyet) /)) return 'pending';
+  if (work && has(t, / (viec toi (da )?(tao|giao)|toi (da |dang )?(tao|giao)|viec da giao|viec toi giao) /)) return 'created';
+  if (has(t, / (cho (toi |minh |em )?duyet|dang cho|chua duyet|chua duoc duyet|(toi|minh) (can|phai) duyet) /)) return 'pending';
   if (has(t, / (qua han|tre han|tre hen|het han) /)) return 'overdue';
+  if (work && has(t, / (can lam|phai lam|can xu ly|chua lam|chua xong|chua hoan thanh|chua nop|con lai|dang lam|sap den han|den han|sap toi han|toi con|con (bao nhieu|may|viec|nhung|gi)) /)) return 'todo';
   if (has(t, / (da duyet|duoc duyet|da hoan thanh|hoan thanh|da xong|lam xong) /)) return 'done';
+  if (has(t, / (bao nhieu|may|nhung|danh sach|xem|co) (cong )?viec( nao| gi)? /) || /^(cong viec|viec)( cua toi)?$/.test(t)) return 'all';
   return '';
 }
 
@@ -94,13 +106,14 @@ export function detectIntent(text) {
   if (!has(t, HOW_TO) && (has(t, / (khong|ko|k|hong|chua|nghi|bo) an /) || (has(t, / (vang|nghi) /) && has(t, / (ban tru|hoc sinh|bao nhieu ban|ban nao|em nao) /)))) return 'boarding_absent';
   // "Có việc nào đang chờ duyệt / quá hạn / đã duyệt không?" → count by status (not the how-to guide).
   const status = workStatusOf(t);
-  if (status && !has(t, HOW_TO)) return `work_${status}`;
+  // "Việc cần làm hôm nay / tuần này": the work due in that period (with what is already overdue).
+  if (status && !has(t, HOW_TO)) return (status === 'todo' || status === 'all') && has(t, PERIOD) ? 'work' : `work_${status}`;
   const howTo = has(t, HOW_TO) || has(t, / (tao|them|gui|nop|sua|xoa|doi|xuat|nhap|import|tai|bat|tat|duyet|chia se|cong khai) /) && !has(t, / (hom nay|ngay mai|hom qua|tuan nay|tuan sau|tuan toi|tuan truoc|thang nay|thang sau|thang truoc|co gi|co bi|co viec|co cong tac) /);
   if (!howTo) {
     if (has(t, / (thuc don|an gi|mon an|bua trua|com trua|mon gi) /)) return 'menu';
-    if (has(t, / (ghi nhan loi|bi loi|vi pham|loi gi|bi ghi nhan|bi phat) /)) return 'fault';
+    if (has(t, / (ghi nhan loi|bi loi|vi pham|loi gi|loi nao|may loi|bao nhieu loi|co loi|loi cua toi|bi ghi nhan|bi phat) /)) return 'fault';
     if (has(t, / (viec rieng|lich rieng|viec cua toi) /)) return 'todo';
-    if (has(t, / (cong tac|lich cong tac|lich hop|cuoc hop|hop gi|di hop) /)) return 'duty';
+    if (has(t, / (cong tac|lich cong tac|lich hop|cuoc hop|hop gi|di hop|co hop|phai hop|hop khong|hop ko) /)) return 'duty';
     if (has(t, / (cong viec|viec duoc giao|nhiem vu|han chot|deadline|viec gi) /)) return 'work';
     if (has(t, / (hom nay|ngay mai|hom qua|tuan nay|tuan sau|tuan toi|tuan truoc|thang nay|thang sau|thang truoc) /) && has(t, / (co gi|lich|lam gi|ban gi) /)) return 'day';
   }

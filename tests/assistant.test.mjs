@@ -94,3 +94,19 @@ test('phone: the chat follows the area above the keyboard and its input never tr
   assert.match(read('src/assistant/AssistantWidget.jsx'), /visualViewport/);
   assert.match(read('src/lib/UpdateBanner.jsx'), /fetch\('\/', \{ cache: 'no-store' \}\)/);
 });
+
+test('Trợ lý: every way of asking for "việc cần làm" gives data, never the guide', () => {
+  const expected = {
+    work_todo: ['tôi có bao nhiêu việc cần làm', 'việc cần làm', 'tôi còn việc gì chưa làm', 'có việc nào chưa hoàn thành không', 'tôi còn bao nhiêu việc', 'việc nào chưa xong', 'việc sắp đến hạn', 'Tôi có bao nhiêu công việc cần làm?'],
+    work_all: ['tôi có mấy việc', 'tôi có bao nhiêu công việc', 'danh sách công việc', 'công việc của tôi', 'có việc gì mới không'],
+    work_created: ['việc tôi tạo', 'tôi đã giao bao nhiêu việc', 'việc tôi giao'],
+    work_pending: ['việc đang chờ duyệt', 'có mấy việc chờ tôi duyệt'],
+    work_done: ['việc đã duyệt hoàn thành'],
+    work: ['việc cần làm hôm nay', 'tuần này tôi có bao nhiêu việc'],
+    duty: ['có họp không', 'tôi có bao nhiêu công tác'],
+    fault: ['tôi có mấy lỗi'],
+    todo: ['việc của tôi', 'việc riêng của tôi'],
+    help: ['làm sao hoàn thành công việc', 'làm sao nộp việc', 'làm sao tạo công việc'],
+  };
+  for (const [intent, questions] of Object.entries(expected)) for (const q of questions) assert.equal(detectIntent(q), intent, q);
+});
