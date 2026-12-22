@@ -38,6 +38,7 @@ import {
   workLastEditedLabel,
   WORK_HAS_SUBMISSIONS_NOTE,
   WORK_REAPPROVAL_WARNING,
+  isSelfOnlyWorkAssignment,
 } from './workDisplay';
 import {
   canPreviewWorkFile,
@@ -847,11 +848,12 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
   // An admin edit of an approved/released document goes back to Ban giám hiệu
   // unless the admin is the only assignee (`editRequiresReapproval`).
   const formRequiresApproval = editingDocument
-    ? workEditFormRequiresApproval({ document: editingDocument, assignments, editorId: options?.selfUserId })
+    ? workEditFormRequiresApproval({ document: editingDocument, assignments, editorId: options?.selfUserId, teamUserIds: options?.ownTeamUserIds })
     : workFormRequiresApproval({
         followsApprovalFlow: options?.requiresApproval,
         assignments,
         creatorId: options?.selfUserId,
+        teamUserIds: options?.ownTeamUserIds,
       });
   // Only admin/mod pick approvers. A non-ops creator editing a document an admin
   // sent back to approval keeps its current approvers (the server falls back to them).
@@ -1221,7 +1223,11 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
               error={approverError}
             />
           ) : (editingDocument ? editingDocument.approvalFlow : options?.requiresApproval) ? (
-            <p className="work-muted">Việc chỉ giao cho chính bạn không cần Ban giám hiệu duyệt và được giao ngay.</p>
+            <p className="work-muted">
+              {isSelfOnlyWorkAssignment(assignments, options?.selfUserId)
+                ? 'Việc chỉ giao cho chính bạn không cần Ban giám hiệu duyệt và được giao ngay.'
+                : 'Bạn là Tổ trưởng: việc giao cho tổ viên của tổ mình không cần Ban giám hiệu duyệt và được giao ngay.'}
+            </p>
           ) : null}
           {feedback.text ? <div className={`work-feedback ${feedback.type}`}>{feedback.text}</div> : null}
           <div className="work-editor-actions duty-editor-actions">

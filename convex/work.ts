@@ -68,6 +68,8 @@ import {
   workDocumentNeedsApproval,
   workDocumentRequiresApproval,
   workEditNeedsApproval,
+  isOwnTeamWorkAssignment,
+  ownTeamMemberIds,
   workHasSubmissions,
   workReturnReason,
 } from "./workDocumentPolicy";
@@ -462,6 +464,16 @@ async function requireWorkWrite(ctx: any) {
   return actor;
 }
 
+/** Tổ members the actor may give work to without BGH approval (admin/mod who is tổ trưởng); [] for anyone else. */
+function ownTeamOf(actor: { user: any; level: number; positions: any[] }, users: any[]) {
+  return ownTeamMemberIds(
+    { _id: actor.user._id, role: actor.user.role, level: actor.level, departmentId: actor.user.departmentId },
+    users
+      .filter((user: any) => user.status === "active")
+      .map((user: any) => ({ _id: user._id, level: activePositionLevel(user, actor.positions), departmentId: user.departmentId })),
+  );
+}
+
 function usersByIdMap(users: any[]) {
   return new Map<string, any>(users.map((user: any) => [String(user._id), user]));
 }
@@ -527,6 +539,7 @@ function documentSourceFor(
   assignments: Array<{ type: string; userIds?: string[] }>,
   usersById: Map<string, any>,
 ) {
+  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf(actor, [...usersById.values()]))) return "department";
   let viaUnit = false;
   if (!actor.isOps && (actor.unitLeads || []).length) {
     for (const assignment of assignments) {
@@ -1471,6 +1484,8 @@ export const formOptions = query({
        * release, unless the only assignee is the creator (`selfUserId`).
        */
       requiresApproval: actor.isOps,
+      /** Admin/mod who is tổ trưởng: work given only to these people is released without approval. */
+      ownTeamUserIds: ownTeamOf(actor, activeUsers),
       selfUserId: actor.user._id,
       canAssignDepartments,
       departmentScope: actor.departmentScope,
@@ -1548,11 +1563,14 @@ export const createDocument = mutation({
       : { fileName: "", fileType: "" };
     if (args.driveFileId && !args.cleanupToken) throw new Error("UPLOAD_NOT_FOUND");
     // Creator-based rule: admin/mod (văn thư) documents need Ban giám hiệu
-    // approval, except when the creator assigned the work only to themselves.
+    // approval, except when the creator assigned the work only to themselves or,
+    // as tổ trưởng, to members of their own Tổ.
+    const allUsers = await ctx.db.query("users").collect();
     const requiresApproval = workDocumentNeedsApproval({
       followsApprovalFlow: workDocumentFollowsApprovalFlow({ creatorRole: actor.user.role }),
       assignments: args.assignments,
       creatorId: actor.user._id,
+      teamUserIds: ownTeamOf(actor, allUsers),
     });
     const { assignments, approverUserIds } = await assertWorkAssignmentsForActor(
       ctx,
@@ -1588,7 +1606,7 @@ export const createDocument = mutation({
       assignments: storedAssignments(assignments),
       ...approval,
       submittedAt: now,
-      sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(await ctx.db.query("users").collect())),
+      sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(allUsers)),
       active: true,
       createdBy: actor.user._id,
       updatedBy: actor.user._id,
@@ -1717,6 +1735,7 @@ export const updateDocument = mutation({
     const creator = await ctx.db.get(document.createdBy as Id<"users">);
     // Admin re-approval path: approval again unless the editing admin is the
     // only assignee. Otherwise the creator-based rule (workDocumentNeedsApproval).
+    const allUsers = await ctx.db.query("users").collect();
     const requiresApproval = workEditNeedsApproval({
       editRequiresReapproval: editPolicy.editRequiresReapproval,
       followsApprovalFlow: workDocumentFollowsApprovalFlow({
@@ -1726,6 +1745,8 @@ export const updateDocument = mutation({
       assignments: args.assignments,
       creatorId: document.createdBy,
       editorId: actor.user._id,
+      teamUserIds: ownTeamOf(actor, allUsers),
+      approvalLocked: isWorkApprovalLocked(document),
     });
     const { assignments, approverUserIds } = await assertWorkAssignmentsForActor(
       ctx,
@@ -1786,7 +1807,7 @@ export const updateDocument = mutation({
       // An edit replaces any earlier system approval (it goes through the rules again).
       autoApprovedAt: undefined,
       ...(String(document.createdBy) === String(actor.user._id)
-        ? { sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(await ctx.db.query("users").collect())) }
+        ? { sourceKind: documentSourceFor(actor, assignments as any, usersByIdMap(allUsers)) }
         : {}),
       // "Đã chỉnh sửa bởi …": set on every successful edit only (not create/approve/reject).
       lastEditedBy: String(actor.user._id),

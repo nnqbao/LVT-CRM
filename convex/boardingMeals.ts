@@ -18,6 +18,10 @@ import { pickSchoolYearForDate } from "./supervisorAttendancePolicy";
 import { lunarDayOf } from "./lunarCalendar";
 import {
   BOARDING_CLASS_DUPLICATE,
+  BOARDING_DAY_CLOSED,
+  cleanClosedReason,
+  closedReasonOn,
+  BOARDING_NO_MENU_REASON,
   BOARDING_CLASS_HAS_STUDENTS,
   BOARDING_CLASS_NOT_FOUND,
   BOARDING_DATE_INVALID,
@@ -73,6 +77,10 @@ function vietnamNow() {
 
 async function mealCutoff(ctx: DbCtx) {
   return await getStringSystemSetting(ctx, MEAL_CUTOFF_SETTING, DEFAULT_MEAL_CUTOFF);
+}
+
+async function menuRow(ctx: DbCtx, date: string) {
+  return await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", date)).first();
 }
 
 async function classDayRow(ctx: DbCtx, classId: string, date: string) {
@@ -341,6 +349,7 @@ export const classDetail = query({
     const now = vietnamNow();
     const cutoff = await mealCutoff(ctx);
     const dayRow = await classDayRow(ctx, String(row._id), date);
+    const closed = closedReasonOn(date, await menuRow(ctx, date));
     const attendanceByName = dayRow?.attendanceBy ? (await userNames(ctx, [dayRow.attendanceBy])).get(dayRow.attendanceBy) || "" : "";
     const sets = { buddhist: new Set(calendars.buddhist), catholic: new Set(calendars.catholic) };
     const mainClass = await mainClassNames(ctx, row.schoolYearId, members.map((m) => String(m.studentId)));
@@ -357,7 +366,8 @@ export const classDetail = query({
       day: {
         cutoff,
         mealState: mealEditState(actor.role, date, now.today, now.time, cutoff),
-        canAttend: canTakeAttendance(actor.role, date, now.today),
+        closed,
+        canAttend: !closed && canTakeAttendance(actor.role, date, now.today),
         cancelledStudentIds: dayRow?.cancelledStudentIds || [],
         absentStudentIds: dayRow?.absentStudentIds || [],
         attendanceAt: dayRow?.attendanceAt || null,
@@ -460,7 +470,7 @@ export const dayList = query({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error(BOARDING_DATE_INVALID);
     const years = await ctx.db.query("schoolYears").collect();
     const year = pickSchoolYearForDate(years, args.date);
-    if (!year) return { date: args.date, rows: [], totals: { total: 0, normal: 0, buddhist: 0, catholic: 0 } };
+    if (!year) return { date: args.date, closed: "", rows: [], totals: { total: 0, normal: 0, buddhist: 0, catholic: 0 } };
     const yearId = String(year._id);
     const classes = (
       await ctx.db
@@ -485,6 +495,7 @@ export const dayList = query({
       .collect();
     const dayByClass = new Map(dayRows.map((row) => [String(row.classId), row]));
     const menu = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", args.date)).first();
+    const closed = closedReasonOn(args.date, menu);
     const now = vietnamNow();
     const cutoff = await mealCutoff(ctx);
     const calendars = await calendarsFor(ctx, yearId);
@@ -515,7 +526,7 @@ export const dayList = query({
       const absent = Boolean(day?.absentStudentIds.includes(String(member.studentId)));
       totals.members += 1;
       if (cancelled) totals.cancelled += 1;
-      else {
+      else if (!closed) {
         totals.total += 1;
         totals[menu] += 1;
       }
@@ -565,7 +576,7 @@ export const dayList = query({
       .map((row) => {
         const list = rows.filter((r) => r.className === row.name);
         const day = dayByClass.get(String(row._id));
-        const eating = list.filter((r) => !r.cancelled);
+        const eating = closed ? [] : list.filter((r) => !r.cancelled);
         return {
           classId: String(row._id),
           className: row.name,
@@ -577,7 +588,7 @@ export const dayList = query({
             .map((staff) => staffNames.get(String(staff.userId)) || "")
             .filter(Boolean),
           members: list.length,
-          cancelled: list.length - eating.length,
+          cancelled: list.filter((r) => r.cancelled).length,
           total: eating.length,
           normal: eating.filter((r) => r.menu === "normal").length,
           buddhist: eating.filter((r) => r.menu === "buddhist").length,
@@ -589,6 +600,7 @@ export const dayList = query({
       .sort((a, b) => a.room.localeCompare(b.room, "vi", { numeric: true }) || a.className.localeCompare(b.className, "vi"));
     return {
       date: args.date,
+      closed,
       rows,
       totals,
       byClass,
@@ -1272,7 +1284,8 @@ export const dayReport = query({
     const menu = row
       ? { normal: row.normal || "", buddhist: row.buddhist || "", catholic: row.catholic || "", dessert: row.dessert || "" }
       : null;
-    const empty = { date: args.date, scope, menu, classCount: 0, members: 0, absent: [], notTaken: [] };
+    const closed = closedReasonOn(args.date, row);
+    const empty = { date: args.date, closed, scope, menu, classCount: 0, members: 0, absent: [], notTaken: [] };
     if (scope === "menu") return empty;
     const year = pickSchoolYearForDate(await ctx.db.query("schoolYears").collect(), args.date);
     if (!year) return empty;
@@ -1325,7 +1338,7 @@ export const dayReport = query({
       classCount: withStudents.length,
       members: members.length,
       absent,
-      notTaken: withStudents.filter((item) => !days.get(String(item._id))?.attendanceAt).map((item) => item.name).sort(vi),
+      notTaken: closed ? [] : withStudents.filter((item) => !days.get(String(item._id))?.attendanceAt).map((item) => item.name).sort(vi),
     };
   },
 });
@@ -1346,6 +1359,7 @@ export const menuWeek = query({
         buddhist: row?.buddhist || "",
         catholic: row?.catholic || "",
         dessert: row?.dessert || "",
+        closed: row?.closed || "",
       });
     }
     return { monday, days, canEdit: actor.role === "manager" };
@@ -1360,6 +1374,8 @@ export const setMenu = mutation({
     buddhist: v.optional(v.string()),
     catholic: v.optional(v.string()),
     dessert: v.optional(v.string()),
+    /** Reason of a day without bán trú; empty = open. */
+    closed: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await boardingActorOrThrow(ctx);
@@ -1370,12 +1386,38 @@ export const setMenu = mutation({
       buddhist: cleanMenuText(args.buddhist),
       catholic: cleanMenuText(args.catholic),
       dessert: cleanMenuText(args.dessert),
+      closed: cleanClosedReason(args.closed),
       updatedBy: actor.userId,
       updatedAt: Date.now(),
     };
     const existing = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", args.date)).first();
     if (existing) await ctx.db.patch(existing._id, patch);
     else await ctx.db.insert("boardingMenus", { date: args.date, ...patch });
+  },
+});
+
+/** Mark (or, without a reason, reopen) Monday–Friday of a period as nghỉ bán trú. Dishes already entered stay. */
+export const setClosedDays = mutation({
+  args: { from: v.string(), to: v.string(), reason: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const actor = await boardingActorOrThrow(ctx);
+    assertManager(actor);
+    const ok = /^\d{4}-\d{2}-\d{2}$/;
+    if (!ok.test(args.from) || !ok.test(args.to) || args.to < args.from || args.to > addDays(args.from, 120)) throw new ConvexError(BOARDING_DATE_INVALID);
+    const closed = cleanClosedReason(args.reason);
+    const now = Date.now();
+    let days = 0;
+    for (let date = args.from; date <= args.to; date = addDays(date, 1)) {
+      const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+      const existing = await menuRow(ctx, date);
+      if (closed && (weekday === 0 || weekday === 6) && !existing) continue;
+      if (!closed && !existing?.closed) continue;
+      if (existing) await ctx.db.patch(existing._id, { closed, updatedBy: actor.userId, updatedAt: now });
+      else await ctx.db.insert("boardingMenus", { date, closed, updatedBy: actor.userId, updatedAt: now });
+      days += 1;
+    }
+    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.days_closed", details: JSON.stringify({ from: args.from, to: args.to, closed: closed || null, days }) });
+    return { days };
   },
 });
 
@@ -1391,7 +1433,8 @@ export const copyMenuWeek = mutation({
     let copied = 0;
     for (let i = 0; i < 7; i += 1) {
       const source = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", addDays(from, i))).first();
-      if (!source) continue;
+      // A nghỉ day has nothing to copy, and copying never opens or closes a day.
+      if (!source || !(source.normal || source.buddhist || source.catholic || source.dessert)) continue;
       const date = addDays(to, i);
       const patch = { normal: source.normal, buddhist: source.buddhist, catholic: source.catholic, dessert: source.dessert, updatedBy: actor.userId, updatedAt: Date.now() };
       const existing = await ctx.db.query("boardingMenus").withIndex("by_date", (q) => q.eq("date", date)).first();
@@ -1468,6 +1511,7 @@ export const saveAttendance = mutation({
     if (!canWorkOnClass(actor.role, actor.assignedClassIds, String(row._id))) throw new Error(BOARDING_FORBIDDEN);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error(BOARDING_DATE_INVALID);
     if (!canTakeAttendance(actor.role, args.date, vietnamNow().today)) throw new Error(BOARDING_ATTENDANCE_LOCKED);
+    if (closedReasonOn(args.date, await menuRow(ctx, args.date))) throw new ConvexError(BOARDING_DAY_CLOSED);
     const inClass = await classStudentIds(ctx, String(row._id), args.date);
     const absent = [...new Set(args.absentStudentIds)];
     if (absent.some((id) => !inClass.has(id))) throw new Error(BOARDING_STUDENT_INVALID);
@@ -1720,7 +1764,7 @@ export const menuMonth = query({
     const days = [];
     for (let date = first; date <= last; date = addDays(date, 1)) {
       const row = byDate.get(date);
-      days.push({ date, normal: row?.normal || "", buddhist: row?.buddhist || "", catholic: row?.catholic || "", dessert: row?.dessert || "" });
+      days.push({ date, normal: row?.normal || "", buddhist: row?.buddhist || "", catholic: row?.catholic || "", dessert: row?.dessert || "", closed: row?.closed || "" });
     }
     return { month: args.month, days, canEdit: actor.role === "manager" };
   },
@@ -1733,15 +1777,19 @@ export const menuMonth = query({
 export const importMenus = mutation({
   args: {
     rows: v.array(
-      v.object({ date: v.string(), normal: v.string(), buddhist: v.string(), catholic: v.string(), dessert: v.string() }),
+      // buddhist / catholic left out (the caterer's file has no chay columns) = keep what is entered.
+      v.object({ date: v.string(), normal: v.string(), buddhist: v.optional(v.string()), catholic: v.optional(v.string()), dessert: v.string(), closed: v.optional(v.string()) }),
     ),
+    /** Weekdays without a menu in the caterer's file → nghỉ bán trú; `listed` = in the file, but empty. */
+    gaps: v.optional(v.array(v.object({ date: v.string(), listed: v.boolean() }))),
   },
   handler: async (ctx, args) => {
     const actor = await boardingActorOrThrow(ctx);
     assertManager(actor);
-    if (!args.rows.length || args.rows.length > 93) throw new Error(BOARDING_DATE_INVALID);
+    const gaps = args.gaps ?? [];
+    if (!args.rows.length || args.rows.length + gaps.length > 93) throw new Error(BOARDING_DATE_INVALID);
     const seen = new Set<string>();
-    for (const row of args.rows) {
+    for (const row of [...args.rows, ...gaps]) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || seen.has(row.date)) throw new Error(BOARDING_DATE_INVALID);
       seen.add(row.date);
     }
@@ -1749,9 +1797,10 @@ export const importMenus = mutation({
     for (const row of args.rows) {
       const patch = {
         normal: cleanMenuText(row.normal),
-        buddhist: cleanMenuText(row.buddhist),
-        catholic: cleanMenuText(row.catholic),
+        ...(row.buddhist !== undefined ? { buddhist: cleanMenuText(row.buddhist) } : {}),
+        ...(row.catholic !== undefined ? { catholic: cleanMenuText(row.catholic) } : {}),
         dessert: cleanMenuText(row.dessert),
+        closed: cleanClosedReason(row.closed),
         updatedBy: actor.userId,
         updatedAt: now,
       };
@@ -1759,8 +1808,32 @@ export const importMenus = mutation({
       if (existing) await ctx.db.patch(existing._id, patch);
       else await ctx.db.insert("boardingMenus", { date: row.date, ...patch });
     }
-    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.menus_imported", details: JSON.stringify({ days: args.rows.length }) });
-    return { saved: args.rows.length };
+    // Never close a day that was served: điểm danh taken, a menu entered by hand (day not in the file), or
+    // already marked with its own reason. The dishes stay, so reopening the day brings them back.
+    const years = gaps.length ? await ctx.db.query("schoolYears").collect() : [];
+    const closedDates: string[] = [];
+    const keptDates: string[] = [];
+    for (const gap of gaps) {
+      const existing = await menuRow(ctx, gap.date);
+      if (existing?.closed) continue;
+      const dishes = existing?.normal || existing?.buddhist || existing?.catholic || existing?.dessert;
+      let served = Boolean(dishes && !gap.listed);
+      for (const year of years) {
+        if (served) break;
+        const days = await ctx.db.query("boardingClassDays").withIndex("by_year_date", (q) => q.eq("schoolYearId", String(year._id)).eq("date", gap.date)).collect();
+        served = days.some((day) => day.attendanceAt);
+      }
+      if (served) {
+        keptDates.push(gap.date);
+        continue;
+      }
+      const patch = { closed: BOARDING_NO_MENU_REASON, updatedBy: actor.userId, updatedAt: now };
+      if (existing) await ctx.db.patch(existing._id, patch);
+      else await ctx.db.insert("boardingMenus", { date: gap.date, ...patch });
+      closedDates.push(gap.date);
+    }
+    await writeAudit(ctx, { actorUserId: actor.userId, action: "boarding.menus_imported", details: JSON.stringify({ days: args.rows.length, closed: closedDates }) });
+    return { saved: args.rows.length, closed: closedDates.length, kept: keptDates };
   },
 });
 

@@ -308,6 +308,8 @@ export default defineSchema({
     buddhist: v.optional(v.string()),
     catholic: v.optional(v.string()),
     dessert: v.optional(v.string()),
+    /** Nghỉ bán trú that day (owner 2026-12-22), with the reason; the dishes are kept but not served. */
+    closed: v.optional(v.string()),
     updatedBy: v.string(),
     updatedAt: v.number(),
   }).index("by_date", ["date"]),

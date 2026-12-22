@@ -421,3 +421,28 @@ export function keepsMenuAccess(
     return (ACCESS_RANK[access] ?? 0) >= (ACCESS_RANK[entry.access] ?? 0);
   });
 }
+
+export const BOARDING_DAY_CLOSED = "BOARDING_DAY_CLOSED";
+/** Reason of a weekday the caterer's monthly file has no menu for. */
+export const BOARDING_NO_MENU_REASON = "Không có thực đơn";
+
+/** Reason of a day without bán trú; "" = the day is open. */
+export function cleanClosedReason(value: string | undefined): string | undefined {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  if (text.length > 120) throw new Error(BOARDING_NOTE_TOO_LONG);
+  return text || undefined;
+}
+
+/**
+ * Why nobody eats bán trú on `date`: marked by Quản lý, or a weekend without a menu (a Saturday the kitchen
+ * cooks has one). "" = a normal day. Portions are 0, no điểm danh is expected or accepted.
+ */
+export function closedReasonOn(
+  date: string,
+  row: { closed?: string; normal?: string; buddhist?: string; catholic?: string; dessert?: string } | null | undefined,
+): string {
+  if (row?.closed) return row.closed;
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const dishes = row?.normal || row?.buddhist || row?.catholic || row?.dessert;
+  return (weekday === 0 || weekday === 6) && !dishes ? "Cuối tuần" : "";
+}

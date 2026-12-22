@@ -134,9 +134,22 @@ export function isSelfOnlyWorkAssignment(assignments, creatorId) {
   });
 }
 
+/** Mirrors `isOwnTeamWorkAssignment`: a tổ trưởng (admin/mod) giving work only to people of their own Tổ. */
+export function isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds) {
+  if (!teamUserIds?.length || !assignments?.length) return false;
+  const allowed = new Set([...teamUserIds, creatorId].map((id) => String(id || '').trim()));
+  return assignments.every((row) => {
+    if (row?.type !== 'individual') return false;
+    const userIds = (row.userIds || []).map((id) => String(id).trim()).filter(Boolean);
+    return userIds.length > 0 && userIds.every((id) => allowed.has(id));
+  });
+}
+
 /** Client mirror of `workDocumentNeedsApproval`; the server re-decides on save. */
-export function workFormRequiresApproval({ followsApprovalFlow, assignments, creatorId }) {
-  return Boolean(followsApprovalFlow) && !isSelfOnlyWorkAssignment(assignments, creatorId);
+export function workFormRequiresApproval({ followsApprovalFlow, assignments, creatorId, teamUserIds = [] }) {
+  return Boolean(followsApprovalFlow)
+    && !isSelfOnlyWorkAssignment(assignments, creatorId)
+    && !isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds);
 }
 
 /**
@@ -145,7 +158,9 @@ export function workFormRequiresApproval({ followsApprovalFlow, assignments, cre
  * goes back to Ban giám hiệu unless the editing admin is the only assignee;
  * other edits follow the creator-based rule. The server re-decides on save.
  */
-export function workEditFormRequiresApproval({ document, assignments, editorId }) {
+export function workEditFormRequiresApproval({ document, assignments, editorId, teamUserIds }) {
+  const ownDocument = !document?.approvalLocked && String(document?.createdBy || '') === String(editorId || '');
+  if (ownDocument && isOwnTeamWorkAssignment(assignments, editorId, teamUserIds)) return false;
   if (document?.editRequiresReapproval) return !isSelfOnlyWorkAssignment(assignments, editorId);
   return workFormRequiresApproval({
     followsApprovalFlow: document?.approvalFlow ?? document?.requiresApproval,

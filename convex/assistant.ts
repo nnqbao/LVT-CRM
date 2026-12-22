@@ -59,13 +59,13 @@ export const myDay = query({
       startDate: first,
       endDate: last,
       menus: menus
-        .filter((row) => row.normal || row.buddhist || row.catholic)
-        .map((row) => ({ date: row.date, normal: row.normal || "", buddhist: row.buddhist || "", catholic: row.catholic || "", dessert: row.dessert || "" })),
+        .filter((row) => row.closed || row.normal || row.buddhist || row.catholic)
+        .map((row) => ({ date: row.date, closed: row.closed || "", normal: row.normal || "", buddhist: row.buddhist || "", catholic: row.catholic || "", dessert: row.dessert || "" })),
       name: user.name || "",
       duties,
       todos,
       faults,
-      menu: menu ? { normal: menu.normal || "", buddhist: menu.buddhist || "", catholic: menu.catholic || "", dessert: menu.dessert || "" } : null,
+      menu: menu ? { closed: menu.closed || "", normal: menu.normal || "", buddhist: menu.buddhist || "", catholic: menu.catholic || "", dessert: menu.dessert || "" } : null,
     };
   },
 });

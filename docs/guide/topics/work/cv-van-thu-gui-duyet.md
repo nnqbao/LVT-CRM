@@ -5,7 +5,7 @@ menu: Công việc → Việc tôi tạo
 roles: Văn thư (Moderator), Administrator
 keywords: tao cong viec, giao viec, gui duyet, nguoi duyet, ban giam hieu, cho duyet, bi tra lai, gui duyet lai, cong van, tu giao, giao cho minh, phong ban, to chuyen mon, cung to, quan tri vien sua, sua cong viec da duyet, duyet lai, da chinh sua boi
 ---
-Công việc do Văn thư (hoặc Administrator) tạo phải được Ban Giám hiệu duyệt rồi mới đến tay người nhận. Riêng việc chỉ giao cho chính mình thì giao ngay, không cần duyệt.
+Công việc do Văn thư (hoặc Administrator) tạo phải được Ban Giám hiệu duyệt rồi mới đến tay người nhận. Riêng việc chỉ giao cho chính mình, hoặc việc Tổ trưởng giao cho tổ viên của tổ mình, thì giao ngay, không cần duyệt.
 
 @video(cv-cong-viec "Văn thư gửi duyệt")
 
@@ -29,6 +29,10 @@ Danh sách **Người duyệt** gồm những người đang hoạt động có 
 
 ::: tip Tự giao việc cho mình
 Ở dòng **Cá nhân**, chọn chính mình (tên có chữ **(bạn)**). Khi người nhận **duy nhất** là bạn, mục **Người duyệt** ẩn đi, nút đổi thành **Tạo** và công việc được giao ngay. Thêm bất kỳ người, tổ hay phòng ban nào khác thì công việc lại phải gửi Ban Giám hiệu duyệt.
+:::
+
+::: tip Văn thư, Administrator đồng thời là Tổ trưởng
+Khi mọi người nhận đều là **tổ viên của tổ mình** (thêm bằng dòng **Cá nhân**), mục **Người duyệt** ẩn đi và công việc được giao ngay như các tổ trưởng khác. Có thêm người ngoài tổ, hoặc giao cho **cả tổ chuyên môn**, **cả phòng ban** thì vẫn gửi Ban Giám hiệu duyệt.
 :::
 
 ::: note Ai có trong danh sách người nhận
@@ -68,7 +72,7 @@ Administrator sửa được mọi công việc đang hoạt động, của bấ
 2. Chỉnh nội dung, chọn lại **Người duyệt (Ban giám hiệu)** (bắt buộc), rồi bấm **Lưu và gửi duyệt lại**.
 3. Công việc về **Chờ duyệt**, người nhận tạm không thấy. Khi mọi người duyệt đã bấm **Duyệt**, người nhận thấy lại việc và nhận thông báo.
 
-Nếu người nhận duy nhất là chính Administrator đang sửa thì công việc vẫn giao ngay, không cần duyệt lại. Xóa công việc đã có người duyệt vẫn không được, kể cả Administrator.
+Nếu người nhận duy nhất là chính Administrator đang sửa, hoặc Tổ trưởng sửa việc mình đã giao thẳng cho tổ viên, thì công việc vẫn giao ngay, không cần duyệt lại. Xóa công việc đã có người duyệt vẫn không được, kể cả Administrator.
 
 Mỗi lần sửa, thẻ công việc ghi dòng nhỏ “Đã chỉnh sửa bởi {Họ tên} lúc giờ:phút ngày/tháng/năm” để mọi người liên quan đều biết.
 

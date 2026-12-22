@@ -37,7 +37,9 @@ export default function BoardingTodayReport() {
     <div className="boarding-page"><div className="bt-section bt-today-report">
       <section className="bt-panel" aria-labelledby="bt-today-menu">
         <h3 id="bt-today-menu">Thực đơn hôm nay <small>{formatVnDate(date)}</small></h3>
-        {menu ? (
+        {data.closed ? (
+          <p className="bt-closed-note"><b>NGHỈ BÁN TRÚ</b> {data.closed}</p>
+        ) : menu ? (
           <>
             <div className="bt-today-menus">
               <div>
@@ -59,7 +61,7 @@ export default function BoardingTodayReport() {
         )}
       </section>
 
-      {data.scope === 'menu' ? null : (
+      {data.scope === 'menu' || data.closed ? null : (
         <section className="bt-panel" aria-labelledby="bt-today-absent">
           <h3 id="bt-today-absent">Học sinh không ăn hôm nay</h3>
           <p className="bt-muted">

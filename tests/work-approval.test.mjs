@@ -654,3 +654,42 @@ test('completion evidence form uses its own Vietnamese document-type validation'
   assert.match(modal, /setDocumentTypeError\('Vui lòng chọn loại văn bản\.'\)/);
   assert.match(modal, /error=\{documentTypeError\}/);
 });
+
+test('admin / văn thư là tổ trưởng giao việc cho tổ viên của mình: giao ngay, người ngoài tổ vẫn qua BGH', async () => {
+  const { ownTeamMemberIds, isOwnTeamWorkAssignment } = await import('../convex/workDocumentPolicy.ts');
+  const client = await import('../src/work/workDisplay.js');
+  const users = [
+    { _id: 'lead', level: 3, departmentId: 'it' }, { _id: 'pho', level: 2, departmentId: 'it' }, { _id: 'gv', level: 1, departmentId: 'it' },
+    { _id: 'bgh', level: 4, departmentId: 'it' }, { _id: 'toan', level: 1, departmentId: 'toan' }, { _id: 'none', level: 1 },
+  ];
+  const lead = { _id: 'lead', role: 'admin', level: 3, departmentId: 'it' };
+  const team = ownTeamMemberIds(lead, users);
+  assert.deepEqual(team, ['pho', 'gv']);
+  assert.deepEqual(ownTeamMemberIds({ ...lead, role: 'moderator' }, users), team);
+  assert.deepEqual(ownTeamMemberIds({ ...lead, level: 1 }, users), [], 'an admin who is not tổ trưởng');
+  assert.deepEqual(ownTeamMemberIds({ ...lead, level: 4 }, users), []);
+  assert.deepEqual(ownTeamMemberIds({ ...lead, departmentId: '' }, users), [], 'no Tổ: people without a Tổ are not a team');
+
+  const to = (...userIds) => ({ type: 'individual', userIds });
+  for (const [assignments, needs] of [
+    [[to('gv')], false], [[to('gv', 'pho')], false], [[to('gv'), to('lead')], false],
+    [[to('gv', 'toan')], true], [[to('gv'), to('toan')], true], [[to('bgh')], true],
+    [[{ type: 'department', departmentId: 'it' }], true], [[to('gv'), { type: 'unit', unitId: 'u' }], true], [[to()], true], [[], true],
+  ]) {
+    const args = { followsApprovalFlow: true, assignments, creatorId: 'lead', teamUserIds: team };
+    assert.equal(workDocumentNeedsApproval(args), needs, JSON.stringify(assignments));
+    assert.equal(client.workFormRequiresApproval(args), needs, 'client mirror');
+    assert.equal(isOwnTeamWorkAssignment(assignments, 'lead', []), false);
+  }
+
+  const edit = { editRequiresReapproval: true, followsApprovalFlow: true, assignments: [to('gv')], creatorId: 'lead', editorId: 'lead', teamUserIds: team };
+  assert.equal(workEditNeedsApproval(edit), false, 'their own released document stays released');
+  assert.equal(workEditNeedsApproval({ ...edit, approvalLocked: true }), true, 'approved by BGH → back to BGH');
+  assert.equal(workEditNeedsApproval({ ...edit, creatorId: 'other' }), true, 'someone else\'s document');
+  assert.equal(workEditNeedsApproval({ ...edit, assignments: [to('gv', 'toan')] }), true);
+  const form = (document, assignments) => client.workEditFormRequiresApproval({ document, assignments, editorId: 'lead', teamUserIds: team });
+  const own = { createdBy: 'lead', editRequiresReapproval: true, approvalFlow: true };
+  assert.equal(form(own, [to('gv')]), false);
+  assert.equal(form({ ...own, approvalLocked: true }, [to('gv')]), true);
+  assert.equal(form({ ...own, createdBy: 'other' }, [to('gv')]), true);
+});

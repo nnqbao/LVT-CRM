@@ -357,3 +357,14 @@
 .bt-gender-choice input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--lvt-navy); }
 .bt-gender-choice small { grid-column: 1 / -1; color: var(--lvt-muted); font-size: 13px; }
 .bt-roommates { display: block; margin-top: 2px; color: var(--lvt-muted); font-size: 13px; }
+
+/* Nghỉ bán trú (boardingMenus.closed) */
+.bt-closed-note { margin: 0; padding: 12px 14px; border-radius: 10px; color: var(--lvt-warning-text); background: var(--lvt-warning-bg); font-size: 16px; }
+.bt-closed-note b, .bt-closed-cell b { margin-right: 6px; }
+.bt-closed-cell { margin: 0; color: var(--lvt-warning-text); font-size: 15px; }
+.bt-closed-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--lvt-ink); font-size: 15px; font-weight: 700; cursor: pointer; }
+.bt-closed-toggle input { width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: var(--lvt-teal); }
+.bt-import-gaps { margin: 0 0 12px; padding: 8px 12px 12px; border: 1px solid var(--lvt-line); border-radius: 12px; }
+.bt-import-gaps p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--lvt-ink); }
+.bt-closed-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .bt-closed-range { grid-template-columns: 1fr; } }

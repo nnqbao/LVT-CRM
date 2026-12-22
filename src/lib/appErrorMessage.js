@@ -288,6 +288,7 @@ export function messageFor(error) {
     BOARDING_STAFF_REQUIRED: 'Chọn bảo mẫu phụ trách lớp.',
     BOARDING_NANNY_BUSY: 'Bảo mẫu này đang phụ trách một lớp bán trú khác. Mỗi bảo mẫu chỉ phụ trách một lớp.',
     BOARDING_NANNY_GENDER: 'Lớp NỮ chỉ có bảo mẫu nữ. Bảo mẫu nam chỉ giữ lớp NAM; ai chưa có giới tính thì chọn ở Thiết lập người dùng trước.',
+    BOARDING_DAY_CLOSED: 'Ngày này nghỉ bán trú nên không điểm danh.',
     BOARDING_ROOM_REQUIRED: 'Nhập phòng ngủ của lớp bán trú.',
     BOARDING_GENDER_REQUIRED: 'Chọn lớp nam hoặc lớp nữ.',
     BOARDING_DIET_INVALID: 'Chế độ ăn không hợp lệ.',

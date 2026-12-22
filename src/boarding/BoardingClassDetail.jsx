@@ -98,11 +98,12 @@ export default function BoardingClassDetail({ classId, schoolYearId, classes, on
         </div>
       </div>
 
+      {data.day.closed ? <p className="bt-closed-note"><b>NGHỈ BÁN TRÚ</b> {data.day.closed}. Ngày {formatVnDate(date)} không có bữa ăn, không cần điểm danh.</p> : null}
       <div className="bt-stat-row" aria-label={`Suất ăn ngày ${formatVnDate(date)}`}>
         {Object.entries(MENU_LABELS).map(([key, label]) => (
           <div key={key} className={`bt-stat bt-stat-${key}`}>
             <span>{label}</span>
-            <strong>{todayCounts[key] || 0}</strong>
+            <strong>{data.day.closed ? 0 : todayCounts[key] || 0}</strong>
           </div>
         ))}
       </div>

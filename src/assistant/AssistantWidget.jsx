@@ -80,12 +80,13 @@ export default function AssistantWidget({ persona = {}, onChatPage = false, canS
         if (!day.menus.length) parts.push({ text: `Chưa có thực đơn bán trú ${label}.` });
         else {
           parts.push({ text: `Thực đơn bán trú ${label} (món bình thường):` });
-          parts.push({ list: day.menus.slice(0, 31).map((m) => `${wdm(m.date)}: ${m.normal || m.buddhist || '—'}${m.dessert ? ` · ${m.dessert}` : ''}`) });
+          parts.push({ list: day.menus.slice(0, 31).map((m) => m.closed ? `${wdm(m.date)}: Nghỉ bán trú (${m.closed})` : `${wdm(m.date)}: ${m.normal || m.buddhist || '—'}${m.dessert ? ` · ${m.dessert}` : ''}`) });
           parts.push({ link: { href: '/ban-tru', label: 'Xem đủ 3 thực đơn ở Bán trú' } });
         }
       }
       if (intent === 'menu' && single) {
-        if (!day.menu || !(day.menu.normal || day.menu.buddhist || day.menu.catholic)) parts.push({ text: `Chưa có thực đơn bán trú ${label}.` });
+        if (day.menu?.closed) parts.push({ text: `Nghỉ bán trú ${label}: ${day.menu.closed}.` });
+        else if (!day.menu || !(day.menu.normal || day.menu.buddhist || day.menu.catholic)) parts.push({ text: `Chưa có thực đơn bán trú ${label}.` });
         else {
           parts.push({ text: `Thực đơn bán trú ${label}:` });
           parts.push({ list: [
@@ -152,6 +153,7 @@ export default function AssistantWidget({ persona = {}, onChatPage = false, canS
     }
     if (report.scope === 'menu') return [{ text: 'Chỉ bảo mẫu, Quản lý bán trú, văn thư và Ban Giám hiệu xem được học sinh không ăn.' }];
     if (!report.classCount) return [{ text: report.scope === 'all' ? `Không có lớp bán trú nào ${label}.` : 'Bạn chưa được phân công lớp bán trú nào.' }];
+    if (report.closed) return [{ text: `Nghỉ bán trú ${label}: ${report.closed}. Không có bữa ăn nên không điểm danh.` }];
     const where = report.scope === 'all' ? 'toàn trường' : 'lớp của bạn';
     const taken = report.classCount - report.notTaken.length;
     if (!taken) return [{ text: `Chưa có điểm danh cuối buổi ${label} (${where}), nên chưa biết học sinh nào không ăn.` }];

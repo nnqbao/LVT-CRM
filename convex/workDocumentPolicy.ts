@@ -8,6 +8,8 @@
  * - Exception: a văn thư document whose only assignee is the creator (only
  *   individual assignments, each containing just the creator) is released
  *   immediately with no approvers.
+ * - Exception (owner 2026-12-22): an admin/moderator who is also tổ trưởng (3★) gives work to members of
+ *   their own Tổ like any tổ trưởng: released immediately (`isOwnTeamWorkAssignment`).
  * - Documents created by anyone else are released immediately (`approved`,
  *   no approvers).
  * - The first approval permanently locks edit/delete, even while other
@@ -102,16 +104,48 @@ export function isSelfOnlyWorkAssignment(
   });
 }
 
+type TeamPerson = { _id: unknown; level: number; departmentId?: string | null };
+
+/** Members an admin/mod who is tổ trưởng (3★) leads: the people of their Tổ below 3★. Anyone else leads nobody. */
+export function ownTeamMemberIds(
+  lead: TeamPerson & { role?: string | null },
+  users: TeamPerson[],
+): string[] {
+  const department = String(lead.departmentId || "").trim();
+  if (!isOperationalManagerRole(lead.role) || lead.level !== 3 || !department) return [];
+  return users
+    .filter((user) => String(user._id) !== String(lead._id) && user.level < 3 && String(user.departmentId || "").trim() === department)
+    .map((user) => String(user._id));
+}
+
+/** Every assignment is individual, to members of the creator's own Tổ (or the creator); no whole Tổ / Phòng ban. */
+export function isOwnTeamWorkAssignment(
+  assignments: SelfOnlyAssignment[] | null | undefined,
+  creatorId: unknown,
+  teamUserIds: string[] | null | undefined,
+) {
+  if (!teamUserIds?.length || !assignments?.length) return false;
+  const allowed = new Set([...teamUserIds.map(String), String(creatorId || "").trim()]);
+  return assignments.every((row) => {
+    if (row.type !== "individual") return false;
+    const userIds = ids(row.userIds).map((id) => id.trim()).filter(Boolean);
+    return userIds.length > 0 && userIds.every((id) => allowed.has(id));
+  });
+}
+
 /**
- * Approval decision for a create/edit: the văn thư flow applies unless the
- * creator assigned the work only to themselves.
+ * Approval decision for a create/edit: the văn thư flow applies unless the creator assigned the work only to
+ * themselves, or as tổ trưởng to members of their own Tổ (`teamUserIds`, from `ownTeamMemberIds`).
  */
 export function workDocumentNeedsApproval(args: {
   followsApprovalFlow: boolean;
   assignments: SelfOnlyAssignment[] | null | undefined;
   creatorId: unknown;
+  teamUserIds?: string[];
 }) {
-  return args.followsApprovalFlow && !isSelfOnlyWorkAssignment(args.assignments, args.creatorId);
+  return args.followsApprovalFlow
+    && !isSelfOnlyWorkAssignment(args.assignments, args.creatorId)
+    && !isOwnTeamWorkAssignment(args.assignments, args.creatorId, args.teamUserIds);
 }
 
 /** A valid approver: active, not admin/moderator, position level 4 or above. */
@@ -218,6 +252,8 @@ export function workDocumentEditPolicy(args: {
  * Approval decision for an edit. On the admin re-approval path the document
  * needs BGH approval again unless the editing admin assigned it only to
  * themselves; otherwise the creator-based rule (`workDocumentNeedsApproval`) applies.
+ * `teamUserIds` (the editor's own Tổ members) counts only for the creator's own document that nobody in
+ * Ban giám hiệu has approved: an approved one goes back to them.
  */
 export function workEditNeedsApproval(args: {
   editRequiresReapproval: boolean;
@@ -225,7 +261,11 @@ export function workEditNeedsApproval(args: {
   assignments: SelfOnlyAssignment[] | null | undefined;
   creatorId: unknown;
   editorId: unknown;
+  teamUserIds?: string[];
+  approvalLocked?: boolean;
 }) {
+  const teamUserIds = !args.approvalLocked && String(args.creatorId) === String(args.editorId) ? args.teamUserIds : [];
+  if (isOwnTeamWorkAssignment(args.assignments, args.creatorId, teamUserIds)) return false;
   if (args.editRequiresReapproval) return !isSelfOnlyWorkAssignment(args.assignments, args.editorId);
   return workDocumentNeedsApproval({
     followsApprovalFlow: args.followsApprovalFlow,

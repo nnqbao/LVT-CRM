@@ -9,7 +9,7 @@ import { DIET_LABELS, MENU_LABELS, formatVnDate, todayVn } from './boardingMealL
 import { AllergyBadge, AllergyBanner } from './AllergyAlert.jsx';
 
 function exportDayList(data) {
-  const eating = data.rows.filter((r) => !r.cancelled);
+  const eating = data.closed ? [] : data.rows.filter((r) => !r.cancelled);
   // Allergy notes go first so the kitchen sees them before anything else.
   const allergies = eating.filter((r) => r.allergyNote);
   const allergySheet = [
@@ -20,7 +20,9 @@ function exportDayList(data) {
   ];
   const summary = [
     [`TỔNG HỢP SUẤT ĂN BÁN TRÚ NGÀY ${formatVnDate(data.date)}`],
-    data.menu
+    data.closed
+      ? [`NGHỈ BÁN TRÚ: ${data.closed}`]
+      : data.menu
       ? [`Thực đơn — Bình thường: ${data.menu.normal || '—'} | Chay Phật giáo: ${data.menu.buddhist || '—'} | Chay Công giáo: ${data.menu.catholic || '—'} | Tráng miệng: ${data.menu.dessert || '—'}`]
       : ['Chưa có thực đơn'],
     [],
@@ -34,7 +36,7 @@ function exportDayList(data) {
   const header = ['STT', 'Lớp bán trú', 'Phòng ngủ', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Lớp', 'Chế độ ăn', 'Suất hôm nay', 'Báo nghỉ', 'Vắng cuối buổi', 'Lưu ý dị ứng'];
   const rows = data.rows.map((r, i) => [
     i + 1, r.classLabel || r.className, r.room, r.fullName, formatVnDate(r.dateOfBirth), r.gender, r.mainClass,
-    DIET_LABELS[r.diet], r.cancelled ? '—' : MENU_LABELS[r.menu], r.cancelled ? 'Nghỉ' : '', r.absent ? 'Vắng' : '', r.allergyNote,
+    DIET_LABELS[r.diet], data.closed || r.cancelled ? '—' : MENU_LABELS[r.menu], data.closed || r.cancelled ? 'Nghỉ' : '', r.absent ? 'Vắng' : '', r.allergyNote,
   ]);
   const book = XLSX.utils.book_new();
   if (allergies.length) {
@@ -106,6 +108,7 @@ export default function BoardingDayList() {
         <p className="bt-muted">Đang tải…</p>
       ) : (
         <>
+          {data.closed ? <p className="bt-closed-note"><b>NGHỈ BÁN TRÚ</b> {data.closed}. Suất ăn ngày {formatVnDate(date)} là 0.</p> : null}
           <div className="bt-stat-row">
             <div className="bt-stat"><span>Tổng suất</span><strong>{data.totals.total}</strong></div>
             {Object.entries(MENU_LABELS).map(([key, label]) => (
@@ -115,11 +118,13 @@ export default function BoardingDayList() {
             <div className={`bt-stat${data.totals.absent ? ' bt-stat-warn' : ''}`}><span>Vắng cuối buổi</span><strong>{data.totals.absent}</strong></div>
           </div>
 
-          <AllergyBanner items={data.rows.filter((r) => !r.cancelled)} context={`ăn bán trú ngày ${formatVnDate(date)}`} />
+          <AllergyBanner items={data.closed ? [] : data.rows.filter((r) => !r.cancelled)} context={`ăn bán trú ngày ${formatVnDate(date)}`} />
 
           <section className="bt-panel">
             <h4>Thực đơn ngày {formatVnDate(date)}</h4>
-            {data.menu ? (
+            {data.closed ? (
+              <p className="bt-muted">Nghỉ bán trú, không có bữa ăn.</p>
+            ) : data.menu ? (
               <dl className="bt-menu-kinds bt-menu-kinds-row">
                 {Object.entries(MENU_LABELS).map(([key, label]) => (
                   <div key={key} className={`bt-menu-kind bt-menu-kind-${key}`}><dt>{label}</dt><dd>{data.menu[key] || '—'}</dd></div>
@@ -146,7 +151,7 @@ export default function BoardingDayList() {
                       <td data-label="Báo nghỉ">{c.cancelled}</td>
                       <td data-label="Suất ăn"><b>{c.total}</b></td>
                       <td data-label="Chay">{c.buddhist + c.catholic ? `${c.buddhist} Phật giáo · ${c.catholic} Công giáo` : '0'}</td>
-                      <td data-label="Vắng cuối buổi">{c.attendanceTaken ? <b>{c.absent}</b> : <span className="bt-muted">Chưa điểm danh</span>}</td>
+                      <td data-label="Vắng cuối buổi">{c.attendanceTaken ? <b>{c.absent}</b> : <span className="bt-muted">{data.closed ? 'Nghỉ' : 'Chưa điểm danh'}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -179,7 +184,7 @@ export default function BoardingDayList() {
                       <td data-label="Lớp">{r.mainClass}</td>
                       <td data-label="Lớp bán trú">{r.className}<small>{r.room}</small></td>
                       <td data-label="Suất">
-                        {r.cancelled ? <span className="bt-menu-chip">Báo nghỉ</span> : <span className={`bt-menu-chip bt-menu-${r.menu}`}>{MENU_LABELS[r.menu]}</span>}
+                        {data.closed ? <span className="bt-menu-chip">Nghỉ</span> : r.cancelled ? <span className="bt-menu-chip">Báo nghỉ</span> : <span className={`bt-menu-chip bt-menu-${r.menu}`}>{MENU_LABELS[r.menu]}</span>}
                         {r.absent ? <span className="bt-menu-chip bt-chip-absent">Vắng cuối buổi</span> : null}
                       </td>
                     </tr>
