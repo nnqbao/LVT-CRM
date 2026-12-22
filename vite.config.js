@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { textScaleCss } from "./scripts/lib/text-scale-css.mjs";
 import { convexLocalPorts } from "./scripts/lib/convex-local-ports.mjs";
 
 /**
@@ -64,6 +65,7 @@ const localConvex = convexLocalPorts();
 export default defineConfig({
   plugins: [inlinePdfFonts(), react()],
   assetsInclude: ["**/*.ttf"],
+  css: { postcss: { plugins: [textScaleCss()] } },
   server: {
     allowedHosts: ["thcslevantam.ai.vn", "lvt.vscgroup.io.vn"],
     proxy: localConvex

@@ -5,6 +5,8 @@
  * - `department` (Tổ chuyên môn): one collective item on the live roster
  *   (members minus admin/mod, approvers and anyone with an individual item of
  *   the same document — see `departmentRosterMembers` in work.ts).
+ *   Given by its own tổ trưởng (`userIds` filled with the members at save time)
+ *   it is one individual-type item for those people, labelled `wholeDepartment`.
  * - `unit` (Phòng ban): one individual-type item for the unit's members at save
  *   time, labelled with `unitId`.
  * - `individual` (Cá nhân): one individual item per row.
@@ -21,7 +23,7 @@ export type PlanAssignment = {
   type: "department" | "unit" | "individual";
   departmentId: string;
   unitId?: string;
-  /** individual: assignees; unit: the unit's eligible members. */
+  /** individual: assignees; unit: the unit's eligible members; department: the tổ trưởng's own members, else empty. */
   userIds: string[];
   content: string;
   deadline: string;
@@ -31,6 +33,8 @@ export type PlannedWorkItem = {
   assignmentType: "department" | "individual";
   departmentId: string;
   unitId?: string;
+  /** Whole Tổ given by its tổ trưởng (label only). */
+  wholeDepartment?: boolean;
   assigneeUserIds: string[];
   content: string;
   deadline: string;
@@ -52,7 +56,7 @@ export function planWorkItems(
   const coverage = new Map<string, number>();
   const bump = (userId: string) => coverage.set(userId, (coverage.get(userId) || 0) + 1);
   for (const row of assignments) {
-    const ids = row.type === "department"
+    const ids = row.type === "department" && !row.userIds.length
       ? new Set([...options.departmentRosterIds(row.departmentId)].map(String))
       : new Set(row.userIds.map(String));
     for (const id of ids) bump(id);
@@ -72,7 +76,7 @@ export function planWorkItems(
   const items: PlannedWorkItem[] = [];
   const splitGroups = new Map<string, { content: string; deadline: string; userIds: string[] }>();
   for (const row of assignments) {
-    if (row.type === "department") {
+    if (row.type === "department" && !row.userIds.length) {
       items.push({
         assignmentType: "department",
         departmentId: row.departmentId,
@@ -97,8 +101,7 @@ export function planWorkItems(
     if (keep.length) {
       items.push({
         assignmentType: "individual",
-        departmentId: "",
-        unitId: row.unitId,
+        ...(row.type === "department" ? { departmentId: row.departmentId, wholeDepartment: true } : { departmentId: "", unitId: row.unitId }),
         assigneeUserIds: keep,
         content: row.content,
         deadline: row.deadline,

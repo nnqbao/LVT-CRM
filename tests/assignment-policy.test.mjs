@@ -276,7 +276,7 @@ test('Văn thư/admin không giao công việc cá nhân cho Ban giám hiệu (c
   assert.match(assert_, /if \(actor\.isOps\) \{[\s\S]*assignment\.type !== "individual"\) continue;[\s\S]*opsWorkAssigneeError\([\s\S]*if \(error\) throw new Error\(error\)/);
   // Moderator department scope still applies before the BGH/ops rule.
   assert.match(assert_, /MODERATOR_DEPARTMENT_SCOPE_ERROR/);
-  const options = work.slice(work.indexOf('export const formOptions'), work.indexOf('export const formOptions') + 4600);
+  const options = work.slice(work.indexOf('export const formOptions'), work.indexOf('export const createDocument'));
   assert.match(options, /isUserInModeratorScope\(actor\.departmentScope, user\)\s*&& opsCanAssignWorkToUser\(/);
   // Approvers remain Ban giám hiệu.
   assert.match(options, /isEligibleWorkApprover/);

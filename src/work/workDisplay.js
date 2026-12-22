@@ -134,11 +134,12 @@ export function isSelfOnlyWorkAssignment(assignments, creatorId) {
   });
 }
 
-/** Mirrors `isOwnTeamWorkAssignment`: a tổ trưởng / Trưởng phòng (admin/mod) giving work only to people they lead. */
-export function isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds) {
+/** Mirrors `isOwnTeamWorkAssignment`: a tổ trưởng / Trưởng phòng (admin/mod) giving work only to people they lead or their whole Tổ. */
+export function isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds, ownDepartmentId = '') {
   if (!teamUserIds?.length || !assignments?.length) return false;
   const allowed = new Set([...teamUserIds, creatorId].map((id) => String(id || '').trim()));
   return assignments.every((row) => {
+    if (row?.type === 'department') return Boolean(ownDepartmentId) && String(row.departmentId || '') === String(ownDepartmentId);
     if (row?.type !== 'individual') return false;
     const userIds = (row.userIds || []).map((id) => String(id).trim()).filter(Boolean);
     return userIds.length > 0 && userIds.every((id) => allowed.has(id));
@@ -146,10 +147,10 @@ export function isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds) {
 }
 
 /** Client mirror of `workDocumentNeedsApproval`; the server re-decides on save. */
-export function workFormRequiresApproval({ followsApprovalFlow, assignments, creatorId, teamUserIds = [] }) {
+export function workFormRequiresApproval({ followsApprovalFlow, assignments, creatorId, teamUserIds = [], ownDepartmentId = '' }) {
   return Boolean(followsApprovalFlow)
     && !isSelfOnlyWorkAssignment(assignments, creatorId)
-    && !isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds);
+    && !isOwnTeamWorkAssignment(assignments, creatorId, teamUserIds, ownDepartmentId);
 }
 
 /**
@@ -158,9 +159,9 @@ export function workFormRequiresApproval({ followsApprovalFlow, assignments, cre
  * goes back to Ban giám hiệu unless the editing admin is the only assignee;
  * other edits follow the creator-based rule. The server re-decides on save.
  */
-export function workEditFormRequiresApproval({ document, assignments, editorId, teamUserIds }) {
+export function workEditFormRequiresApproval({ document, assignments, editorId, teamUserIds, ownDepartmentId = '' }) {
   const ownDocument = !document?.approvalLocked && String(document?.createdBy || '') === String(editorId || '');
-  if (ownDocument && isOwnTeamWorkAssignment(assignments, editorId, teamUserIds)) return false;
+  if (ownDocument && isOwnTeamWorkAssignment(assignments, editorId, teamUserIds, ownDepartmentId)) return false;
   if (document?.editRequiresReapproval) return !isSelfOnlyWorkAssignment(assignments, editorId);
   return workFormRequiresApproval({
     followsApprovalFlow: document?.approvalFlow ?? document?.requiresApproval,

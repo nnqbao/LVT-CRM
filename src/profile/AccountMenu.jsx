@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useOwnAvatarContext } from './useOwnAvatar.jsx';
 import { isInApp, postToApp } from '../lib/appBridge';
+import { TEXT_SIZES, saveTextSize, savedTextSize } from '../lib/textSize.js';
 import './accountMenu.css';
 
 function MenuGlyph({ children }) {
@@ -71,6 +72,7 @@ function AvatarFace({ avatarUrl, initials, className }) {
 export default function AccountMenu({ onChoose, onSignOut }) {
   const { avatarUrl, displayName, initials } = useOwnAvatarContext();
   const [open, setOpen] = useState(false);
+  const [textSize, setTextSize] = useState(savedTextSize);
   const wrapRef = useRef(null);
 
   useEffect(() => {
@@ -151,6 +153,24 @@ export default function AccountMenu({ onChoose, onSignOut }) {
               <span>Quản lý thiết bị đăng nhập</span>
               <ChevronIcon />
             </button>
+          </div>
+
+          <div className="account-menu-text" role="group" aria-label="Cỡ chữ">
+            <span>Cỡ chữ</span>
+            <div>
+              {TEXT_SIZES.map((item, index) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`is-size-${index}${textSize === item.value ? ' is-active' : ''}`}
+                  aria-pressed={textSize === item.value}
+                  onClick={() => setTextSize(saveTextSize(item.value))}
+                >
+                  <b aria-hidden="true">A</b>
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button

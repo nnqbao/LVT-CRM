@@ -87,6 +87,7 @@ export function workDocumentFollowsApprovalFlow(args: {
 
 type SelfOnlyAssignment = {
   type?: string | null;
+  departmentId?: string | null;
   userIds?: unknown[] | null;
 };
 
@@ -128,15 +129,20 @@ export function ownTeamMemberIds(
     .map((user) => String(user._id));
 }
 
-/** Every assignment is individual, to people the creator leads (`ownTeamMemberIds`) or the creator; no whole Tổ / Phòng ban. */
+/**
+ * Every assignment is individual, to people the creator leads (`ownTeamMemberIds`) or the creator, or is the
+ * whole Tổ the creator is tổ trưởng of (`ownDepartmentId`); no other Tổ, no Phòng ban row.
+ */
 export function isOwnTeamWorkAssignment(
   assignments: SelfOnlyAssignment[] | null | undefined,
   creatorId: unknown,
   teamUserIds: string[] | null | undefined,
+  ownDepartmentId?: string | null,
 ) {
   if (!teamUserIds?.length || !assignments?.length) return false;
   const allowed = new Set([...teamUserIds.map(String), String(creatorId || "").trim()]);
   return assignments.every((row) => {
+    if (row.type === "department") return Boolean(ownDepartmentId) && String(row.departmentId || "") === String(ownDepartmentId);
     if (row.type !== "individual") return false;
     const userIds = ids(row.userIds).map((id) => id.trim()).filter(Boolean);
     return userIds.length > 0 && userIds.every((id) => allowed.has(id));
@@ -152,10 +158,11 @@ export function workDocumentNeedsApproval(args: {
   assignments: SelfOnlyAssignment[] | null | undefined;
   creatorId: unknown;
   teamUserIds?: string[];
+  ownDepartmentId?: string | null;
 }) {
   return args.followsApprovalFlow
     && !isSelfOnlyWorkAssignment(args.assignments, args.creatorId)
-    && !isOwnTeamWorkAssignment(args.assignments, args.creatorId, args.teamUserIds);
+    && !isOwnTeamWorkAssignment(args.assignments, args.creatorId, args.teamUserIds, args.ownDepartmentId);
 }
 
 /** A valid approver: active, not admin/moderator, position level 4 or above. */
@@ -272,10 +279,11 @@ export function workEditNeedsApproval(args: {
   creatorId: unknown;
   editorId: unknown;
   teamUserIds?: string[];
+  ownDepartmentId?: string | null;
   approvalLocked?: boolean;
 }) {
   const teamUserIds = !args.approvalLocked && String(args.creatorId) === String(args.editorId) ? args.teamUserIds : [];
-  if (isOwnTeamWorkAssignment(args.assignments, args.creatorId, teamUserIds)) return false;
+  if (isOwnTeamWorkAssignment(args.assignments, args.creatorId, teamUserIds, args.ownDepartmentId)) return false;
   if (args.editRequiresReapproval) return !isSelfOnlyWorkAssignment(args.assignments, args.editorId);
   return workDocumentNeedsApproval({
     followsApprovalFlow: args.followsApprovalFlow,

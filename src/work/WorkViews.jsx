@@ -723,6 +723,44 @@ function EvidenceFile({ workItemId, userId, fileName }) {
   );
 }
 
+/** Approved completions stay viewable: who, %, note and file bằng chứng (góp ý tập huấn 2026-12-22). */
+function ReviewedCompletions({ items }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  if (!items?.length) return null;
+  const visible = filterByPickerSearch(items, search, (item) => `${item.userName} ${item.documentTitle} ${item.content}`);
+  return (
+    <section className="work-reviewed">
+      <button type="button" className="work-outline-button work-reviewed-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? 'Thu gọn việc đã duyệt hoàn thành' : `Xem lại việc đã duyệt hoàn thành (${items.length})`}
+      </button>
+      {open ? (
+        <>
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên người nộp, công việc…" aria-label="Tìm việc đã duyệt hoàn thành" />
+          {visible.map((item) => (
+            <article className="work-user-card" key={`${item.workItemId}-${item.userId}`}>
+              <div className="work-completion-card-content">
+                <h4>{item.documentTitle}</h4>
+                <p>
+                  <strong>{item.userName}</strong>
+                  {item.qualityPercent != null ? ` · ${item.qualityPercent}%` : ''}
+                  {item.submittedLate ? ' · Nộp trễ' : ''}
+                </p>
+                <small>{item.reviewerName} duyệt{item.reviewedAt ? ` ${formatWorkDateTime(item.reviewedAt)}` : ''}</small>
+                <SubmitterNote note={item.note} />
+                {item.evidenceFileName
+                  ? <EvidenceFile workItemId={item.workItemId} userId={item.userId} fileName={item.evidenceFileName} />
+                  : <small>Người nộp không đính kèm file bằng chứng.</small>}
+              </div>
+            </article>
+          ))}
+          {!visible.length ? <p className="work-muted">Không tìm thấy việc phù hợp.</p> : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function CompletionReviewModal({ item, onClose, onSubmit, saving }) {
   const [qualityPercent, setQualityPercent] = useState('100');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -848,12 +886,13 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
   // An admin edit of an approved/released document goes back to Ban giám hiệu
   // unless the admin is the only assignee (`editRequiresReapproval`).
   const formRequiresApproval = editingDocument
-    ? workEditFormRequiresApproval({ document: editingDocument, assignments, editorId: options?.selfUserId, teamUserIds: options?.ownTeamUserIds })
+    ? workEditFormRequiresApproval({ document: editingDocument, assignments, editorId: options?.selfUserId, teamUserIds: options?.ownTeamUserIds, ownDepartmentId: options?.ownDepartmentId })
     : workFormRequiresApproval({
         followsApprovalFlow: options?.requiresApproval,
         assignments,
         creatorId: options?.selfUserId,
         teamUserIds: options?.ownTeamUserIds,
+        ownDepartmentId: options?.ownDepartmentId,
       });
   // Only admin/mod pick approvers. A non-ops creator editing a document an admin
   // sent back to approval keeps its current approvers (the server falls back to them).
@@ -1205,6 +1244,8 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
             departments={options.departments}
             units={options.units || []}
             users={assignableUsers}
+            ownDepartmentId={options.ownDepartmentId || ''}
+            ownDepartmentSize={options.ownDepartmentSize || 0}
             showDepartments={options.canAssignDepartments ?? options.isOps !== false}
           />
           {showReapprovalWarning ? (
@@ -1272,6 +1313,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
         }}
       />
 
+      {!hideCompletionQueue ? <ReviewedCompletions items={listData?.reviewedCompletions} /> : null}
       {!hideCompletionQueue && pendingCompletionReviews.length ? (
         <section className="work-completion-queue">
           <header>
@@ -1403,7 +1445,7 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                         <section key={assignment._id || assignment.departmentId} data-focus-id={assignment._id || undefined}>
                           <header>
                             <strong>
-                              {assignment.type === 'individual' ? 'Cá nhân' : assignment.departmentName}
+                              {assignment.departmentName || 'Cá nhân'}
                             </strong>
                             <WorkStatus status={workAssignmentDisplayStatus(document, assignment)} />
                           </header>
@@ -1427,6 +1469,12 @@ export function WorkManagement({ allowCreate = true, hideCompletionQueue = false
                               )))}
                             </div>
                           ) : null}
+                          {(assignment.members || []).filter((member) => member.evidenceFileName).map((member) => (
+                            <div key={`file-${member._id}`} className="work-member-evidence">
+                              <small>{member.name}</small>
+                              <EvidenceFile workItemId={assignment._id} userId={member._id} fileName={member.evidenceFileName} />
+                            </div>
+                          ))}
                         </section>
                       ))}
                     </div>
@@ -1688,7 +1736,7 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
         {(document.assignments || []).map((assignment) => (
           <section key={assignment._id || `${assignment.departmentId}-${assignment.content}`}>
             <header>
-              <strong>{assignment.type === 'individual' ? 'Cá nhân' : assignment.departmentName}</strong>
+              <strong>{assignment.departmentName || 'Cá nhân'}</strong>
             </header>
             <p>{assignment.content}</p>
             <small>Hạn {formatWorkDate(assignment.deadline)} · {assignment.taskCount || 0} người</small>
@@ -1845,6 +1893,8 @@ function WorkUserViewBody({ focusTarget = null, reminderFailed = false }) {
           </div>
         </section>
       ) : null}
+
+      <ReviewedCompletions items={data?.reviewedCompletions} />
 
       {approvals.length ? (
         <section className="duty-list-section work-approval-queue" aria-label="Công việc chờ tôi duyệt">

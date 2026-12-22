@@ -14,6 +14,7 @@ import {
   WORK_ASSIGNER_MODE_SUPERVISOR,
 } from "./lib";
 import {
+  canAssignOwnDepartment,
   canAssignWorkDepartment,
   canAssignViaUnit,
   canAssignWorkToUser,
@@ -326,8 +327,8 @@ function storedAssignments(assignments: ValidatedDocumentAssignment[]) {
     type: assignment.type,
     departmentId: assignment.departmentId || undefined,
     unitId: assignment.type === "unit" ? assignment.unitId : undefined,
-    // Unit rows keep the member snapshot (moderator scope, release pushes).
-    userIds: assignment.type === "department" ? undefined : assignment.userIds,
+    // Unit rows (and a Tổ given by its tổ trưởng) keep the member snapshot (moderator scope, release pushes).
+    userIds: assignment.type === "department" && !assignment.userIds.length ? undefined : assignment.userIds,
     content: assignment.content,
     deadline: assignment.deadline,
   }));
@@ -373,6 +374,7 @@ async function insertDocumentWorkItems(
       assignmentType: item.assignmentType,
       assigneeUserIds: item.assignmentType === "individual" ? item.assigneeUserIds : [],
       ...(item.unitId ? { unitId: item.unitId } : {}),
+      ...(item.wholeDepartment ? { wholeDepartment: true } : {}),
       completedUserIds: [],
       completedLateUserIds: [],
       content: item.content,
@@ -475,6 +477,25 @@ function ownTeamOf(actor: { user: any; level: number; positions: any[]; unitLead
   );
 }
 
+/** The Tổ the actor is tổ trưởng of (3★), "" for anyone else. */
+function ownDepartmentOf(actor: { user: any; level: number }) {
+  return canAssignOwnDepartment(actor.level, actor.user.departmentId) ? String(actor.user.departmentId) : "";
+}
+
+/** Everyone a tổ trưởng gives work to when choosing the whole Tổ: its active members below 3★, never the tổ trưởng. */
+function ownDepartmentMemberIds(actor: { user: any; level: number; positions: any[] }, users: any[]) {
+  const department = ownDepartmentOf(actor);
+  if (!department) return [];
+  return users
+    .filter((user: any) =>
+      user.status === "active"
+      && isStaffDirectoryUser(user)
+      && String(user._id) !== String(actor.user._id)
+      && String(user.departmentId || "") === department
+      && activePositionLevel(user, actor.positions) < 3)
+    .map((user: any) => String(user._id));
+}
+
 function usersByIdMap(users: any[]) {
   return new Map<string, any>(users.map((user: any) => [String(user._id), user]));
 }
@@ -541,8 +562,8 @@ function documentSourceFor(
   usersById: Map<string, any>,
 ) {
   const people = [...usersById.values()];
-  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf({ ...actor, unitLeads: [] }, people))) return "department";
-  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf(actor, people))) return "unit";
+  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf({ ...actor, unitLeads: [] }, people), ownDepartmentOf(actor))) return "department";
+  if (isOwnTeamWorkAssignment(assignments, actor.user._id, ownTeamOf(actor, people), ownDepartmentOf(actor))) return "unit";
   let viaUnit = false;
   if (!actor.isOps && (actor.unitLeads || []).length) {
     for (const assignment of assignments) {
@@ -625,7 +646,10 @@ async function assertWorkAssignmentsForActor(
       // Phòng ban is a văn thư (admin/mod) quick pick.
       if (assignment.type === "unit") throw new Error("WORK_UNIT_FORBIDDEN");
       if (assignment.type !== "individual") {
-        if (!canAssignWorkDepartment(actor.user.role, actor.level)) {
+        if (
+          !canAssignWorkDepartment(actor.user.role, actor.level)
+          && !canAssignOwnDepartment(actor.level, actor.user.departmentId, assignment.departmentId)
+        ) {
           throw new Error("WORK_DEPARTMENT_FORBIDDEN");
         }
         continue;
@@ -636,6 +660,17 @@ async function assertWorkAssignmentsForActor(
           throw new Error("WORK_ASSIGNEE_NOT_SUBORDINATE");
         }
       }
+    }
+  }
+  // A tổ trưởng's own Tổ becomes its members at save time (like a Phòng ban), so neither the tổ trưởng nor
+  // anyone at or above their level receives it. An admin/mod only when the work skips BGH approval; otherwise
+  // the row stays the ordinary Tổ assignment.
+  const ownDepartment = ownDepartmentOf(actor);
+  if (ownDepartment && (!actor.isOps || isOwnTeamWorkAssignment(assignments, actor.user._id, [...team], ownDepartment))) {
+    const row = assignments.find((item) => item.type === "department" && item.departmentId === ownDepartment);
+    if (row) {
+      row.userIds = ownDepartmentMemberIds(actor, await ctx.db.query("users").collect());
+      if (!row.userIds.length) throw new Error("WORK_DEPARTMENT_EMPTY");
     }
   }
   return { assignments, approverUserIds };
@@ -915,6 +950,7 @@ async function workUnitOptions(ctx: any, units: any[], activeUsers: any[], depar
 /** Label of what a work item targets: its Tổ chuyên môn, its Phòng ban, or "Cá nhân". */
 function workItemTargetName(item: any, catalogData: any) {
   if (assignmentTypeOf(item) === "individual") {
+    if (item.wholeDepartment) return String((catalogData.departmentMap.get(String(item.departmentId)) as any)?.name || "") || "Tổ chuyên môn";
     if (!item.unitId) return "Cá nhân";
     return String((catalogData.unitMap.get(String(item.unitId)) as any)?.name || "") || "Phòng ban";
   }
@@ -1152,6 +1188,52 @@ function userItemStatus(item: any, userId: string, today = todayInVietnam()) {
   }
   if (item.deadline < today) return "overdue";
   return "pending_task";
+}
+
+function evidenceNameOf(row: CompletionRow | null) {
+  return row?.driveFileId ? row.fileName || "bang-chung" : "";
+}
+
+const REVIEWED_COMPLETIONS_MAX = 100;
+
+/** Completions already approved that the actor may review, newest first: note and file bằng chứng stay viewable. */
+function reviewedCompletionsFor(
+  items: any[],
+  documentsById: Map<string, any>,
+  catalogData: any,
+  reviewersOf: (document: any, item: any, userId: string) => Set<string>,
+  actorId: string,
+) {
+  const rows: Array<{ item: any; document: any; row: CompletionRow }> = [];
+  for (const item of items) {
+    const document = documentsById.get(String(item.documentId));
+    if (!document || !isWorkReleased(document)) continue;
+    for (const row of completionsOf(item)) {
+      if (row.status === "approved" && String(row.userId) !== actorId && reviewersOf(document, item, row.userId).has(actorId)) {
+        rows.push({ item, document, row });
+      }
+    }
+  }
+  const nameOf = (id: string | undefined) => {
+    const person = catalogData.users.find((user: any) => String(user._id) === String(id || ""));
+    return person?.name || person?.email || "—";
+  };
+  return rows
+    .sort((a, b) => (b.row.reviewedAt || b.row.submittedAt) - (a.row.reviewedAt || a.row.submittedAt))
+    .slice(0, REVIEWED_COMPLETIONS_MAX)
+    .map(({ item, document, row }) => ({
+      workItemId: item._id,
+      userId: row.userId,
+      userName: nameOf(row.userId),
+      reviewerName: nameOf(row.reviewedBy),
+      reviewedAt: row.reviewedAt || null,
+      qualityPercent: row.qualityPercent ?? null,
+      submittedLate: row.submittedLate,
+      documentTitle: workListTitle(document),
+      content: item.content,
+      note: row.note || "",
+      evidenceFileName: evidenceNameOf(row),
+    }));
 }
 
 function completionView(item: any, userId: string, catalogData: any) {
@@ -1473,7 +1555,9 @@ export const formOptions = query({
     const editOnlyUser = (user: any) => isAdminActor
       && !ownTeam.has(String(user._id))
       && !opsCanAssignWorkToUser(opsActor, opsTarget(user));
-    const canAssignDepartments = canAssignWorkDepartment(actor.user.role, actor.level);
+    const ownDepartmentId = ownDepartmentOf(actor);
+    const ownDepartmentOnly = !canAssignWorkDepartment(actor.user.role, actor.level);
+    const canAssignDepartments = !ownDepartmentOnly || Boolean(ownDepartmentId);
     const personOption = (user: any) => ({
       _id: user._id,
       name: user.name || user.email || "Chưa đặt tên",
@@ -1503,6 +1587,9 @@ export const formOptions = query({
       requiresApproval: actor.isOps,
       /** Admin/mod who is tổ trưởng / Trưởng phòng: work given only to these people is released without approval. */
       ownTeamUserIds,
+      /** The Tổ the actor leads: they may choose it whole; `ownDepartmentSize` people get the work. */
+      ownDepartmentId,
+      ownDepartmentSize: ownDepartmentMemberIds(actor, activeUsers).length,
       selfUserId: actor.user._id,
       canAssignDepartments,
       departmentScope: actor.departmentScope,
@@ -1511,6 +1598,7 @@ export const formOptions = query({
       departments: canAssignDepartments
         ? departments
             .filter((department: any) => department.active)
+            .filter((department: any) => !ownDepartmentOnly || String(department._id) === ownDepartmentId)
             .filter((department: any) =>
               !actor.isOps
               || !actor.departmentScope
@@ -1588,6 +1676,7 @@ export const createDocument = mutation({
       assignments: args.assignments,
       creatorId: actor.user._id,
       teamUserIds: ownTeamOf(actor, allUsers),
+      ownDepartmentId: ownDepartmentOf(actor),
     });
     const { assignments, approverUserIds } = await assertWorkAssignmentsForActor(
       ctx,
@@ -1763,6 +1852,7 @@ export const updateDocument = mutation({
       creatorId: document.createdBy,
       editorId: actor.user._id,
       teamUserIds: ownTeamOf(actor, allUsers),
+      ownDepartmentId: ownDepartmentOf(actor),
       approvalLocked: isWorkApprovalLocked(document),
     });
     const { assignments, approverUserIds } = await assertWorkAssignmentsForActor(
@@ -2014,6 +2104,7 @@ export const listAdmin = query({
         departmentScope: actor.departmentScope,
       }),
     );
+    const reviewersOf = await completionReviewers(ctx, catalogData);
     const views = await Promise.all(
       visibleDocuments.map(async (document: any) => {
         const items = activeWorkItems.filter(
@@ -2030,6 +2121,7 @@ export const listAdmin = query({
                 .filter(Boolean)
             : departmentRosterMembers(item, document, catalogData, excludedIndividuals);
           const approvedIds = approvedUserIds(item);
+          const actorId = String(actor.user._id);
           return {
             _id: item._id,
             type,
@@ -2049,6 +2141,11 @@ export const listAdmin = query({
               ...personView(member, catalogData, userItemStatus(item, String(member._id))),
               qualityPercent: completionForUser(item, String(member._id))?.qualityPercent ?? null,
               rejectionReason: completionForUser(item, String(member._id))?.rejectionReason || "",
+              // Only for whoever may open it (authorizeEvidenceDownload re-checks).
+              evidenceFileName:
+                String(member._id) === actorId || reviewersOf(document, item, String(member._id)).has(actorId)
+                  ? evidenceNameOf(completionForUser(item, String(member._id)))
+                  : "",
             })),
           };
         });
@@ -2079,7 +2176,6 @@ export const listAdmin = query({
         };
       }),
     );
-    const reviewersOf = await completionReviewers(ctx, catalogData);
     const pendingCompletionReviews = [];
     for (const item of activeWorkItems) {
       const document = activeDocuments.find(
@@ -2117,6 +2213,9 @@ export const listAdmin = query({
       isOps: actor.isOps,
       documents: views.sort((a, b) => b.createdAt - a.createdAt),
       documentTypes: await listActiveDocumentTypes(ctx),
+      reviewedCompletions: reviewedCompletionsFor(
+        activeWorkItems, new Map(activeDocuments.map((row: any) => [String(row._id), row])), catalogData, reviewersOf, String(actor.user._id),
+      ),
       pendingCompletionReviews: pendingCompletionReviews.sort(
         (a, b) => a.deadline.localeCompare(b.deadline) || a.submittedAt - b.submittedAt,
       ),
@@ -2869,6 +2968,7 @@ export const listMine = query({
         personalTasks: [],
         myTasks: myWorkItems.sort((a, b) => a.deadline.localeCompare(b.deadline)),
         documentTypes: await listActiveDocumentTypes(ctx),
+        reviewedCompletions: reviewedCompletionsFor(activeWorkItems, docsById, catalogData, reviewersOf, String(access.user._id)),
         pendingCompletionReviews: pendingCompletionReviews.sort(
           (a, b) => a.deadline.localeCompare(b.deadline) || a.submittedAt - b.submittedAt,
         ),

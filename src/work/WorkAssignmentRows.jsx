@@ -106,6 +106,8 @@ export default function WorkAssignmentRows({
   units = [],
   users = [],
   showDepartments = true,
+  ownDepartmentId = '',
+  ownDepartmentSize = 0,
 }) {
   const selectedDepartmentIds = new Set(
     assignments
@@ -137,7 +139,11 @@ export default function WorkAssignmentRows({
         </div>
         <div className="work-assignment-actions">
           {showDepartments ? (
-            <button type="button" className="work-outline-button" onClick={() => onChange([...assignments, emptyWorkAssignment('department')])}>
+            <button type="button" className="work-outline-button" onClick={() => onChange([...assignments, {
+              ...emptyWorkAssignment('department'),
+              // A tổ trưởng has one Tổ to choose: pick it at once.
+              ...(departments.length === 1 && !selectedDepartmentIds.size ? { departmentId: String(departments[0]._id) } : {}),
+            }])}>
               ＋ Tổ chuyên môn
             </button>
           ) : null}
@@ -209,7 +215,9 @@ export default function WorkAssignmentRows({
                     >
                       <option value="">Chọn tổ chuyên môn</option>
                       {departmentOptions.map((department) => (
-                        <option key={department._id} value={department._id}>{department.name}</option>
+                        <option key={department._id} value={department._id}>
+                          {department.name}{String(department._id) === String(ownDepartmentId) ? ` (cả tổ, ${ownDepartmentSize} người)` : ''}
+                        </option>
                       ))}
                     </select>
                   </label>

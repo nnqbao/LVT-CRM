@@ -19,6 +19,14 @@ html.mobile-nav-open .lvt-bot { display: none; }
   #root textarea,
   #root [contenteditable="true"] { font-size: 16px; }
 
+  /* Fields never grow past their card, whatever the Cỡ chữ. */
+  #root input, #root select, #root textarea { max-width: 100%; }
+  .boarding-period-picker label { min-width: 0; }
+  .boarding-period-picker select { width: 100%; min-width: 0; }
+  .pr-date-filter { display: grid; grid-template-columns: 1fr; }
+  .pr-date-filter label { display: grid; min-width: 0; }
+  .pr-date-filter input[type="date"] { width: 100%; }
+
   /* Closed off-canvas menu must not cast its shadow on the page edge. */
   .shell-sidebar:not(.is-open) { box-shadow: none; }
 
@@ -28,7 +36,8 @@ html.mobile-nav-open .lvt-bot { display: none; }
   .shell-header .mobile-menu { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 24px; }
   .shell-title { flex: 1; min-width: 0; }
   .shell-title-row { gap: 8px; min-width: 0; }
-  .shell-header h1 { min-width: 0; font-size: 18px; line-height: 1.2; }
+  /* The page name keeps its size with a larger Cỡ chữ: there is no room beside the header buttons. */
+  .shell-header h1 { min-width: 0; font-size: calc(18px * var(--lvt-text-fixed, 1)); line-height: 1.2; }
   .header-user { flex: none; gap: 8px; }
 
   /* Room under the last card so Clicky never hides the final button. */

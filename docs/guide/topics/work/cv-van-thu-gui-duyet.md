@@ -32,7 +32,7 @@ Danh sách **Người duyệt** gồm những người đang hoạt động có 
 :::
 
 ::: tip Văn thư, Administrator đồng thời là Tổ trưởng hoặc Trưởng phòng ban
-Khi mọi người nhận đều là **tổ viên của tổ mình** hoặc **thành viên phòng ban mình làm Trưởng phòng** (thêm bằng dòng **Cá nhân**), mục **Người duyệt** ẩn đi và công việc được giao ngay. Trưởng phòng giao được cả cho tài khoản Văn thư/Administrator khác tổ trong phòng mình và duyệt kết quả họ nộp. Có thêm người khác, hoặc giao cho **cả tổ chuyên môn**, **cả phòng ban** thì vẫn gửi Ban Giám hiệu duyệt.
+Khi mọi người nhận đều là **tổ viên của tổ mình** hoặc **thành viên phòng ban mình làm Trưởng phòng** (dòng **Cá nhân**, hoặc **cả tổ mình** nếu là Tổ trưởng), mục **Người duyệt** ẩn đi và công việc được giao ngay. Trưởng phòng giao được cả cho tài khoản Văn thư/Administrator khác tổ trong phòng mình và duyệt kết quả họ nộp. Có thêm người khác, hoặc giao cho **tổ khác**, **cả phòng ban** thì vẫn gửi Ban Giám hiệu duyệt.
 :::
 
 ::: note Ai có trong danh sách người nhận

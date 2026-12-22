@@ -696,6 +696,8 @@ export default defineSchema({
     assigneeUserIds: v.optional(v.array(v.string())),
     /** Set on the individual-type item that carries a Phòng ban assignment (display label). */
     unitId: v.optional(v.string()),
+    /** Individual-type item for a whole Tổ given by its tổ trưởng (display label). */
+    wholeDepartment: v.optional(v.boolean()),
     /** Legacy approved markers; prefer `completions` going forward. */
     completedUserIds: v.optional(v.array(v.string())),
     completedLateUserIds: v.optional(v.array(v.string())),

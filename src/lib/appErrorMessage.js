@@ -203,6 +203,7 @@ export function messageFor(error) {
     WORK_DEPARTMENTS_REQUIRED: 'Vui lòng thêm ít nhất một tổ chuyên môn nhận việc.',
     WORK_DEPARTMENT_DUPLICATE: 'Mỗi tổ chuyên môn chỉ được nhận một đầu việc trong cùng công văn.',
     WORK_UNIT_DUPLICATE: 'Mỗi phòng ban chỉ được nhận một đầu việc trong cùng công việc.',
+    WORK_DEPARTMENT_EMPTY: 'Tổ của bạn chưa có tổ viên nào để nhận việc.',
     WORK_UNIT_EMPTY: 'Phòng ban được chọn chưa có thành viên nào để nhận việc.',
     WORK_UNIT_FORBIDDEN: 'Chỉ Văn thư được giao việc theo phòng ban.',
     WORK_APPROVERS_REQUIRED: 'Vui lòng chọn ít nhất một người duyệt.',

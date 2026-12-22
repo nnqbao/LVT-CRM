@@ -699,3 +699,40 @@ test('admin / văn thư là tổ trưởng giao việc cho tổ viên của mìn
   assert.equal(form({ ...own, approvalLocked: true }, [to('gv')]), true);
   assert.equal(form({ ...own, createdBy: 'other' }, [to('gv')]), true);
 });
+
+test('tổ trưởng giao cả tổ của mình; người trong tổ dưới 3★ nhận, tổ trưởng không tự nhận', async () => {
+  const { canAssignOwnDepartment, workAssignmentPushUserIds } = await import('../convex/assignmentPolicy.ts');
+  const { planWorkItems } = await import('../convex/workAssignmentPlan.ts');
+  const { isOwnTeamWorkAssignment } = await import('../convex/workDocumentPolicy.ts');
+  const client = await import('../src/work/workDisplay.js');
+  assert.equal(canAssignOwnDepartment(3, 'toan', 'toan'), true);
+  assert.equal(canAssignOwnDepartment(3, 'toan', 'van'), false, 'never another Tổ');
+  assert.equal(canAssignOwnDepartment(2, 'toan', 'toan'), false, 'tổ phó picks people');
+  assert.equal(canAssignOwnDepartment(3, '', ''), false);
+
+  const row = { type: 'department', departmentId: 'toan', userIds: ['gv1', 'gv2'], content: 'x', deadline: '2026-12-31' };
+  const plan = (rows) => planWorkItems(rows, { departmentRosterIds: () => ['lead', 'gv1', 'gv2', 'bgh'], departmentOfUser: () => 'toan' });
+  assert.deepEqual(plan([row]), [{
+    assignmentType: 'individual', departmentId: 'toan', wholeDepartment: true, assigneeUserIds: ['gv1', 'gv2'], content: 'x', deadline: '2026-12-31',
+  }]);
+  assert.equal(plan([{ ...row, userIds: [] }])[0].assignmentType, 'department', 'văn thư / BGH keep the live roster');
+  const both = plan([row, { type: 'individual', departmentId: 'toan', userIds: ['gv1'], content: 'riêng', deadline: '2026-12-31' }]);
+  assert.deepEqual(both.find((item) => item.wholeDepartment).assigneeUserIds, ['gv2']);
+  const users = [{ _id: 'lead', departmentId: 'toan' }, { _id: 'gv1', departmentId: 'toan' }, { _id: 'gv2', departmentId: 'toan' }];
+  assert.deepEqual(workAssignmentPushUserIds({ assignments: [row], users }), ['gv1', 'gv2']);
+
+  // An admin / văn thư who is tổ trưởng: their own whole Tổ skips approval, any other Tổ does not.
+  for (const same of [isOwnTeamWorkAssignment, client.isOwnTeamWorkAssignment]) {
+    assert.equal(same([row], 'lead', ['gv1', 'gv2'], 'toan'), true);
+    assert.equal(same([{ ...row, departmentId: 'van' }], 'lead', ['gv1', 'gv2'], 'toan'), false);
+    assert.equal(same([row], 'lead', ['gv1', 'gv2'], ''), false);
+  }
+});
+
+test('việc đã duyệt hoàn thành vẫn xem lại được file bằng chứng', () => {
+  const work = readFileSync(new URL('../convex/work.ts', import.meta.url), 'utf8');
+  const views = readFileSync(new URL('../src/work/WorkViews.jsx', import.meta.url), 'utf8');
+  assert.match(work, /row\.status === "approved" && String\(row\.userId\) !== actorId && reviewersOf\(document, item, row\.userId\)\.has\(actorId\)/);
+  assert.equal(work.match(/reviewedCompletions: reviewedCompletionsFor\(/g).length, 2);
+  assert.equal(views.match(/<ReviewedCompletions items=/g).length, 2);
+});

@@ -6,6 +6,7 @@ import { anyApi } from 'convex/server';
 import '@fontsource-variable/montserrat';
 import '@fontsource-variable/montserrat/wght-italic.css';
 import './styles.css';
+import { installTextSize } from './lib/textSize.js';
 import WorkReportsView from './reports/WorkReportsView';
 import DutyReportsView from './reports/DutyReportsView';
 import SharedDutyScheduleView from './duties/SharedDutyScheduleView';
@@ -3078,5 +3079,6 @@ function LoadingView({ label }) {
   );
 }
 
+installTextSize();
 installAppBridge();
 createRoot(document.getElementById('root')).render(<Root />);

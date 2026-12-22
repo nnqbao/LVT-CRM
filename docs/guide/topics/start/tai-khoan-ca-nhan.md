@@ -3,7 +3,7 @@ id: tai-khoan-ca-nhan
 title: Menu tài khoản và hồ sơ cá nhân
 menu: Ảnh đại diện (góc trên phải)
 roles: Mọi người
-keywords: ho so, avatar, anh dai dien, dang xuat, huong dan
+keywords: ho so, avatar, anh dai dien, dang xuat, huong dan, co chu, chu to, chu lon, phong chu, tang font, chu nho
 ---
 Mở hồ sơ, đổi ảnh đại diện, đổi mật khẩu, thiết lập passkey, xem thiết bị, mở hướng dẫn và đăng xuất.
 
@@ -12,7 +12,8 @@ Mở hồ sơ, đổi ảnh đại diện, đổi mật khẩu, thiết lập pa
 3. **Đổi mật khẩu** [[2]] — xem [Đổi mật khẩu](#doi-mat-khau).
 4. **Sinh trắc học** (chỉ hiện trong app điện thoại) — bật đăng nhập bằng vân tay, Face ID, xem [Đăng nhập nhanh bằng passkey, vân tay, Face ID](#dang-nhap-nhanh-app).
 5. **Quản lý thiết bị đăng nhập** [[3]] — xem [Thiết bị đã đăng nhập](#thiet-bi-dang-nhap).
-6. **Đăng xuất** [[4]] khi dùng xong, nhất là trên máy tính dùng chung.
+6. **Cỡ chữ** — chọn **Vừa**, **Lớn** hoặc **Rất lớn** cho dễ đọc. Lựa chọn được nhớ trên máy đang dùng. Chữ trong hệ thống không đổi theo cỡ chữ cài trong điện thoại, nên màn hình không bị che.
+7. **Đăng xuất** [[4]] khi dùng xong, nhất là trên máy tính dùng chung.
 
 ![Menu tài khoản: 1 Hồ sơ, 2 Đổi mật khẩu, 3 Thiết bị đăng nhập, 4 Đăng xuất](menu-tai-khoan)
 

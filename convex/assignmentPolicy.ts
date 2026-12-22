@@ -52,6 +52,12 @@ export function canAssignWorkDepartment(role: string, level: number) {
   return isValidLevel(level) && level >= WORK_BGH_MIN_LEVEL;
 }
 
+/** Tổ trưởng (3★) may also give work to their whole Tổ (góp ý tập huấn 2026-12-22); everyone in it below 3★ gets it. */
+export function canAssignOwnDepartment(level: number, ownDepartmentId: string | null | undefined, departmentId?: string | null) {
+  const own = String(ownDepartmentId || "").trim();
+  return level === 3 && Boolean(own) && (departmentId === undefined || String(departmentId || "").trim() === own);
+}
+
 /**
  * Individual work assignment target rule for non-ops creators:
  * - strictly lower position level than the creator (never self, never a peer);
@@ -436,8 +442,8 @@ export function workAssignmentPushUserIds(args: {
 }): string[] {
   const recipients = new Set<string>();
   for (const assignment of args.assignments) {
-    // Phòng ban rows carry their member snapshot like individual rows.
-    if (assignment.type === "individual" || assignment.type === "unit") {
+    // Phòng ban rows (and a Tổ given by its tổ trưởng) carry their member snapshot like individual rows.
+    if (assignment.type === "individual" || assignment.type === "unit" || assignment.userIds?.length) {
       for (const id of assignment.userIds || []) {
         if (id) recipients.add(String(id));
       }

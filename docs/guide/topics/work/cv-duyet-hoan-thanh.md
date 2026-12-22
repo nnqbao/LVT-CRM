@@ -3,7 +3,7 @@ id: cv-duyet-hoan-thanh
 title: Duyệt kết quả hoàn thành
 menu: Công việc
 roles: Ban Giám hiệu, Tổ trưởng, Trưởng phòng, người tạo công việc
-keywords: duyet hoan thanh, cham diem, muc do, phan tram, tra ve, chua duyet
+keywords: duyet hoan thanh, cham diem, muc do, phan tram, tra ve, chua duyet, xem lai file, file bang chung, da duyet
 ---
 Người có quyền duyệt xác nhận bài nộp đạt yêu cầu, chấm mức độ hoàn thành hoặc trả về cho làm lại.
 
@@ -19,6 +19,9 @@ Người có quyền duyệt xác nhận bài nộp đạt yêu cầu, chấm m�
 5. Bấm nút xác nhận [[4]] (**Duyệt hoàn thành** hoặc **Trả về user**).
 
 ![Hộp Duyệt hoàn thành: 1 Duyệt, 2 mức độ %, 3 Chưa duyệt, 4 nút xác nhận](cv-duyet-modal)
+
+#### Xem lại việc đã duyệt
+Bấm **Xem lại việc đã duyệt hoàn thành** trong trang **Công việc**: có người nộp, mức độ %, người duyệt, lời nhắn và **File bằng chứng** của 100 bài gần nhất. Việc do mình tạo cũng xem được file trong **Việc tôi tạo**, bấm **›** trên thẻ.
 
 ::: note Ai duyệt bài nộp?
 - Việc do **Văn thư, Administrator** giao: Ban Giám hiệu đã duyệt việc đó, **tổ trưởng** của người nộp, hoặc **trưởng phòng ban** nếu việc giao cho phòng ban. Một người duyệt là đủ. Văn thư, Administrator không duyệt.

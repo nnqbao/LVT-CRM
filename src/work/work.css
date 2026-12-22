@@ -2475,3 +2475,13 @@ fieldset.work-approver-block > legend b {
 .work-source-group + .work-source-group { margin-top: 14px; }
 .work-source-heading { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--lvt-navy); font-size: 16px; }
 .work-source-heading span { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--lvt-surface-muted); color: var(--lvt-ink-soft); font-size: 12px; text-align: center; }
+
+/* Việc đã duyệt hoàn thành: still viewable with note and file bằng chứng. */
+.work-reviewed { display: grid; gap: 10px; margin: 16px 0; }
+.work-reviewed-toggle { width: 100%; min-height: 44px; }
+.work-reviewed input[type="search"] { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; font: inherit; }
+.work-reviewed .work-user-card { margin: 0; padding: 14px 16px; }
+.work-reviewed .work-completion-card-content { display: grid; gap: 6px; }
+.work-reviewed h4, .work-reviewed p { margin: 0; }
+.work-reviewed small { color: var(--lvt-muted); }
+.work-member-evidence { display: grid; gap: 4px; margin-top: 8px; }
