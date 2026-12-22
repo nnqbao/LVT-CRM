@@ -115,3 +115,12 @@ test('chat hub dialogs define work color tokens so primary buttons are not blank
   assert.match(css, /\.chat-dialog \.work-primary-button\s*\{[^}]*color:\s*#fff;[^}]*background:\s*var\(--lvt-navy/);
   assert.match(css, /\.chat-dialog \.work-primary-button:disabled\s*\{[^}]*color:\s*#fff;[^}]*background:\s*#[0-9a-f]{6}/);
 });
+
+test('nhóm chat: admin chỉ thấy nhóm mình tham gia, chỉ email Super Admin xem được mọi nhóm', async () => {
+  const { readFileSync: readSource } = await import('node:fs');
+  const access = readSource(new URL('../convex/chatGroupAccess.ts', import.meta.url), 'utf8');
+  const hub = readSource(new URL('../convex/chatHub.ts', import.meta.url), 'utf8');
+  assert.match(access, /return isAiSuperAdmin\(user, process\.env\.LVT_AI_SUPER_ADMINS\);/);
+  assert.doesNotMatch(access + hub, /role === "admin"|isChatAdmin|isOperationalManagerRole/);
+  assert.equal(hub.match(/isChatSuperAdmin\(user\)/g).length, 4, 'list, list flag, groupState, dissolve');
+});

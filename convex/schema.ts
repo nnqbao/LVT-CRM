@@ -868,7 +868,7 @@ export default defineSchema({
     unreadTotal: v.number(),
     updatedAt: v.number(),
   }).index("by_user", ["userId"]),
-  /** User-created group chats. Admin may view/dissolve any active group. */
+  /** User-created group chats. Only members and the Super Admin emails read a group (chatGroupAccess.ts). */
   chatGroups: defineTable({
     name: v.string(),
     ownerUserId: v.string(),

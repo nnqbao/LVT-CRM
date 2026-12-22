@@ -196,7 +196,7 @@ Additional rules:
 
 ## Trao đổi hub (web)
 
-- **Trao đổi** (`/trao-doi`) and **Thông báo** open from the header icons (not the left sidebar: `SIDEBAR_HIDDEN_MENUS`); Trao đổi is visible to every active signed-in user. Work/duty threads still use the existing access rules; groups are membership-based. Admin (`role === admin`) may view and dissolve any group.
+- **Trao đổi** (`/trao-doi`) and **Thông báo** open from the header icons (not the left sidebar: `SIDEBAR_HIDDEN_MENUS`); Trao đổi is visible to every active signed-in user. Work/duty threads still use the existing access rules; groups are membership-based. Only the Super Admin emails (`isChatSuperAdmin`, env `LVT_AI_SUPER_ADMINS`, owner 2026-12-22) may view and dissolve groups they are not in; an ordinary admin sees just their own groups.
 - Do not scan `workMessages` / `dutyMessages` to build the conversation list. Maintain `chatThreads` + per-user `chatInbox` (index `by_user_active_activity`) and `chatCounters` on send, recall, and group membership changes. Message history stays paginated on the existing per-entity indexes.
 - Popup Trao đổi on Công tác/Công việc and the hub read the same message tables. Bell items `work_chat` / `duty_chat` / `group_chat` open the hub thread. `chatHubSync` is a one-time backfill cursor for threads that existed before the hub; new messages update the inbox directly.
 - Group owner adds/removes/renames/dissolves. Members may leave (owner leave transfers to the earliest remaining member, or dissolves if nobody remains). Recall window stays 15 minutes.

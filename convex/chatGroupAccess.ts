@@ -1,4 +1,5 @@
 import type { Id } from "./_generated/dataModel";
+import { isAiSuperAdmin } from "./aiPolicy";
 import { currentUserOrThrow } from "./lib";
 
 export async function requireChatUser(ctx: any) {
@@ -8,8 +9,12 @@ export async function requireChatUser(ctx: any) {
   return user;
 }
 
-export function isChatAdmin(user: { role?: string }) {
-  return user.role === "admin";
+/**
+ * Reads and dissolves groups they are not in: the Super Admin emails only (owner 2026-12-22, server env
+ * LVT_AI_SUPER_ADMINS). Every other account, Administrator included, sees just the groups they belong to.
+ */
+export function isChatSuperAdmin(user: { email?: string; status?: string }) {
+  return isAiSuperAdmin(user, process.env.LVT_AI_SUPER_ADMINS);
 }
 
 export async function loadChatGroup(ctx: any, groupId: string) {
@@ -41,7 +46,7 @@ export async function requireGroupReader(ctx: any, groupId: string) {
   if (!group?.active) throw new Error("GROUP_CHAT_FORBIDDEN");
   const member = await membershipRow(ctx, groupId, String(user._id));
   const viewerIsMember = Boolean(member?.active);
-  const viewerIsAdmin = isChatAdmin(user);
+  const viewerIsAdmin = isChatSuperAdmin(user);
   if (!viewerIsMember && !viewerIsAdmin) throw new Error("GROUP_CHAT_FORBIDDEN");
   return { user, group, member, viewerIsMember, viewerIsAdmin };
 }

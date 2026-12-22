@@ -26,5 +26,5 @@ Mở nhóm, bấm nút **… thành viên** trên đầu cuộc trò chuyện:
 ![Thành viên nhóm: 1 đổi tên, 2 danh sách thành viên, 3 thêm thành viên](td-thanh-vien)
 
 ::: note
-Nếu chủ nhóm rời nhóm, quyền chủ nhóm chuyển cho thành viên tham gia sớm nhất; nhóm không còn ai sẽ tự giải tán. Quản trị viên có thể xem và giải tán mọi nhóm.
+Nếu chủ nhóm rời nhóm, quyền chủ nhóm chuyển cho thành viên tham gia sớm nhất; nhóm không còn ai sẽ tự giải tán. Chỉ thành viên thấy nội dung nhóm; Administrator và Văn thư không tham gia thì không xem được. Riêng Super Admin của hệ thống có thể xem và giải tán mọi nhóm.
 :::
