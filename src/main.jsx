@@ -2208,6 +2208,8 @@ function UnitLeaders({ unit, members, pending, onSave }) {
   const deputies = (unit.deputyUserIds || []).map(String);
   if (!members.length) return <p className="muted unit-leaders-empty">Thêm thành viên trước để chọn trưởng / phó phòng.</p>;
   const sorted = [...members].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
+  const chosen = sorted.filter((u) => deputies.includes(String(u._id)));
+  const available = sorted.filter((u) => String(u._id) !== head && !deputies.includes(String(u._id)));
   return (
     <div className="unit-leaders">
       <label>
@@ -2217,26 +2219,32 @@ function UnitLeaders({ unit, members, pending, onSave }) {
           {sorted.map((u) => <option key={u._id} value={String(u._id)}>{u.name || u.email}</option>)}
         </select>
       </label>
-      <fieldset>
-        <legend>Phó phòng</legend>
-        <div className="unit-deputy-list">
-          {sorted.filter((u) => String(u._id) !== head).map((u) => {
-            const id = String(u._id);
-            const on = deputies.includes(id);
-            return (
-              <label key={id} className={on ? 'is-on' : undefined}>
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={Boolean(pending)}
-                  onChange={() => onSave(head, on ? deputies.filter((x) => x !== id) : [...deputies, id])}
-                />
-                {u.name || u.email}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      {/* A picker, not one checkbox per member: a Phòng ban can have a hundred people. */}
+      <label>
+        Phó phòng
+        <select value="" disabled={Boolean(pending) || !available.length} onChange={(e) => e.target.value && onSave(head, [...deputies, e.target.value])}>
+          <option value="">{chosen.length ? 'Thêm phó phòng…' : 'Chưa chọn'}</option>
+          {available.map((u) => <option key={u._id} value={String(u._id)}>{u.name || u.email}</option>)}
+        </select>
+      </label>
+      {chosen.length ? (
+        <ul className="unit-deputy-list">
+          {chosen.map((u) => (
+            <li key={u._id}>
+              <span>{u.name || u.email}</span>
+              <button
+                type="button"
+                disabled={Boolean(pending)}
+                onClick={() => onSave(head, deputies.filter((id) => id !== String(u._id)))}
+                aria-label={`Bỏ phó phòng ${u.name || u.email}`}
+                title="Bỏ phó phòng"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
