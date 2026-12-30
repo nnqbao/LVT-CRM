@@ -485,50 +485,63 @@ export const pushNewPublic = internalMutation({
   },
 });
 
-/** Web bell: entries made Công khai or shared with the person in the last 14 days (own query, like feedback:bell). */
+/**
+ * Entries made Công khai or shared with the person in the last 14 days. `summary` is the trích yếu: only for the
+ * web bell, never for notifications:feed, whose text the Android app shows on the lock screen.
+ */
+export async function newDocumentItems(ctx: DbCtx, user: any) {
+  if (!canReadRecords(user)) return [];
+  const userId = String(user._id);
+  const since = Date.now() - BELL_DAYS * 24 * 3600 * 1000;
+  const found = new Map<string, { row: any; at: number; shared: boolean }>();
+  for (const row of await ctx.db
+    .query("registerEntries")
+    .withIndex("by_public_at", (q) => q.eq("isPublic", true).eq("active", true).gte("publicAt", since))
+    .order("desc")
+    .take(BELL_MAX)) {
+    if (String(row.publicBy || "") !== userId) found.set(String(row._id), { row, at: Number(row.publicAt), shared: false });
+  }
+  for (const share of await sharesFor(ctx, user)) {
+    if (share.createdAt < since || share.createdBy === userId || found.has(share.entryId)) continue;
+    const id = ctx.db.normalizeId("registerEntries", share.entryId);
+    const row = id ? await ctx.db.get(id) : null;
+    if (row?.active) found.set(share.entryId, { row, at: share.createdAt, shared: true });
+  }
+  return [...found.values()]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, BELL_MAX)
+    .map(({ row, at, shared }) => ({
+      summary: String(row.summary || ""),
+      item: {
+        key: `document:new:${String(row._id)}`,
+        kind: "document" as const,
+        sourceType: shared ? ("document_shared" as const) : ("document_public" as const),
+        sourceId: String(row._id),
+        menu: shared ? "register" : "records",
+        title: `${shared ? "Văn bản chia sẻ với bạn" : "Văn bản mới"}: ${documentName(row)}`,
+        description: "Mở để xem.",
+        dueAt: at,
+        availableAt: at,
+        milestoneHours: 0,
+        milestoneLabel: shared ? "Văn bản được chia sẻ" : "Văn bản mới",
+      },
+    }));
+}
+
+/** Web bell: the same items with their trích yếu. They are in notifications:feed too (phones ring from there). */
 export const bell = query({
   args: {},
   handler: async (ctx) => {
     const actor = await actorOf(ctx);
-    if (!canReadRecords(actor)) return { items: [], unreadCount: 0 };
-    const since = Date.now() - BELL_DAYS * 24 * 3600 * 1000;
-    const found = new Map<string, { row: any; at: number; shared: boolean }>();
-    for (const row of await ctx.db
-      .query("registerEntries")
-      .withIndex("by_public_at", (q) => q.eq("isPublic", true).eq("active", true).gte("publicAt", since))
-      .order("desc")
-      .take(BELL_MAX)) {
-      if (String(row.publicBy || "") !== actor!.userId) found.set(String(row._id), { row, at: Number(row.publicAt), shared: false });
-    }
-    for (const share of await sharesFor(ctx, actor!.user)) {
-      if (share.createdAt < since || share.createdBy === actor!.userId || found.has(share.entryId)) continue;
-      const id = ctx.db.normalizeId("registerEntries", share.entryId);
-      const row = id ? await ctx.db.get(id) : null;
-      if (row?.active) found.set(share.entryId, { row, at: share.createdAt, shared: true });
-    }
     const items = [];
     let unreadCount = 0;
-    for (const { row, at, shared } of [...found.values()].sort((a, b) => b.at - a.at).slice(0, BELL_MAX)) {
-      const key = `document:new:${String(row._id)}`;
+    for (const { item, summary } of actor ? await newDocumentItems(ctx, actor.user) : []) {
       const read = await ctx.db
         .query("notificationReads")
-        .withIndex("by_user_key", (q) => q.eq("userId", actor!.user._id).eq("notificationKey", key))
+        .withIndex("by_user_key", (q) => q.eq("userId", actor!.user._id).eq("notificationKey", item.key))
         .unique();
       if (!read) unreadCount += 1;
-      items.push({
-        key,
-        kind: "document",
-        sourceType: shared ? "document_shared" : "document_public",
-        sourceId: String(row._id),
-        menu: shared ? "register" : "records",
-        title: `${shared ? "Văn bản chia sẻ với bạn" : "Văn bản mới"}: ${documentName(row)}`,
-        description: row.summary,
-        dueAt: at,
-        availableAt: at,
-        milestoneHours: 0,
-        milestoneLabel: shared ? "Được chia sẻ" : "Công khai",
-        read: Boolean(read),
-      });
+      items.push({ ...item, description: summary, read: Boolean(read) });
     }
     return { items, unreadCount };
   },

@@ -227,16 +227,18 @@ function AppShell({ session }) {
     setErrorSender((entry) => void logError(entry).catch(() => {}));
     return () => setErrorSender(null);
   }, [logError]);
-  // Văn bản mới: công khai hoặc chia sẻ với mình (officeRegister:bell), same way.
+  // Văn bản mới is in the feed without its trích yếu (phones show feed text); the web bell adds it back.
   const documentBell = useQuery(anyApi.officeRegister.bell, session.canReadRecords && canUseNotifications ? {} : 'skip');
   const notificationFeed = useMemo(() => {
-    const extra = [...(documentBell?.items || []), ...(feedbackBell?.items || []), ...(techBell?.items || [])];
-    if (!baseNotificationFeed || !extra.length) return baseNotificationFeed;
-    const items = [...extra, ...baseNotificationFeed.items].sort(
+    if (!baseNotificationFeed) return baseNotificationFeed;
+    const summaries = new Map((documentBell?.items || []).map((item) => [item.key, item.description]));
+    const extra = feedbackBell?.items || [];
+    if (!extra.length && !summaries.size) return baseNotificationFeed;
+    const items = [...extra, ...baseNotificationFeed.items.map((item) => (summaries.get(item.key) ? { ...item, description: summaries.get(item.key) } : item))].sort(
       (a, b) => Number(Boolean(a.read)) - Number(Boolean(b.read)) || (b.availableAt || 0) - (a.availableAt || 0),
     );
-    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + (feedbackBell?.unreadCount || 0) + (techBell?.unreadCount || 0) + (documentBell?.unreadCount || 0) };
-  }, [baseNotificationFeed, documentBell, feedbackBell, techBell]);
+    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + (feedbackBell?.unreadCount || 0) };
+  }, [baseNotificationFeed, documentBell, feedbackBell]);
   const visiblePrimaryMenus = useMemo(
     () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), hasSharedRegister: Boolean(session.hasSharedRegister), canReadRecords: Boolean(session.canReadRecords), canSeeAiSettings: Boolean(session.canSeeAiSettings) })),
     [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.hasSharedRegister, session.canReadRecords, session.canSeeAiSettings],

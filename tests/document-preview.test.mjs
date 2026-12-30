@@ -29,7 +29,7 @@ test('every page request is authorized, pictures stay in memory and Office files
 
 test('Văn bản mới: push once, never the trích yếu; the bell opens the right menu', () => {
   const register = read('convex/officeRegister.ts');
-  const push = register.slice(register.indexOf('export const pushNewPublic'), register.indexOf('export const bell'));
+  const push = register.slice(register.indexOf('export const pushNewPublic'), register.indexOf('export async function newDocumentItems'));
   assert.match(push, /filter\(\(row\) => !row\.publicPushedAt\)/);
   assert.doesNotMatch(push, /\.summary/);
   const shares = register.slice(register.indexOf('export const setShares'), register.indexOf('thông báo văn bản mới'));
@@ -54,5 +54,18 @@ test('a long file name never widens the preview past the screen', () => {
   const css = read('src/work/work.css');
   for (const block of ['.work-file-preview-dialog {', '.work-file-preview-content {', '.work-page-preview {']) {
     assert.match(css.slice(css.indexOf(block)).split('}')[0], /grid-template-columns: minmax\(0, 1fr\)/, block);
+  }
+});
+
+test('Android rings only for feed items: every pushed kind is in notifications:feed, without private text', () => {
+  const feed = read('convex/notifications.ts');
+  assert.match(feed, /newDocumentItems\(ctx, user\)\)\.map\(\(\{ item \}\) => item\)/, 'the trích yếu stays out');
+  assert.match(feed, /\.\.\.documentItems, \.\.\.reportItems\]/);
+  const items = read('convex/officeRegister.ts');
+  const body = items.slice(items.indexOf('export async function newDocumentItems'), items.indexOf('export const bell'));
+  assert.match(body.slice(body.indexOf('item: {')), /description: "Mở để xem\."/);
+  const feedKinds = new Set(['work', 'duty', 'todo', 'group', 'people', 'boarding', 'document', 'tech']);
+  for (const file of ['officeRegister', 'techReports', 'work', 'duties', 'dutyWeeks', 'peopleReview', 'personalTodos', 'homeroomClasses', 'groupMessages', 'workMessages', 'dutyMessages']) {
+    for (const [, kind] of read(`convex/${file}.ts`).matchAll(/sendToUsers, \{[\s\S]*?\bkind: "(\w+)"/g)) assert.ok(feedKinds.has(kind), `${file}: ${kind}`);
   }
 });

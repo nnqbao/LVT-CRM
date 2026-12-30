@@ -1,5 +1,7 @@
 import { todoApprovalBellItems, todoDecisionBellItems, todoReminderNotificationItem } from "./personalTodoPolicy";
 import { boardingNotificationItems } from "./boardingMeals";
+import { newDocumentItems } from "./officeRegister";
+import { newReportItems } from "./techReports";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
@@ -894,7 +896,10 @@ async function notificationItems(ctx: any, requestedNow?: number) {
   }
   const peopleItems = await peopleNotificationItems(ctx, user, menuAccess, level, positions, now);
   const boardingItems = await boardingNotificationItems(ctx, user, menuAccess.boarding);
-  const milestones = [...newDutyAssignments, ...newWorkAssignments, ...pendingApprovalItems, ...creatorApprovalItems, ...dutyWeekItems, ...chatItems, ...scheduledMilestones, ...todoItems, ...peopleItems, ...boardingItems]
+  // A push only wakes the Android app: it shows (and rings for) what is in this feed, so every pushed kind is here.
+  const documentItems = (await newDocumentItems(ctx, user)).map(({ item }) => item);
+  const reportItems = (await newReportItems(ctx, user)).slice(0, 20);
+  const milestones: any[] = [...newDutyAssignments, ...newWorkAssignments, ...pendingApprovalItems, ...creatorApprovalItems, ...dutyWeekItems, ...chatItems, ...scheduledMilestones, ...todoItems, ...peopleItems, ...boardingItems, ...documentItems, ...reportItems]
     .sort((a, b) => b.availableAt - a.availableAt || a.title.localeCompare(b.title, "vi"));
   const [reads, dismissals] = await Promise.all([
     ctx.db

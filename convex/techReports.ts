@@ -238,44 +238,38 @@ export const setError = mutation({
   },
 });
 
-/** Web bell of the Super Admins (own query, like feedback:bell). Items name the sender, never the text. */
+/** New reports for a Super Admin's bell and phone: the sender's name, never the text. */
+export async function newReportItems(ctx: any, user: any) {
+  if (!canSeeAiSettings(user)) return [];
+  const rows = await ctx.db
+    .query("techReports")
+    .withIndex("by_status_created", (q: any) => q.eq("status", "new").gte("createdAt", Date.now() - BELL_DAYS * DAY_MS))
+    .order("desc")
+    .take(100);
+  const people = await peopleOf(ctx, rows.slice(0, 20).map((row: any) => row.userId));
+  return rows.map((row: any) => ({
+    key: `tech:report:${String(row._id)}`,
+    kind: "tech" as const,
+    sourceType: "tech_report" as const,
+    sourceId: String(row._id),
+    menu: "tech-reports",
+    title: row.kind === "bug" ? "Báo lỗi mới" : "Góp ý kỹ thuật mới",
+    description: `${people.get(row.userId)?.name || "—"}${row.pageTitle ? ` · trang ${row.pageTitle}` : ""}`,
+    dueAt: row.createdAt,
+    availableAt: row.createdAt,
+    milestoneHours: 0,
+    milestoneLabel: "Góp ý kỹ thuật",
+  }));
+}
+
+/** Menu and tab counts of the Super Admins (the bell items come with notifications:feed). */
 export const bell = query({
   args: {},
   handler: async (ctx) => {
     const user = await currentUserOrThrow(ctx);
-    if (!canSeeAiSettings(user)) return { items: [], unreadCount: 0, newCount: 0, errorCount: 0 };
-    const rows = await ctx.db
-      .query("techReports")
-      .withIndex("by_status_created", (q) => q.eq("status", "new").gte("createdAt", Date.now() - BELL_DAYS * DAY_MS))
-      .order("desc")
-      .take(100);
-    const people = await peopleOf(ctx, rows.slice(0, 20).map((row) => row.userId));
-    const items = [];
-    let unreadCount = 0;
-    for (const row of rows.slice(0, 20)) {
-      const key = `tech:report:${String(row._id)}`;
-      const read = await ctx.db
-        .query("notificationReads")
-        .withIndex("by_user_key", (q) => q.eq("userId", user._id).eq("notificationKey", key))
-        .unique();
-      if (!read) unreadCount += 1;
-      items.push({
-        key,
-        kind: "tech",
-        sourceType: "tech_report",
-        sourceId: String(row._id),
-        menu: "tech-reports",
-        title: row.kind === "bug" ? "Báo lỗi mới" : "Góp ý kỹ thuật mới",
-        description: `${people.get(row.userId)?.name || "—"}${row.pageTitle ? ` · trang ${row.pageTitle}` : ""}`,
-        dueAt: row.createdAt,
-        availableAt: row.createdAt,
-        milestoneHours: 0,
-        milestoneLabel: "Góp ý kỹ thuật",
-        read: Boolean(read),
-      });
-    }
+    if (!canSeeAiSettings(user)) return { newCount: 0, errorCount: 0 };
     const errors = await ctx.db.query("systemErrors").withIndex("by_status_last", (q) => q.eq("status", "new")).take(100);
-    return { items, unreadCount, newCount: rows.length, errorCount: errors.length };
+    return { newCount: (await newReportItems(ctx, user)).length, errorCount: errors.length };
   },
 });
 
