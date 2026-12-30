@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useConvexAuth } from '@convex-dev/auth/react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
-import { openRegisterFile } from './registerFiles.js';
+import RegisterEntryDialog, { RegisterFileButtons } from './RegisterEntryDialog.jsx';
 import '../work/work.css';
 import './register.css';
 
@@ -153,8 +152,7 @@ function CategoryDialog({ categories, onClose, onToast }) {
   );
 }
 
-export default function RecordsPage() {
-  const { fetchAccessToken } = useConvexAuth();
+export default function RecordsPage({ focusTarget = null }) {
   const yearsData = useQuery(anyApi.publicRecords.years);
   const categoryData = useQuery(anyApi.publicRecords.categories);
   const unassign = useMutation(anyApi.publicRecords.unassign);
@@ -167,8 +165,6 @@ export default function RecordsPage() {
   const [toast, setToast] = useState('');
   const year = schoolYear || yearsData?.current || '';
   const data = useQuery(anyApi.publicRecords.list, year && categoryData ? { category: tab, schoolYear: year } : 'skip');
-  const opening = useRef(false);
-
   useEffect(() => setSearch(''), [tab]);
   const rows = useMemo(() => {
     const q = fold(search.trim());
@@ -179,17 +175,6 @@ export default function RecordsPage() {
   const flash = (text) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 3500);
-  };
-  const open = async (row) => {
-    if (opening.current) return;
-    opening.current = true;
-    try {
-      await openRegisterFile(fetchAccessToken, row._id, row.fileName);
-    } catch {
-      flash('Không mở được tệp. Vui lòng thử lại.');
-    } finally {
-      opening.current = false;
-    }
   };
   const years = yearsData.years.includes(year) ? yearsData.years : [year, ...yearsData.years];
   const unsorted = tab === UNSORTED_TAB[0];
@@ -251,7 +236,7 @@ export default function RecordsPage() {
                   </td>
                   <td data-label="Người ký">{row.signer}</td>
                   <td className="rg-actions">
-                    {row.hasFile ? <button type="button" onClick={() => void open(row)}>Xem tệp</button> : null}
+                    {row.hasFile ? <RegisterFileButtons entry={row} /> : null}
                     {data.canWrite && !unsorted ? (
                       <button
                         type="button"
@@ -275,6 +260,7 @@ export default function RecordsPage() {
         </div>
       )}
 
+      <RegisterEntryDialog focusTarget={focusTarget} />
       {dialog?.kind === 'add' ? (
         <AddFromRegisterDialog category={tab} categoryName={tabName} schoolYear={year} onClose={() => setDialog(null)} onDone={(text) => { setDialog(null); flash(text); }} />
       ) : null}

@@ -10,7 +10,7 @@ Sổ văn bản đến, đi theo mẫu Nghị định 30: tự đọc số, ngà
 @video(vb-so-van-ban)
 
 #### Sổ văn bản
-Chọn sổ đến / đi [[1]], năm [[2]], **Xuất Excel** đúng mẫu sổ [[3]], **+ Vào sổ** [[4]]. Mỗi dòng: **Xem tệp**, **Sửa**, **Công khai**, **Chia sẻ**, **Tóm tắt AI**, **Xóa** [[5]]. Vào sổ kèm tệp thì hệ thống tự tạo **Tóm tắt AI** khoảng 100 từ hiện ngay dưới trích yếu; bấm **Tóm tắt lại** nếu cần.
+Chọn sổ đến / đi [[1]], năm [[2]], **Xuất Excel** đúng mẫu sổ [[3]], **+ Vào sổ** [[4]]. Mỗi dòng: **Xem trước**, **Tải xuống**, **Sửa**, **Công khai**, **Chia sẻ**, **Tóm tắt AI**, **Xóa** [[5]]. Vào sổ kèm tệp thì hệ thống tự tạo **Tóm tắt AI** khoảng 100 từ hiện ngay dưới trích yếu; bấm **Tóm tắt lại** nếu cần.
 
 ![Sổ văn bản: 1 sổ, 2 năm, 3 Excel, 4 Vào sổ, 5 thao tác](vb-so-van-ban)
 

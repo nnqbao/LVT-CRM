@@ -120,6 +120,7 @@ export default function NotificationsView({ data, onOpenItem }) {
   const feedbackItems = data.items.filter((item) => item.kind === 'feedback');
   // Góp ý kỹ thuật (techReports:bell, Super Admin).
   const techItems = data.items.filter((item) => item.kind === 'tech');
+  const documentItems = data.items.filter((item) => item.kind === 'document');
   const unreadKeys = data.items.filter((item) => !item.read).map((item) => item.key);
 
   const openOne = async (item) => {
@@ -188,6 +189,18 @@ export default function NotificationsView({ data, onOpenItem }) {
             onOpen={openOne}
             onDismiss={dismissOne}
             canDelete={data.canDelete}
+            pending={pending}
+          />
+        ) : null}
+        {documentItems.length ? (
+          <NotificationSection
+            kind="feedback"
+            title="Văn bản mới"
+            subtitle="Văn bản Văn thư vừa công khai hoặc chia sẻ với bạn trong 14 ngày qua."
+            items={documentItems}
+            onOpen={openOne}
+            onDismiss={dismissOne}
+            canDelete={false}
             pending={pending}
           />
         ) : null}

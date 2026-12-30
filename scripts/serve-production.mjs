@@ -23,6 +23,7 @@ import {
   storeConvexObject,
 } from './lib/convex-file-objects.mjs';
 import { archiveConfig, readArchivedFile } from './lib/file-archive.mjs';
+import { PreviewError, canDrawPages, drawPage, openDocument } from './lib/document-pages.mjs';
 import { downloadContentPolicy } from './lib/file-content-policy.mjs';
 import { FileHttpError, classifyFileError } from './lib/file-http-errors.mjs';
 import { matchAvatarFileRoute, matchDriveMutationRoute } from './lib/file-route-policy.mjs';
@@ -449,6 +450,61 @@ async function serveAuthorizedDriveFile(request, response, file, requestLabel, c
   await pipeline(createReadStream(entry.path), response);
 }
 
+/**
+ * GET …/pages → { ratios } (height ÷ width per page), GET …/pages/:n → that page as WebP. `file` comes from the
+ * same authorization query as the download, run for every request; pictures live in memory only.
+ */
+async function servePages(request, response, file, convexQuery, page) {
+  if (!canDrawPages(file.fileName) || !isConvexObjectKey(file.driveFileId)) throw new FileHttpError(422, 'PREVIEW_UNSUPPORTED');
+  const version = String(workFileVersion(file));
+  try {
+    const document = await openDocument({
+      version,
+      fileName: file.fileName,
+      load: () => driveDownloadSemaphore.run(() => readConvexFile(request, file, convexQuery)),
+    });
+    if (!page) {
+      response.writeHead(200, { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(`${JSON.stringify({ ratios: document.ratios })}\n`);
+      return;
+    }
+    const image = await drawPage(version, document, page);
+    response.writeHead(200, { 'Cache-Control': 'private, no-store', 'Content-Length': image.length, 'Content-Type': 'image/webp' });
+    response.end(image);
+  } catch (error) {
+    if (error instanceof PreviewError) throw new FileHttpError(422, 'PREVIEW_FAILED', error);
+    throw error;
+  }
+}
+
+/** `/pages` routes: work files, file bằng chứng, Sổ văn bản / Hồ sơ công khai. */
+async function serveDocumentPages(request, response, pathname) {
+  const match = pathname.match(/^\/api\/(files|register\/files|work-evidence)\/([a-zA-Z0-9]{10,64})(?:\/([a-z0-9]{10,64}))?\/pages(?:\/([1-9]\d{0,2}))?$/);
+  if (request.method !== 'GET' || !match || Boolean(match[3]) !== (match[1] === 'work-evidence')) return false;
+  const [, kind, id, userId, page] = match;
+  const client = await authorizedClient(request);
+  let file;
+  let query;
+  try {
+    if (kind === 'files') {
+      query = { purpose: 'work', documentId: id };
+      file = await client.query(anyApi.work.authorizeFileDownload, { documentId: id });
+    } else if (kind === 'work-evidence') {
+      query = { purpose: 'work-evidence', workItemId: id, userId };
+      file = await client.query(anyApi.work.authorizeEvidenceDownload, { workItemId: id, userId });
+    } else {
+      query = { purpose: 'register', entryId: id };
+      file = await client.query(anyApi.officeRegister.authorizeFileDownload, { entryId: id });
+    }
+  } catch (error) {
+    // Self-hosted Convex masks the code; a refusal must not look like an outage.
+    const known = classifyFileError(error);
+    throw known.status === 500 ? new FileHttpError(403, 'FILE_ACCESS_DENIED', error) : known;
+  }
+  await servePages(request, response, file, query, Number(page || 0));
+  return true;
+}
+
 async function downloadPeopleReviewFile(request, response, kind, fileId) {
   const client = await authorizedClient(request);
   const file = await client.query(anyApi.peopleReview.authorizeFileDownload, { kind, fileId });
@@ -574,6 +630,14 @@ async function summarizeRegisterEntry(request, response, entryId) {
   }
   response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
   response.end(`${JSON.stringify({ summary: result.summary })}\n`);
+}
+
+/** Sổ văn bản / Hồ sơ công khai preview: authorizes and names the file version, like the work-file metadata. */
+async function registerFileMetadata(request, response, entryId) {
+  const client = await authorizedClient(request);
+  const file = await client.query(anyApi.officeRegister.authorizeFileDownload, { entryId });
+  response.writeHead(200, { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(`${JSON.stringify({ fileName: file.fileName, fileSize: file.fileSize, fileVersion: workFileVersion(file) })}\n`);
 }
 
 async function workFileMetadata(request, response, documentId) {
@@ -801,9 +865,14 @@ const server = createServer(async (request, response) => {
       await summarizeRegisterEntry(request, response, registerSummary[1]);
       return;
     }
+    if (await serveDocumentPages(request, response, new URL(request.url || '/', 'http://localhost').pathname)) return;
     const registerDownload = request.method === 'GET'
-      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/register\/files\/([a-z0-9]{10,64})$/)
+      ? new URL(request.url || '/', 'http://localhost').pathname.match(/^\/api\/register\/files\/([a-z0-9]{10,64})(\/metadata)?$/)
       : null;
+    if (registerDownload?.[2]) {
+      await registerFileMetadata(request, response, registerDownload[1]);
+      return;
+    }
     if (registerDownload) {
       await downloadRegisterFile(request, response, registerDownload[1]);
       return;

@@ -14,6 +14,7 @@ import {
 import {
   archiveInbox,
   deactivateThreadInbox,
+  markAllInboxRead,
   markInboxRead,
   publishChatMessage,
   seedInboxPreview,
@@ -317,6 +318,14 @@ export const markRead = mutation({
     const user = await requireChatUser(ctx);
     if (!parseThreadKey(args.threadKey)) return { unread: 0 };
     return await markInboxRead(ctx, String(user._id), args.threadKey);
+  },
+});
+
+export const markAllRead = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireChatUser(ctx);
+    return await markAllInboxRead(ctx, String(user._id));
   },
 });
 

@@ -20,6 +20,7 @@ import {
   releaseDriveUploadCleanup,
 } from "./driveUploadStages";
 import { acceptedUploadFileName } from "./fileObjects";
+import { canReadRecords } from "./publicRecordsPolicy";
 import {
   canReadRegister,
   canWriteRegister,
@@ -243,6 +244,8 @@ export const setPublic = mutation({
     const actor = await writerOrThrow(ctx);
     const row = await entryOrThrow(ctx, args.entryId);
     await ctx.db.patch(row._id, args.isPublic ? { isPublic: true, publicBy: actor.userId, publicAt: Date.now() } : { isPublic: false });
+    // A văn thư often publishes several in a row: one push for all of them, two minutes later.
+    if (args.isPublic && !row.isPublic && !row.publicPushedAt) await ctx.scheduler.runAfter(PUBLIC_PUSH_DELAY_MS, internal.officeRegister.pushNewPublic, {});
     await writeAudit(ctx, { actorUserId: actor.userId, action: args.isPublic ? "register.published" : "register.unpublished", details: JSON.stringify({ entryId: row._id }) });
   },
 });
@@ -302,15 +305,36 @@ const SHARE_TYPES = ["user", "department", "unit"] as const;
 
 /** Entry ids shared with this user directly, through their Tổ chuyên môn or a Phòng ban they belong to. */
 export async function sharedEntryIdsFor(ctx: DbCtx, user: any) {
-  if (!user || user.status !== "active" || user.mustChangePassword || user.role === "nanny") return new Set<string>();
+  return new Set((await sharesFor(ctx, user)).map((share) => share.entryId));
+}
+
+async function sharesFor(ctx: DbCtx, user: any) {
+  if (!user || user.status !== "active" || user.mustChangePassword || user.role === "nanny") return [];
   const targets: [string, string][] = [["user", String(user._id)]];
   if (user.departmentId) targets.push(["department", String(user.departmentId)]);
   const units = await ctx.db.query("unitMembers").withIndex("by_user", (q) => q.eq("userId", user._id)).collect();
   for (const row of units) targets.push(["unit", String(row.unitId)]);
-  const ids = new Set<string>();
+  const shares = [];
   for (const [targetType, targetId] of targets) {
-    const rows = await ctx.db.query("registerShares").withIndex("by_target", (q) => q.eq("targetType", targetType).eq("targetId", targetId)).collect();
-    for (const row of rows) ids.add(row.entryId);
+    shares.push(...(await ctx.db.query("registerShares").withIndex("by_target", (q) => q.eq("targetType", targetType).eq("targetId", targetId)).collect()));
+  }
+  return shares;
+}
+
+/** Active staff reached by a share list (people, Tổ chuyên môn, Phòng ban). */
+async function shareRecipientIds(ctx: DbCtx, targets: [string, string][]) {
+  const ids = new Set<string>();
+  if (!targets.length) return ids;
+  const staff = (await ctx.db.query("users").withIndex("by_status", (q) => q.eq("status", "active")).collect()).filter((user) => user.role !== "nanny");
+  const known = new Set(staff.map((user) => String(user._id)));
+  for (const [type, id] of targets) {
+    if (type === "user" && known.has(id)) ids.add(id);
+    if (type === "department") for (const user of staff) if (String(user.departmentId || "") === id) ids.add(String(user._id));
+    if (type === "unit") {
+      const unitId = ctx.db.normalizeId("units", id);
+      const members = unitId ? await ctx.db.query("unitMembers").withIndex("by_unit", (q) => q.eq("unitId", unitId)).collect() : [];
+      for (const member of members) if (known.has(String(member.userId))) ids.add(String(member.userId));
+    }
   }
   return ids;
 }
@@ -393,6 +417,7 @@ export const setShares = mutation({
     const wantedKeys = new Set(wanted.map(([type, id]) => key(type, id)));
     for (const share of current) if (!wantedKeys.has(key(share.targetType, share.targetId))) await ctx.db.delete(share._id);
     const now = Date.now();
+    const before = await shareRecipientIds(ctx, current.map((share) => [share.targetType, share.targetId]));
     const have = new Set(current.map((share) => key(share.targetType, share.targetId)));
     for (const [targetType, targetId] of wanted) {
       if (!have.has(key(targetType, targetId))) {
@@ -400,11 +425,124 @@ export const setShares = mutation({
       }
     }
     await ctx.db.patch(row._id, { shareCount: wanted.length });
+    const added = [...(await shareRecipientIds(ctx, wanted))].filter((id) => !before.has(id) && id !== actor.userId);
+    if (added.length) {
+      await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
+        userIds: added,
+        title: "Văn bản mới được chia sẻ",
+        body: `${documentName(row)}. Mở để xem.`,
+        kind: "document",
+        sourceType: "document_shared",
+        sourceId: String(row._id),
+      });
+    }
     await writeAudit(ctx, {
       actorUserId: actor.userId,
       action: "register.shared",
       details: JSON.stringify({ entryId: row._id, users: args.userIds.length, departments: args.departmentIds.length, units: args.unitIds.length }),
     });
+  },
+});
+
+/* ------------------------------------------------------------------ thông báo văn bản mới (góp ý trường 2026-12-29) */
+
+const PUBLIC_PUSH_DELAY_MS = 2 * 60 * 1000;
+const BELL_DAYS = 14;
+const BELL_MAX = 20;
+
+/** "Công văn 125/KH-ABC": shown on lock screens, so never the trích yếu (it can name a person). */
+function documentName(row: any) {
+  return [row.docTypeName || "Văn bản", row.numberCode].filter(Boolean).join(" ");
+}
+
+/** One push for every entry made Công khai since the last one. Taken back meanwhile = not announced. */
+export const pushNewPublic = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const rows = (
+      await ctx.db
+        .query("registerEntries")
+        .withIndex("by_public_at", (q) => q.eq("isPublic", true).eq("active", true).gte("publicAt", now - 5 * PUBLIC_PUSH_DELAY_MS))
+        .collect()
+    ).filter((row) => !row.publicPushedAt);
+    if (!rows.length) return;
+    for (const row of rows) await ctx.db.patch(row._id, { publicPushedAt: now });
+    const publishers = new Set(rows.map((row) => String(row.publicBy || "")));
+    const latest = rows[rows.length - 1];
+    const userIds = (await ctx.db.query("users").withIndex("by_status", (q) => q.eq("status", "active")).collect())
+      .filter((user) => canReadRecords(user as any) && !(publishers.size === 1 && publishers.has(String(user._id))))
+      .map((user) => String(user._id));
+    if (!userIds.length) return;
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendToUsers, {
+      userIds,
+      title: "Văn bản mới",
+      body: rows.length === 1 ? `${documentName(latest)}. Mở Hồ sơ công khai để xem.` : `Có ${rows.length} văn bản mới trong Hồ sơ công khai.`,
+      kind: "document",
+      sourceType: "document_public",
+      sourceId: String(latest._id),
+    });
+  },
+});
+
+/** Web bell: entries made Công khai or shared with the person in the last 14 days (own query, like feedback:bell). */
+export const bell = query({
+  args: {},
+  handler: async (ctx) => {
+    const actor = await actorOf(ctx);
+    if (!canReadRecords(actor)) return { items: [], unreadCount: 0 };
+    const since = Date.now() - BELL_DAYS * 24 * 3600 * 1000;
+    const found = new Map<string, { row: any; at: number; shared: boolean }>();
+    for (const row of await ctx.db
+      .query("registerEntries")
+      .withIndex("by_public_at", (q) => q.eq("isPublic", true).eq("active", true).gte("publicAt", since))
+      .order("desc")
+      .take(BELL_MAX)) {
+      if (String(row.publicBy || "") !== actor!.userId) found.set(String(row._id), { row, at: Number(row.publicAt), shared: false });
+    }
+    for (const share of await sharesFor(ctx, actor!.user)) {
+      if (share.createdAt < since || share.createdBy === actor!.userId || found.has(share.entryId)) continue;
+      const id = ctx.db.normalizeId("registerEntries", share.entryId);
+      const row = id ? await ctx.db.get(id) : null;
+      if (row?.active) found.set(share.entryId, { row, at: share.createdAt, shared: true });
+    }
+    const items = [];
+    let unreadCount = 0;
+    for (const { row, at, shared } of [...found.values()].sort((a, b) => b.at - a.at).slice(0, BELL_MAX)) {
+      const key = `document:new:${String(row._id)}`;
+      const read = await ctx.db
+        .query("notificationReads")
+        .withIndex("by_user_key", (q) => q.eq("userId", actor!.user._id).eq("notificationKey", key))
+        .unique();
+      if (!read) unreadCount += 1;
+      items.push({
+        key,
+        kind: "document",
+        sourceType: shared ? "document_shared" : "document_public",
+        sourceId: String(row._id),
+        menu: shared ? "register" : "records",
+        title: `${shared ? "Văn bản chia sẻ với bạn" : "Văn bản mới"}: ${documentName(row)}`,
+        description: row.summary,
+        dueAt: at,
+        availableAt: at,
+        milestoneHours: 0,
+        milestoneLabel: shared ? "Được chia sẻ" : "Công khai",
+        read: Boolean(read),
+      });
+    }
+    return { items, unreadCount };
+  },
+});
+
+/** One entry opened from the bell or a push; null when the person may not read it (any more). */
+export const openEntry = query({
+  args: { entryId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await actorOf(ctx);
+    const id = ctx.db.normalizeId("registerEntries", args.entryId);
+    const row = id ? await ctx.db.get(id) : null;
+    if (!actor || !row?.active || !(await canOpenEntry(ctx, actor, row))) return null;
+    return publicRow(row, new Map());
   },
 });
 
@@ -419,6 +557,15 @@ export const authorizeFileUpload = query({
   },
 });
 
+async function canOpenEntry(ctx: DbCtx, actor: NonNullable<Awaited<ReturnType<typeof actorOf>>>, row: any) {
+  if (actor.status !== "active" || actor.mustChangePassword) return false;
+  return (
+    canReadRegister(actor) ||
+    (row.isPublic && actor.role !== "nanny") ||
+    (await sharedEntryIdsFor(ctx, actor.user)).has(String(row._id))
+  );
+}
+
 /**
  * Who may download the file of an entry: văn thư + BGH always; every other active staff member only
  * while the entry is Công khai (Hồ sơ công khai), never Bảo mẫu.
@@ -429,11 +576,7 @@ export const authorizeFileDownload = query({
     const actor = await actorOf(ctx);
     if (!actor || actor.status !== "active" || actor.mustChangePassword) throw new Error(REGISTER_FORBIDDEN);
     const row = await entryOrThrow(ctx, args.entryId);
-    const allowed =
-      canReadRegister(actor) ||
-      (row.isPublic && actor.role !== "nanny") ||
-      (await sharedEntryIdsFor(ctx, actor.user)).has(String(row._id));
-    if (!allowed) throw new Error(REGISTER_FORBIDDEN);
+    if (!(await canOpenEntry(ctx, actor, row))) throw new Error(REGISTER_FORBIDDEN);
     if (!row.driveFileId) throw new Error(REGISTER_NOT_FOUND);
     return { driveFileId: row.driveFileId, fileName: row.fileName || "van-ban", fileSize: row.fileSize || 0, driveChecksum: row.driveChecksum || null };
   },

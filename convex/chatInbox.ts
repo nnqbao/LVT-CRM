@@ -306,6 +306,24 @@ export async function markInboxRead(ctx: DbCtx, userId: string, threadKey: strin
   return { unread: 0 };
 }
 
+/** "Đã đọc tất cả": every conversation of this person, and their unread total back to 0. */
+export async function markAllInboxRead(ctx: DbCtx, userId: string) {
+  const now = Date.now();
+  const rows = await ctx.db
+    .query("chatInbox")
+    .withIndex("by_user_active_activity", (q: any) => q.eq("userId", userId).eq("active", true))
+    .collect();
+  let marked = 0;
+  for (const row of rows) {
+    if (!Number(row.unreadCount || 0)) continue;
+    await ctx.db.patch(row._id, { unreadCount: 0, lastReadAt: now, updatedAt: now });
+    marked += 1;
+  }
+  const counter = await ctx.db.query("chatCounters").withIndex("by_user", (q: any) => q.eq("userId", userId)).first();
+  if (counter?.unreadTotal) await ctx.db.patch(counter._id, { unreadTotal: 0, updatedAt: now });
+  return { marked };
+}
+
 export async function archiveInbox(ctx: DbCtx, userId: string, threadKey: string) {
   const now = Date.now();
   const row = keepNewest(await inboxRowsForUserThread(ctx, userId, threadKey));

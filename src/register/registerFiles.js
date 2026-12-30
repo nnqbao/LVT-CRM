@@ -84,10 +84,6 @@ export async function settleRegisterUpload(fetchAccessToken, cleanupToken, commi
   }
 }
 
-export async function openRegisterFile(fetchAccessToken, entryId, fileName) {
-  await openPrivateFile(fetchAccessToken, `/api/register/files/${encodeURIComponent(entryId)}`, fileName);
-}
-
 /** Hồ sơ công khai: minh chứng of a record. */
 export async function openRecordFile(fetchAccessToken, recordId, fileName) {
   await openPrivateFile(fetchAccessToken, `/api/records/files/${encodeURIComponent(recordId)}`, fileName);

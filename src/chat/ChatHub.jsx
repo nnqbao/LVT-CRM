@@ -309,7 +309,7 @@ function ThreadPane({ kind, entityId, title, onOpenEntity, onManage, onBack, sho
   );
 }
 
-export default function ChatHub({ path, onNavigate, onOpenEntity }) {
+export default function ChatHub({ path, onNavigate, onOpenEntity, onReadAll = null }) {
   const data = useQuery(anyApi.chatHub.list, {});
   const continueBackfill = useMutation(anyApi.chatHub.continueBackfill);
   const archiveMine = useMutation(anyApi.chatHub.archiveMine);
@@ -323,6 +323,19 @@ export default function ChatHub({ path, onNavigate, onOpenEntity }) {
       return false;
     }
   });
+  const markAllRead = useMutation(anyApi.chatHub.markAllRead);
+  const [readingAll, setReadingAll] = useState(false);
+  const readAll = async () => {
+    setReadingAll(true);
+    try {
+      await markAllRead({});
+      await onReadAll?.();
+    } catch (error) {
+      window.alert(chatErrorText(error));
+    } finally {
+      setReadingAll(false);
+    }
+  };
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
   const parsed = parseChatPath(path);
@@ -369,6 +382,7 @@ export default function ChatHub({ path, onNavigate, onOpenEntity }) {
   const activeItem = selected
     ? conversations.find((item) => item.kind === selected.kind && item.entityId === selected.entityId)
     : null;
+  const unreadConversations = conversations.filter((item) => item.unreadCount > 0).length;
   const showList = !narrow || !selected;
   const listCollapsed = collapsed && !narrow;
 
@@ -389,6 +403,11 @@ export default function ChatHub({ path, onNavigate, onOpenEntity }) {
               ‹
             </button>
           </div>
+          {unreadConversations ? (
+            <button type="button" className="chat-text-button chat-read-all" disabled={readingAll} onClick={() => void readAll()}>
+              {readingAll ? 'Đang đánh dấu…' : `✓ Đánh dấu tất cả là đã đọc (${unreadConversations})`}
+            </button>
+          ) : null}
           <input
             className="chat-search"
             type="search"

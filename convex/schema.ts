@@ -1547,6 +1547,8 @@ export default defineSchema({
     shareCount: v.optional(v.number()),
     publicBy: v.optional(v.string()),
     publicAt: v.optional(v.number()),
+    /** "Văn bản mới" was pushed to the staff (once per entry). */
+    publicPushedAt: v.optional(v.number()),
     active: v.boolean(),
     createdBy: v.string(),
     createdAt: v.number(),
@@ -1555,6 +1557,7 @@ export default defineSchema({
   })
     .index("by_direction_year_seq", ["direction", "year", "seq"])
     .index("by_public", ["isPublic", "active"])
+    .index("by_public_at", ["isPublic", "active", "publicAt"])
     .index("by_drive_file", ["driveFileId"]),
   /**
    * Sổ văn bản chia sẻ (góp ý tập huấn 2026-12-21): a văn thư shares one entry with a person, a Tổ chuyên

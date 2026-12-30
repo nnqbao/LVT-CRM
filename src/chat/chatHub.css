@@ -110,6 +110,8 @@
   background: #fff6f3;
 }
 
+.chat-read-all { margin: 10px 12px 0; min-height: 44px; }
+
 .chat-search {
   margin: 10px 12px 0;
   width: calc(100% - 24px);

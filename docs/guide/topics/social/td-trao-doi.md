@@ -29,5 +29,8 @@ Chỉ thu hồi được tin của chính mình trong vòng **15 phút** sau khi
 :::
 
 ### Câu hỏi thường gặp
+??? Nhiều tin chưa đọc quá, có cách tắt hết không?
+Bấm **Đánh dấu tất cả là đã đọc** ở đầu danh sách cuộc trò chuyện. Số trên biểu tượng tin nhắn về 0, tin nhắn vẫn còn nguyên.
+
 ??? Ai đọc được tin nhắn trong một công việc?
 Những người liên quan đến công việc hoặc công tác đó (người giao, người nhận) theo quyền của họ. Nhóm thì chỉ thành viên nhóm đọc được.

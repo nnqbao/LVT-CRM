@@ -83,6 +83,8 @@ export function menuForNotification(item) {
   if (item?.kind === 'boarding') return 'boarding';
   if (item?.kind === 'feedback') return 'feedback';
   if (item?.kind === 'tech') return 'tech-reports';
+  // Văn bản mới (officeRegister:bell): công khai → Hồ sơ công khai, chia sẻ → Sổ văn bản.
+  if (item?.kind === 'document') return item.sourceType === 'document_shared' ? 'register' : 'records';
   if (item?.kind === 'people') {
     // The server picks the menu the person can open (Ghi nhận lỗi, else Đánh giá nhân sự).
     if (item.menu === 'staff-faults' || item.menu === 'people-review') return item.menu;

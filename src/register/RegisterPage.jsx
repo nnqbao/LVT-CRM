@@ -8,12 +8,12 @@ import {
   REGISTER_FILE_ACCEPT,
   REGISTER_FILE_MAX,
   extractRegisterFields,
-  openRegisterFile,
   settleRegisterUpload,
   summarizeRegisterEntry,
   aiErrorText,
   uploadRegisterFile,
 } from './registerFiles.js';
+import RegisterEntryDialog, { RegisterFileButtons } from './RegisterEntryDialog.jsx';
 import '../work/work.css';
 import './register.css';
 
@@ -372,9 +372,7 @@ function ShareDialog({ entry, onClose, onSaved }) {
 
 /** Người được chia sẻ (không thuộc Văn thư / BGH): chỉ thấy các văn bản được chia sẻ với mình. */
 function SharedRegisterList() {
-  const { fetchAccessToken } = useConvexAuth();
   const rows = useQuery(anyApi.officeRegister.sharedWithMe, {});
-  const [toast, setToast] = useState('');
   if (rows === undefined) return <p className="rg-muted">Đang tải văn bản được chia sẻ…</p>;
   return (
     <div className="rg-page">
@@ -401,9 +399,7 @@ function SharedRegisterList() {
                   <td data-label="Trích yếu" className="rg-summary">{row.docTypeName ? <span className="rg-type">{row.docTypeName}</span> : null}{row.summary}{row.aiSummary ? <p className="rg-ai-summary"><b>Tóm tắt AI</b> {row.aiSummary}</p> : null}</td>
                   <td data-label="Người ký">{row.signer}{row.signerTitle ? <small>{row.signerTitle}</small> : null}</td>
                   <td className="rg-actions">
-                    {row.hasFile ? (
-                      <button type="button" onClick={() => { void openRegisterFile(fetchAccessToken, row._id, row.fileName).catch(() => { setToast('Không mở được tệp. Vui lòng thử lại.'); window.setTimeout(() => setToast(''), 3500); }); }}>Xem tệp</button>
-                    ) : null}
+                    {row.hasFile ? <RegisterFileButtons entry={row} /> : null}
                   </td>
                 </tr>
               ))}
@@ -411,13 +407,17 @@ function SharedRegisterList() {
           </table>
         </div>
       )}
-      {toast ? <div className="rg-toast" role="status">{toast}</div> : null}
     </div>
   );
 }
 
-export default function RegisterPage({ sharedOnly = false }) {
-  return sharedOnly ? <SharedRegisterList /> : <RegisterBooks />;
+export default function RegisterPage({ sharedOnly = false, focusTarget = null }) {
+  return (
+    <>
+      <RegisterEntryDialog focusTarget={focusTarget} />
+      {sharedOnly ? <SharedRegisterList /> : <RegisterBooks />}
+    </>
+  );
 }
 
 function RegisterBooks() {
@@ -431,7 +431,6 @@ function RegisterBooks() {
   const data = useQuery(anyApi.officeRegister.list, { direction, year });
   const setPublic = useMutation(anyApi.officeRegister.setPublic);
   const remove = useMutation(anyApi.officeRegister.remove);
-  const opening = useRef(false);
   const [summarizing, setSummarizing] = useState({});
   const summarize = async (entryId) => {
     setSummarizing((prev) => ({ ...prev, [entryId]: true }));
@@ -465,17 +464,6 @@ function RegisterBooks() {
       if (text) flash(text);
     } catch (err) {
       flash(messageFor(err));
-    }
-  };
-  const open = async (row) => {
-    if (opening.current) return;
-    opening.current = true;
-    try {
-      await openRegisterFile(fetchAccessToken, row._id, row.fileName);
-    } catch {
-      flash('Không mở được tệp. Vui lòng thử lại.');
-    } finally {
-      opening.current = false;
     }
   };
 
@@ -550,7 +538,7 @@ function RegisterBooks() {
                   <td data-label="Người ký">{row.signer}{row.signerTitle ? <small>{row.signerTitle}</small> : null}</td>
                   <td data-label={inBook ? 'Người nhận' : 'Nơi nhận'}>{row.recipient}</td>
                   <td className="rg-actions">
-                    {row.hasFile ? <button type="button" onClick={() => void open(row)}>Xem tệp</button> : null}
+                    {row.hasFile ? <RegisterFileButtons entry={row} /> : null}
                     {data.canWrite ? (
                       <>
                         <button type="button" onClick={() => setDialog({ kind: 'entry', entry: row })}>Sửa</button>

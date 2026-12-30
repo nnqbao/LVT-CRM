@@ -227,14 +227,16 @@ function AppShell({ session }) {
     setErrorSender((entry) => void logError(entry).catch(() => {}));
     return () => setErrorSender(null);
   }, [logError]);
+  // Văn bản mới: công khai hoặc chia sẻ với mình (officeRegister:bell), same way.
+  const documentBell = useQuery(anyApi.officeRegister.bell, session.canReadRecords && canUseNotifications ? {} : 'skip');
   const notificationFeed = useMemo(() => {
-    const extra = [...(feedbackBell?.items || []), ...(techBell?.items || [])];
+    const extra = [...(documentBell?.items || []), ...(feedbackBell?.items || []), ...(techBell?.items || [])];
     if (!baseNotificationFeed || !extra.length) return baseNotificationFeed;
     const items = [...extra, ...baseNotificationFeed.items].sort(
       (a, b) => Number(Boolean(a.read)) - Number(Boolean(b.read)) || (b.availableAt || 0) - (a.availableAt || 0),
     );
-    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + (feedbackBell?.unreadCount || 0) + (techBell?.unreadCount || 0) };
-  }, [baseNotificationFeed, feedbackBell, techBell]);
+    return { ...baseNotificationFeed, items, unreadCount: baseNotificationFeed.unreadCount + (feedbackBell?.unreadCount || 0) + (techBell?.unreadCount || 0) + (documentBell?.unreadCount || 0) };
+  }, [baseNotificationFeed, documentBell, feedbackBell, techBell]);
   const visiblePrimaryMenus = useMemo(
     () => PRIMARY_MENUS.filter(([id]) => isPrimaryMenuVisible(id, { canManageOperations, menuAccess, isNanny: user.role === 'nanny', canSeeFeedback: Boolean(session.canSeeFeedback), canReadRegister: Boolean(session.canReadRegister), hasSharedRegister: Boolean(session.hasSharedRegister), canReadRecords: Boolean(session.canReadRecords), canSeeAiSettings: Boolean(session.canSeeAiSettings) })),
     [canManageOperations, menuAccess, user.role, session.canSeeFeedback, session.canReadRegister, session.hasSharedRegister, session.canReadRecords, session.canSeeAiSettings],
@@ -461,6 +463,15 @@ function AppShell({ session }) {
 
   const activeFocusTarget = focusTarget?.menu === active ? focusTarget : null;
 
+  // "Đã đọc tất cả" in Trao đổi also clears the message items of the bell.
+  const markAllNotificationsRead = useMutation(anyApi.notifications.markAllRead);
+  const readChatNotifications = async () => {
+    const notificationKeys = (notificationFeed?.items || [])
+      .filter((item) => !item.read && ['work_chat', 'duty_chat', 'group_chat'].includes(item.sourceType))
+      .map((item) => item.key);
+    if (notificationKeys.length) await markAllNotificationsRead({ notificationKeys: notificationKeys.slice(0, 500) });
+  };
+
   const signOutFromMenu = () => {
     markAppSignOut();
     void signOut();
@@ -671,7 +682,7 @@ function AppShell({ session }) {
             workHidden={!canManageOperations && (menuAccess?.work || 'hidden') === 'hidden'}
           />
         ) : active === 'chat' ? (
-          <ChatHub path={chatPath} onNavigate={openChatThread} onOpenEntity={openChatEntity} />
+          <ChatHub path={chatPath} onNavigate={openChatThread} onOpenEntity={openChatEntity} onReadAll={readChatNotifications} />
         ) : active === 'people-review' ? (
           <PeopleReviewView focusTarget={activeFocusTarget} />
         ) : active === 'staff-faults' ? (
@@ -679,13 +690,13 @@ function AppShell({ session }) {
         ) : active === 'reports' ? (
           reportSection === 'boarding' && canSeeBoardingReport ? <BoardingTodayReport /> : <WorkReportsView />
         ) : active === 'register' && (session.canReadRegister || session.hasSharedRegister) ? (
-          <RegisterPage sharedOnly={!session.canReadRegister} />
+          <RegisterPage sharedOnly={!session.canReadRegister} focusTarget={activeFocusTarget} />
         ) : active === 'ai-settings' && session.canSeeAiSettings ? (
           <AiSettingsPage />
         ) : active === 'tech-reports' && session.canSeeAiSettings ? (
           <TechReportsPage counts={techBell} />
         ) : active === 'records' && session.canReadRecords ? (
-          <RecordsPage />
+          <RecordsPage focusTarget={activeFocusTarget} />
         ) : active === 'feedback' && session.canSeeFeedback ? (
           <FeedbackPage />
         ) : active === 'boarding' ? (
@@ -745,6 +756,18 @@ function ChatHeaderButton({ active = false, unreadCount = 0, onClick }) {
 function NotificationBell({ data, onViewAll, onOpenItem }) {
   const markRead = useMutation(anyApi.notifications.markRead);
   const [open, setOpen] = useState(false);
+  const markAllRead = useMutation(anyApi.notifications.markAllRead);
+  const [readingAll, setReadingAll] = useState(false);
+  const readAll = async () => {
+    setReadingAll(true);
+    try {
+      await markAllRead({ notificationKeys: (data?.items || []).filter((item) => !item.read).map((item) => item.key).slice(0, 500) });
+    } catch (error) {
+      console.error('Notification read state was not saved', error);
+    } finally {
+      setReadingAll(false);
+    }
+  };
   const latestItems = (data?.items || []).slice(0, 10);
   const unreadCount = data?.unreadCount || 0;
 
@@ -785,6 +808,11 @@ function NotificationBell({ data, onViewAll, onOpenItem }) {
             <strong>Thông báo gần nhất</strong>
             <span>{unreadCount} CHƯA ĐỌC</span>
           </header>
+          {unreadCount > 0 ? (
+            <button type="button" className="notification-popover-read-all" disabled={readingAll} onClick={() => void readAll()}>
+              {readingAll ? 'Đang đánh dấu…' : '✓ Đánh dấu tất cả là đã đọc'}
+            </button>
+          ) : null}
           {latestItems.length ? (
             <div className="notification-popover-list">
               {latestItems.map((item) => (
@@ -792,10 +820,10 @@ function NotificationBell({ data, onViewAll, onOpenItem }) {
                   type="button"
                   className={`notification-popover-item ${item.read ? '' : 'unread'}${item.sourceType === 'completion_rejected' || item.sourceType === 'work_returned' || item.sourceType === 'evaluation_text_returned' ? ' is-rejection' : ''}`}
                   key={item.key}
-                  title={item.sourceType === 'group_chat' || item.kind === 'group' ? 'Mở nhóm trao đổi' : item.kind === 'duty' ? 'Mở công tác này' : item.kind === 'todo' ? 'Mở Việc của tôi' : item.kind === 'people' ? `Mở ${peopleNotificationLabel(item)}` : 'Mở công việc này'}
+                  title={item.sourceType === 'group_chat' || item.kind === 'group' ? 'Mở nhóm trao đổi' : item.kind === 'duty' ? 'Mở công tác này' : item.kind === 'todo' ? 'Mở Việc của tôi' : item.kind === 'people' ? `Mở ${peopleNotificationLabel(item)}` : item.kind === 'document' ? 'Mở văn bản này' : 'Mở công việc này'}
                   onClick={() => openItem(item)}
                 >
-                  <span>{item.sourceType === 'group_chat' || item.kind === 'group' ? 'Nhóm' : item.kind === 'duty' ? 'Công tác' : item.kind === 'todo' ? 'Việc của tôi' : item.kind === 'people' ? peopleNotificationLabel(item) : item.kind === 'tech' ? 'Kỹ thuật' : item.kind === 'feedback' ? 'Phản hồi' : item.sourceType === 'completion_rejected' ? 'Từ chối hoàn thành' : 'Công việc'} · {item.milestoneLabel}</span>
+                  <span>{item.sourceType === 'group_chat' || item.kind === 'group' ? 'Nhóm' : item.kind === 'duty' ? 'Công tác' : item.kind === 'todo' ? 'Việc của tôi' : item.kind === 'people' ? peopleNotificationLabel(item) : item.kind === 'tech' ? 'Kỹ thuật' : item.kind === 'document' ? 'Văn bản' : item.kind === 'feedback' ? 'Phản hồi' : item.sourceType === 'completion_rejected' ? 'Từ chối hoàn thành' : 'Công việc'} · {item.milestoneLabel}</span>
                   <strong>{item.title}</strong>
                   <small>{item.description}</small>
                 </button>

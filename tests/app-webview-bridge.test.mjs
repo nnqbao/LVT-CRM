@@ -96,6 +96,6 @@ test('web in the app shell: native sign-in, sign-out goes back to the app, files
   assert.match(bridge, /appWindow\.__lvtAppBack = handleAppBack;/);
   assert.match(bridge, /document\.documentElement\.classList\.contains\('mobile-nav-open'\)/, 'Back closes the menu drawer first');
   assert.doesNotMatch(bridge, /localStorage|__convexAuth|fetchAccessToken/, 'the bridge never touches tokens');
-  assert.match(read('src/work/WorkViews.jsx'), /if \(action === 'preview' && kind === 'pdf' && isInApp\(\)\) \{\n\s+await sendBlobToApp\(blob, fileName \|\| 'cong-van\.pdf', 'open'\);/);
+  assert.match(read('src/work/PrivateFileLink.jsx'), /if \(action === 'preview' && kind === 'pdf' && isInApp\(\)\) \{\n\s+await sendBlobToApp\(blob, fileName \|\| 'cong-van\.pdf', 'open'\);/);
   assert.match(read('src/profile/DevicesPanel.jsx'), /\{isInApp\(\) \? \(\n\s+<button type="button" className="primary-button devices-quick-sign-in" onClick=\{\(\) => postToApp\(\{ type: 'quick-sign-in' \}\)\}>/);
 });

@@ -119,3 +119,11 @@
 .rc-pick-list label:hover { background: var(--lvt-surface-muted); }
 .rc-pick-list small { display: block; color: var(--lvt-muted); font-size: 12px; }
 .rc-pick-list input { width: 16px; height: 16px; margin-top: 3px; }
+
+/* Văn bản mở từ thông báo; nút Xem trước nổi hơn Tải xuống. */
+.rg-entry { display: grid; gap: 12px; }
+.rg-entry p { margin: 0; color: var(--lvt-ink); font-size: 15px; line-height: 1.5; }
+.rg-entry-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-entry-files button { width: auto; min-height: 44px; margin: 0; padding: 0 16px; }
+.rg-actions button { white-space: nowrap; }
+.rg-actions .is-preview { border-color: var(--lvt-teal); background: var(--lvt-success-bg); color: var(--lvt-success-text); font-weight: 700; }

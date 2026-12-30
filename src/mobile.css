@@ -43,6 +43,9 @@ html.mobile-nav-open .lvt-bot { display: none; }
   .header-user .account-menu-trigger, .header-user .account-menu-avatar { width: 34px; height: 34px; }
   .header-user { flex: none; gap: 6px; }
 
+  /* The bell is not at the screen edge: its box would lose its left side. */
+  .notification-popover { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; max-width: none; }
+
   /* Room under the last card so Clicky never hides the final button. */
   .shell-main { padding-bottom: 76px; }
   .shell-main:has(.chat-hub) { padding-bottom: 0; }

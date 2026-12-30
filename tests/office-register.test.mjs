@@ -168,11 +168,11 @@ test('Sổ văn bản chia sẻ (góp ý tập huấn 2026-12-21): văn thư sha
   assert.match(setShares, /const actor = await writerOrThrow\(ctx\);/);
   assert.match(setShares, /doc\.role !== "nanny"/, 'never shared with a Bảo mẫu');
   assert.match(src, /export async function sharedEntryIdsFor/);
-  assert.match(src, /user\.role === "nanny"\) return new Set<string>\(\)/);
+  assert.match(src, /user\.role === "nanny"\) return \[\]/);
   assert.match(src, /\(await sharedEntryIdsFor\(ctx, actor\.user\)\)\.has\(String\(row\._id\)\)/, 'file download allowed for the people it is shared with');
   assert.equal(isPrimaryMenuVisible('register', { hasSharedRegister: true }), true);
   assert.equal(isPrimaryMenuVisible('register', {}), false);
-  assert.match(read('src/main.jsx'), /<RegisterPage sharedOnly=\{!session\.canReadRegister\} \/>/);
+  assert.match(read('src/main.jsx'), /<RegisterPage sharedOnly=\{!session\.canReadRegister\} focusTarget=\{activeFocusTarget\} \/>/);
 });
 
 test('Hồ sơ công khai tabs (góp ý tập huấn 2026-12-21): văn thư add / rename / reorder / remove; hồ sơ from Sổ văn bản Công khai', async () => {

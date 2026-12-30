@@ -332,3 +332,5 @@
   .notification-popover { animation: none; }
   .is-notification-focus { animation: none; }
 }
+
+.notification-popover-read-all { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--lvt-line); background: var(--lvt-success-bg); color: var(--lvt-success-text); font: inherit; font-size: 14px; font-weight: 700; }
