@@ -49,3 +49,10 @@ test('Trao đổi: mark everything read resets every conversation and the total'
   assert.deepEqual(Object.keys(patched).sort(), ['a', 'c', 'k']);
   assert.equal(patched.k.unreadTotal, 0);
 });
+
+test('a long file name never widens the preview past the screen', () => {
+  const css = read('src/work/work.css');
+  for (const block of ['.work-file-preview-dialog {', '.work-file-preview-content {', '.work-page-preview {']) {
+    assert.match(css.slice(css.indexOf(block)).split('}')[0], /grid-template-columns: minmax\(0, 1fr\)/, block);
+  }
+});

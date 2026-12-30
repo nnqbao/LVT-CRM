@@ -1249,6 +1249,8 @@
 
 .work-file-preview-dialog {
   display: grid;
+  /* A long file name must shorten, never widen the preview past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   width: 100vw;
   height: 100vh;
@@ -1272,6 +1274,8 @@
 }
 
 .work-file-preview-dialog > header strong {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   font-size: 14px;
   text-overflow: ellipsis;
@@ -1280,6 +1284,7 @@
 
 .work-file-preview-dialog > header > div {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 9px;
 }
@@ -1301,6 +1306,7 @@
 
 .work-file-preview-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
   background: #07111c;
@@ -2487,7 +2493,7 @@ fieldset.work-approver-block > legend b {
 .work-member-evidence { display: grid; gap: 4px; margin-top: 8px; }
 
 /* Page pictures of a document (PDF, Word, Excel). */
-.work-page-preview { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; min-height: 0; }
+.work-page-preview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; min-height: 0; }
 .work-page-scroll { overflow: auto; min-height: 0; padding: 8px; -webkit-overflow-scrolling: touch; }
 .work-page-image { display: grid; place-items: center; margin: 0 auto 8px; border: 1px solid var(--lvt-line); background: var(--lvt-paper); color: var(--lvt-muted); font-size: 14px; }
 .work-file-preview-content .work-page-image img { display: block; width: 100%; max-width: none; max-height: none; height: auto; margin: 0; }
