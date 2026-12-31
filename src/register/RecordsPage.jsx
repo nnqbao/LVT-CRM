@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import { messageFor } from '../lib/appErrorMessage';
@@ -171,7 +171,12 @@ export default function RecordsPage({ focusTarget = null }) {
     return (data?.records || []).filter((row) => !q || fold(`${row.title} ${row.decisionNumber} ${row.signer} ${row.issuer} ${row.aiSummary}`).includes(q));
   }, [data, search]);
 
-  if (yearsData === undefined || categoryData === undefined || data === undefined) return <p className="rg-muted">Đang tải hồ sơ…</p>;
+  // Only the list waits for a tab's data: the tabs, the tools and an open dialog stay in place.
+  const canWriteRef = useRef(false);
+  if (data) canWriteRef.current = data.canWrite;
+  const canWrite = canWriteRef.current;
+
+  if (yearsData === undefined || categoryData === undefined) return <p className="rg-muted">Đang tải hồ sơ…</p>;
   const flash = (text) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 3500);
@@ -193,7 +198,7 @@ export default function RecordsPage({ focusTarget = null }) {
         <div>
           <h3>{tabName} · năm học {year}</h3>
           <p className="rg-muted">
-            {rows.length} hồ sơ.{' '}
+            {data ? `${rows.length} hồ sơ.` : 'Đang tải…'}{' '}
             {unsorted ? 'Văn bản đã bật Công khai trong Sổ văn bản nhưng chưa đưa vào tab nào.' : 'Văn bản Công khai từ Sổ văn bản.'}
           </p>
         </div>
@@ -202,18 +207,18 @@ export default function RecordsPage({ focusTarget = null }) {
             {years.map((y) => <option key={y} value={y}>Năm học {y}</option>)}
           </select>
           <input type="search" className="rg-search" placeholder="Tìm nội dung, số, người ký…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm hồ sơ" />
-          {data.canWrite ? <button type="button" className="rg-secondary" onClick={() => setDialog({ kind: 'categories' })}>Quản lý tab</button> : null}
-          {data.canWrite && !unsorted ? <button type="button" className="rg-primary" onClick={() => setDialog({ kind: 'add' })}>+ Thêm hồ sơ</button> : null}
+          {canWrite ? <button type="button" className="rg-secondary" onClick={() => setDialog({ kind: 'categories' })}>Quản lý tab</button> : null}
+          {canWrite && !unsorted ? <button type="button" className="rg-primary" onClick={() => setDialog({ kind: 'add' })}>+ Thêm hồ sơ</button> : null}
         </div>
       </div>
 
-      {rows.length === 0 ? (
+      {!data ? <p className="rg-muted" role="status">Đang tải hồ sơ…</p> : rows.length === 0 ? (
         <div className="rg-empty">
           {data.records.length
             ? 'Không có hồ sơ nào khớp tìm kiếm.'
             : unsorted
               ? 'Không có văn bản Công khai nào chưa phân loại trong năm học này.'
-              : data.canWrite
+              : canWrite
                 ? 'Tab chưa có hồ sơ. Bấm “+ Thêm hồ sơ” để chọn từ văn bản đã bật Công khai.'
                 : 'Tab chưa có hồ sơ trong năm học này.'}
         </div>
@@ -237,7 +242,7 @@ export default function RecordsPage({ focusTarget = null }) {
                   <td data-label="Người ký">{row.signer}</td>
                   <td className="rg-actions">
                     {row.hasFile ? <RegisterFileButtons entry={row} /> : null}
-                    {data.canWrite && !unsorted ? (
+                    {canWrite && !unsorted ? (
                       <button
                         type="button"
                         onClick={async () => {

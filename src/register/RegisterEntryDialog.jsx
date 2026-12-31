@@ -17,12 +17,16 @@ export function RegisterFileButtons({ entry }) {
   );
 }
 
+// The bell item stays the page's focus target after closing; a remounted dialog must not open it again.
+// Tapping the same bell item later carries a new token, so it still opens.
+let closedToken = null;
+
 /** "Văn bản mới" opened from the bell or a push: what it is, and its file, without looking for it in the lists. */
 export default function RegisterEntryDialog({ focusTarget }) {
   const wanted = focusTarget?.sourceType === 'document_public' || focusTarget?.sourceType === 'document_shared' ? focusTarget : null;
   const [open, setOpen] = useState(null);
   useEffect(() => {
-    if (wanted) setOpen({ id: wanted.sourceId, token: wanted.token });
+    if (wanted && wanted.token !== closedToken) setOpen({ id: wanted.sourceId, token: wanted.token });
   }, [wanted?.token, wanted?.sourceId]);
   const entry = useQuery(anyApi.officeRegister.openEntry, open ? { entryId: open.id } : 'skip');
   if (!open || entry === undefined) return null;
@@ -30,7 +34,10 @@ export default function RegisterEntryDialog({ focusTarget }) {
     <BoardingModal
       title={entry ? [entry.docTypeName || 'Văn bản', entry.numberCode].filter(Boolean).join(' ') : 'Không mở được văn bản'}
       subtitle={entry ? [entry.issuedDate || entry.registerDate ? `Ngày ${dmy(entry.issuedDate || entry.registerDate)}` : '', entry.issuer, entry.signer].filter(Boolean).join(' · ') : 'Văn thư đã thôi công khai hoặc thôi chia sẻ văn bản này.'}
-      onClose={() => setOpen(null)}
+      onClose={() => {
+        closedToken = open.token;
+        setOpen(null);
+      }}
     >
       {entry ? (
         <div className="rg-entry">

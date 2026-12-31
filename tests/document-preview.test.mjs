@@ -69,3 +69,12 @@ test('Android rings only for feed items: every pushed kind is in notifications:f
     for (const [, kind] of read(`convex/${file}.ts`).matchAll(/sendToUsers, \{[\s\S]*?\bkind: "(\w+)"/g)) assert.ok(feedKinds.has(kind), `${file}: ${kind}`);
   }
 });
+
+test("a closed Văn bản mới dialog stays closed when Hồ sơ công khai changes tab", () => {
+  const dialog = readFileSync(new URL("../src/register/RegisterEntryDialog.jsx", import.meta.url), "utf8");
+  assert.match(dialog, /wanted\.token !== closedToken/);
+  assert.match(dialog, /closedToken = open\.token/);
+  const page = readFileSync(new URL("../src/register/RecordsPage.jsx", import.meta.url), "utf8");
+  // A tab without data yet must not replace (and so remount) the whole page.
+  assert.doesNotMatch(page, /\|\| data === undefined/);
+});
