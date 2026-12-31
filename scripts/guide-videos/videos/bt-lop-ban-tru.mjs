@@ -1,0 +1,56 @@
+// Bán trú (đợt 1 + 2): lớp bán trú, phần ăn và lưu ý dị ứng, báo cơm, điểm danh cuối buổi,
+// báo cơm & bếp, thực đơn, lịch ngày chay. Quản lý bán trú = Văn thư (clerk) in the fixtures.
+// Fixtures: guide-shots/harness/fixtures/boarding.js (fictional "Học sinh Mẫu NN" only).
+const tab = (text) => ({ css: '.boarding-page-tabs button', text });
+const mode = (text) => ({ css: '.bt-mode button', text });
+
+export default {
+  id: 'bt-lop-ban-tru',
+  title: 'Bán trú: lớp, báo cơm, điểm danh',
+  intro: 'Quản lý học sinh ăn và ngủ trưa bán trú: lớp bán trú, phần ăn và lưu ý dị ứng, báo cơm, điểm danh cuối buổi, tổng hợp cho bếp và thực đơn.',
+  outro: 'Cảm ơn thầy cô đã theo dõi. Nhớ luôn kiểm tra lưu ý dị ứng của các em trước giờ ăn.',
+  scenes: [
+    {
+      scenario: 'clerk',
+      path: '/ban-tru',
+      waitFor: '.bt-class-grid',
+      steps: [
+        { chapter: 'Lớp bán trú', step: 'Tổng quan', caption: 'Mở menu “Bán trú”. Quản lý bán trú thấy các tab: Lớp bán trú, Báo cơm và bếp, Thực đơn, Lịch ngày chay.', highlight: '.boarding-page-tabs', label: 'Các tab', hold: 1 },
+        { clear: true, caption: 'Mỗi thẻ là một lớp bán trú: phòng ngủ, số học sinh, số em ăn chay, người phụ trách. Dòng đỏ báo số em có lưu ý dị ứng.', highlight: { css: '.bt-class-card', nth: 0 }, label: 'Một lớp', hold: 1 },
+        { clear: true, step: 'Nhập danh sách', caption: 'Bấm “Nhập Excel” để nhập đúng file danh sách bán trú của trường. Hệ thống cho xem trước, chỉ thêm học sinh đã có trong hệ thống.', point: { css: '.bt-toolbar-actions button', text: 'Nhập Excel' }, hold: 1 },
+        { step: 'Phân công', caption: 'Bấm “Phân công” để chọn giáo viên bán trú hoặc cô bảo mẫu phụ trách lớp. Người được phân công chỉ thấy lớp của mình.', point: { css: '.bt-class-actions button', text: 'Phân công', nth: 0 }, hold: 1 },
+        { clear: true, chapter: 'Phần ăn và dị ứng', step: 'Mở lớp', caption: 'Bấm vào thẻ lớp để mở danh sách học sinh.', click: { css: '.bt-class-open', nth: 0 }, waitFor: '.bt-allergy-banner', hold: 1.2 },
+        { caption: 'Khung đỏ “Lưu ý dị ứng” luôn nằm trên cùng, ghi rõ từng em và món không được ăn.', highlight: '.bt-allergy-banner', label: 'Dị ứng', hold: 1 },
+        { clear: true, caption: 'Dòng của em có lưu ý dị ứng được tô đỏ, nhãn cảnh báo nằm ngay dưới tên.', highlight: { css: '.bt-table tr.has-allergy', nth: 0 }, hold: 1 },
+        { clear: true, step: 'Phần ăn', caption: 'Bấm “Phần ăn” ở một em để chọn chế độ ăn và ghi lưu ý dị ứng.', click: { css: '.bt-row-actions button', text: 'Phần ăn', nth: 0 }, waitFor: '.bt-modal', hold: 1.2 },
+        { caption: 'Chọn chế độ ăn: không chay, chay cả năm, chay Phật giáo hoặc chay Công giáo. Em chay theo đạo tự ăn chay đúng ngày trong lịch.', highlight: '.bt-radio-row', hold: 1 },
+        { clear: true, caption: 'Ô lưu ý dị ứng viền đỏ: ghi rõ món em không được ăn. Bếp và giáo viên đều thấy.', highlight: '.bt-field-allergy', hold: 1 },
+        { clear: true, caption: 'Khi lịch chay chung bị thiếu ngày, thêm ngày ăn chay hoặc ăn mặn riêng cho em đó, rồi bấm “Lưu”.', point: '.bt-modal .work-primary-button', hold: 1 },
+        { clear: true, click: { css: '.bt-modal .work-ghost-button', text: 'Đóng' }, hold: 0.8 },
+        { top: true },
+        { chapter: 'Báo cơm', step: 'Báo cơm', caption: 'Chọn “Báo cơm”. Mọi em đều ăn, trừ em được bấm “Nghỉ”.', click: mode('Báo cơm'), waitFor: '.bt-toggle-list', hold: 1 },
+        { caption: 'Số em ăn và số em báo nghỉ hiện ở đây, suất ăn tự trừ.', highlight: '.bt-report-total', hold: 1 },
+        { clear: true, caption: 'Em nào nghỉ, bấm nút “Ăn” để đổi thành “Nghỉ”. Sau giờ chốt chín giờ sáng, chỉ Quản lý bán trú sửa được.', point: { css: '.bt-toggle-list button', nth: 2 }, hold: 1 },
+        { clear: true },
+        { top: true },
+        { chapter: 'Điểm danh cuối buổi', step: 'Điểm danh', caption: 'Cuối buổi bán trú, chọn “Điểm danh cuối buổi”.', click: mode('Điểm danh cuối buổi'), waitFor: '.bt-sticky-actions', hold: 1 },
+        { caption: 'Bấm vào em vắng, nút chuyển sang “Vắng” màu đỏ.', click: { css: '.bt-toggle-list button', nth: 3 }, hold: 1.2 },
+        { caption: 'Xong thì bấm “Lưu điểm danh”. Giáo viên bán trú và cô bảo mẫu phụ trách lớp đều điểm danh được.', point: '.bt-sticky-actions .bt-primary', hold: 1 },
+        { clear: true },
+        { top: true },
+        { chapter: 'Báo cơm và bếp', step: 'Tổng hợp', caption: 'Tab “Báo cơm và bếp” tổng hợp suất ăn của cả trường trong ngày.', click: tab('Báo cơm & bếp'), waitFor: '.bt-cutoff', hold: 1 },
+        { caption: 'Tổng suất, chia theo thực đơn bình thường, chay Phật giáo, chay Công giáo, cùng số báo nghỉ và số vắng cuối buổi.', highlight: '.bt-stat-row', hold: 1 },
+        { clear: true, caption: 'Bảng theo từng phòng: sĩ số, báo nghỉ, suất ăn, số em vắng, lớp nào chưa điểm danh.', highlight: { css: '.bt-table-wrap', nth: 0 }, hold: 1 },
+        { clear: true, step: 'Xuất Excel', caption: 'Bấm “Xuất Excel” để gửi bếp. Trang đầu tiên của file là danh sách lưu ý dị ứng.', point: { css: '.bt-toolbar-actions button', text: 'Xuất Excel' }, hold: 1 },
+        { clear: true },
+        { top: true },
+        { chapter: 'Thực đơn', step: 'Thực đơn', caption: 'Tab “Thực đơn”: mỗi ngày có thực đơn bình thường, chay Phật giáo, chay Công giáo được ăn cá, và món tráng miệng.', click: tab('Thực đơn'), waitFor: '.bt-menu-week', hold: 1 },
+        { caption: 'Thứ sáu hằng tuần, Quản lý bán trú nhập thực đơn tuần sau. Bấm “Chép từ tuần trước” để đỡ nhập lại.', point: { css: '.bt-toolbar-actions button', text: 'Chép từ tuần trước' }, hold: 1 },
+        { clear: true },
+        { top: true },
+        { chapter: 'Lịch ngày chay', step: 'Lịch chay', caption: 'Tab “Lịch ngày chay”: chọn Phật giáo hoặc Công giáo.', click: tab('Lịch ngày chay'), waitFor: '.bt-quick', hold: 1 },
+        { caption: 'Dùng nút chọn nhanh: mùng một và rằm, hoặc mọi thứ sáu, Mùa Chay. Bấm từng ngày để thêm bớt, rồi bấm “Lưu lịch”.', highlight: '.bt-quick', hold: 1 },
+      ],
+    },
+  ],
+};

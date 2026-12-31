@@ -1,7 +1,8 @@
 import { OfficialDutyHeader } from './DutyWorkspaceTabs';
-import { canOpenDutyContentEditor } from './sharedDutySchedule.js';
+import { canOpenDutyContentEditor, SHARED_SCHEDULE_DRAFT_MARK } from './sharedDutySchedule.js';
 import { DutyChatButton } from './DutyChatButton';
 import { CardIconButton, PencilIcon } from '../lib/CardActionIcons';
+import { DutySourceChip } from './DutySourceTag';
 import '../work/work.css';
 
 function DutyContentLabel({ content, edited }) {
@@ -18,17 +19,30 @@ export default function DutyScheduleTable({
   rows,
   onEditContent = null,
   onSelectEvent = null,
+  draft = false,
+  // Lịch công tác cá nhân (góp ý tập huấn 2026-12-21): the sheet hides Thành phần, rosters were too long.
+  hideParticipants = false,
+  // Name the source on each row (Lịch công tác cá nhân mixes all four); the shared sheet only has văn thư rows.
+  showSource = false,
 }) {
   return (
-    <article className="lct-sheet" aria-label={title}>
+    <article
+      className={draft ? 'lct-sheet is-draft' : 'lct-sheet'}
+      aria-label={draft ? `${title} (${SHARED_SCHEDULE_DRAFT_MARK})` : title}
+      data-draft-mark={draft ? SHARED_SCHEDULE_DRAFT_MARK : undefined}
+    >
       <OfficialDutyHeader title={title} />
-      <table className="lct-table">
+      {draft ? <p className="lct-draft-mark">{SHARED_SCHEDULE_DRAFT_MARK}</p> : null}
+      {/* On phones the sheet scrolls sideways inside this box; the Ngày column stays pinned. */}
+      {hideParticipants ? null : <p className="lct-swipe-hint" aria-hidden="true">Vuốt bảng sang trái để xem Địa điểm, Thành phần →</p>}
+      <div className="lct-table-scroll">
+      <table className={hideParticipants ? 'lct-table no-participants' : 'lct-table'}>
         <colgroup>
           <col className="lct-col-day" />
           <col className="lct-col-time" />
           <col className="lct-col-content" />
           <col className="lct-col-place" />
-          <col className="lct-col-people" />
+          {hideParticipants ? null : <col className="lct-col-people" />}
         </colgroup>
         <thead>
           <tr>
@@ -36,7 +50,7 @@ export default function DutyScheduleTable({
             <th>Thời gian</th>
             <th>Nội dung</th>
             <th>Địa điểm</th>
-            <th>Thành phần</th>
+            {hideParticipants ? null : <th>Thành phần</th>}
           </tr>
         </thead>
         <tbody>
@@ -47,16 +61,22 @@ export default function DutyScheduleTable({
             return (
               <tr
                 key={`${row.dayIso}-${row.eventId || 'empty'}-${index}`}
-                className={selectable ? 'lct-row-selectable' : undefined}
+                className={[
+                  selectable ? 'lct-row-selectable' : '',
+                  row.approvalChange ? 'lct-row-pending' : '',
+                  row.sourceKind ? `src-${row.sourceKind}` : '',
+                ].filter(Boolean).join(' ') || undefined}
+                title={row.approvalChange === 'added' ? 'Công tác mới, chưa duyệt' : row.approvalChange ? 'Đã sửa, chưa duyệt' : undefined}
                 onClick={selectable ? () => onSelectEvent(row) : undefined}
               >
                 {row.showDay ? (
-                  <th scope="row" rowSpan={row.rowSpan}>{row.dayLabel}</th>
+                  <th scope="row" rowSpan={row.rowSpan} className="lct-day-cell">{row.dayLabel}</th>
                 ) : null}
-                <td>{row.time}</td>
+                <td className="lct-time-cell">{row.time}</td>
                 <td className={editable ? 'lct-content-cell is-editable' : 'lct-content-cell'}>
                   <div className="lct-content-with-actions">
                     <div className="lct-content-text">
+                      {showSource && row.eventId ? <DutySourceChip item={row} /> : null}
                       {editable ? (
                         <button
                           type="button"
@@ -96,12 +116,28 @@ export default function DutyScheduleTable({
                   </div>
                 </td>
                 <td>{row.location}</td>
-                <td>{row.participants}</td>
+                {hideParticipants ? null : <td>
+                  {row.participants || !editable ? (
+                    row.participants
+                  ) : (
+                    <button
+                      type="button"
+                      className="lct-add-participants"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEditContent(row);
+                      }}
+                    >
+                      + Thêm thành phần
+                    </button>
+                  )}
+                </td>}
               </tr>
             );
           })}
         </tbody>
       </table>
+      </div>
     </article>
   );
 }

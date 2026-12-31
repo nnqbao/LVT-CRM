@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from 'convex/react';
 import { anyApi } from 'convex/server';
+import { ChevronDownIcon, ChevronRightIcon } from '../lib/CardActionIcons';
 
 function reminderErrorMessage(error) {
   const raw = String(error?.data ?? error?.message ?? error ?? '');
@@ -26,12 +27,26 @@ export function reminderMapFromList(data) {
   return new Map((data?.items || []).map((item) => [String(item.sourceId), item]));
 }
 
-export function PersonalReminderLayout({ show = false, panel = null, children }) {
-  if (!show) return children;
+/**
+ * Card with the reminder panel beside it. With function children the card gets a "Nhắc việc" button that folds
+ * the panel (owner 2026-12-22): open on wide screens, folded on phones so the list stays short.
+ */
+export function PersonalReminderLayout({ show = false, panel = null, enabled = false, children }) {
+  const foldable = typeof children === 'function';
+  const [open, setOpen] = useState(() => !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches));
+  const toggle = show && foldable ? (
+    <button type="button" className={`reminder-fold${open ? ' is-open' : ''}`} onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+      <span>{enabled ? 'Đang nhắc' : 'Nhắc việc'}</span>
+      {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
+    </button>
+  ) : null;
+  const content = foldable ? children(toggle) : children;
+  if (!show) return content;
+  const visible = !foldable || open;
   return (
-    <div className="duty-card-layout">
-      <div className="duty-card-main-col">{children}</div>
-      {panel}
+    <div className={`duty-card-layout${visible ? '' : ' is-folded'}`}>
+      <div className="duty-card-main-col">{content}</div>
+      {visible ? panel : null}
     </div>
   );
 }

@@ -27,10 +27,10 @@ function defaultDeviceName(kind: string) {
 }
 
 function defaultPlatformLabel(kind: string) {
-  if (kind === "android") return "CRM Lê Văn Tám Android";
-  if (kind === "ios") return "CRM Lê Văn Tám iOS";
-  if (kind === "web") return "CRM Lê Văn Tám Web";
-  return "CRM Lê Văn Tám";
+  if (kind === "android") return "THCS Lê Văn Tám DMS Android";
+  if (kind === "ios") return "THCS Lê Văn Tám DMS iOS";
+  if (kind === "web") return "THCS Lê Văn Tám DMS Web";
+  return "THCS Lê Văn Tám DMS";
 }
 
 function mapSessionRow(

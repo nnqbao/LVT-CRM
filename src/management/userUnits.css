@@ -1,0 +1,40 @@
+/* Phòng ban + chức vụ phòng ban in Thiết lập người dùng: full width, one row per Phòng ban. */
+.user-units-field { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.user-units-field legend { margin: 0 0 8px; padding: 0; color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+.user-units-field ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.user-units-field li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 46px; gap: 8px; min-width: 0; }
+.user-units-field select { width: 100%; min-width: 0; min-height: 46px; margin: 0; }
+.user-units-field li small { grid-column: 1 / -1; color: var(--lvt-warning-text); font-size: 13px; }
+.user-units-field p { margin: 0; color: var(--lvt-muted); font-size: 14px; }
+.user-units-remove { width: 46px; min-height: 46px; padding: 0; border: 1px solid var(--lvt-line); border-radius: 10px; color: var(--lvt-danger-text); background: var(--lvt-surface); font-size: 22px; line-height: 1; }
+.user-units-add { justify-self: start; min-height: 44px; padding: 0 16px; border: 1px dashed var(--lvt-teal); border-radius: 10px; color: var(--lvt-teal-text); background: var(--lvt-success-bg); font-size: 14px; font-weight: 700; }
+.user-units-add:disabled { opacity: .5; }
+@media (max-width: 640px) {
+  .user-units-field li { grid-template-columns: minmax(0, 1fr) 46px; padding: 10px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-surface); }
+  .user-units-field li select:first-child { grid-column: 1 / -1; }
+  .user-units-add { justify-self: stretch; }
+  /* The user list becomes one card per person: nothing (Phòng ban, Sửa…) is off-screen to the right. */
+  .users-management .user-table.wide-table { overflow: visible; border: 0; background: none; box-shadow: none; }
+  .users-management .user-table .user-table-head { display: none; }
+  .users-management .user-table .user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; width: auto; min-width: 0; margin-bottom: 10px; padding: 14px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+  .users-management .user-table .user-row > * { min-width: 0; overflow-wrap: anywhere; }
+  .users-management .user-table .user-row > .meta-stack, .users-management .user-table .user-row > .row-actions { grid-column: 1 / -1; }
+  .users-management .user-table .user-row > .live-tag, .users-management .user-table .user-row > .pending-tag { justify-self: start; }
+  .users-management .user-table .meta-stack span { font-size: 14px; }
+  .users-management .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .modern-management.users-management .user-table .user-row .row-actions button { min-height: 42px; padding: 0 14px; font-size: 14px; }
+}
+
+/* Giới tính (owner 2026-12-22): two large choices in the form, one tap in the list while it is missing. */
+.user-gender-field { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.user-gender-field legend { margin: 0 0 8px; padding: 0; color: var(--lvt-muted); font-size: 13px; font-weight: 700; }
+.user-gender-field small { grid-column: 1 / -1; color: var(--lvt-muted); font-size: 13px; }
+.user-gender-field label { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin: 0; border: 2px solid var(--lvt-line); border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; }
+.user-gender-field label input { width: 18px !important; min-width: 18px; height: 18px !important; min-height: 18px !important; margin: 0; padding: 0; }
+.user-gender-field label.is-nam, .user-gender-quick button.is-nam { color: var(--lvt-nam) !important; }
+.user-gender-field label.is-nu, .user-gender-quick button.is-nu { color: var(--lvt-nu) !important; }
+.user-gender-field label.is-nam.is-chosen { border-color: var(--lvt-nam); background: var(--lvt-nam-bg); }
+.user-gender-field label.is-nu.is-chosen { border-color: var(--lvt-nu); background: var(--lvt-nu-bg); }
+.user-gender-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.user-gender-quick button { min-width: 56px; min-height: 32px; padding: 0 10px; border: 2px solid currentColor; border-radius: 8px; background: var(--lvt-surface); font-size: 13px; font-weight: 800; }
+@media (max-width: 640px) { .user-gender-quick button { min-height: 42px; min-width: 64px; } }

@@ -1,0 +1,33 @@
+/* Góp ý kỹ thuật: header bug button, form, Super Admin page (DESIGN.md tokens only). */
+.header-bug-button { position: relative; display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--lvt-line); border-radius: 12px; color: var(--lvt-ink-soft); background: var(--lvt-surface); cursor: pointer; }
+.header-bug-button:hover { border-color: var(--lvt-teal); color: var(--lvt-navy); }
+.header-bug-button::before { position: absolute; inset: -5px -3px; content: ""; }
+.header-bug-button svg { width: 20px; height: 20px; }
+
+.tech-form { display: grid; gap: 14px; }
+.tech-form label, .tech-note { display: grid; gap: 6px; color: var(--lvt-ink); font-size: 14px; font-weight: 700; }
+.tech-form textarea, .tech-note textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--lvt-line); border-radius: 10px; color: var(--lvt-ink); font: inherit; font-size: 16px; font-weight: 400; resize: vertical; }
+.tech-form small { color: var(--lvt-muted); font-size: 13px; }
+.tech-kinds, .tech-status { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+.tech-kinds button, .tech-status button { min-height: 44px; padding: 6px 8px; border: 1px solid var(--lvt-line); border-radius: 10px; color: var(--lvt-ink); background: transparent; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tech-kinds button.is-active, .tech-status button.is-active { border-color: var(--lvt-teal); color: var(--lvt-navy); background: var(--lvt-success-bg); }
+.tech-photo { display: flex; align-items: center; gap: 12px; }
+.tech-photo img { max-width: 120px; max-height: 160px; border: 1px solid var(--lvt-line); border-radius: 8px; }
+
+.tech-filter { display: flex; align-items: center; gap: 10px; color: var(--lvt-ink); font-size: 14px; font-weight: 700; }
+.tech-filter select { min-height: 44px; padding: 0 10px; border: 1px solid var(--lvt-line); border-radius: 8px; color: var(--lvt-ink); background: var(--lvt-surface); font: inherit; }
+.tech-list { display: grid; gap: 12px; }
+.tech-card { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+.tech-card.is-done { background: var(--lvt-surface-muted); }
+.tech-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--lvt-navy); font-size: 15px; }
+.tech-card small, .tech-card details { color: var(--lvt-muted); font-size: 13px; overflow-wrap: anywhere; }
+.tech-card details summary { min-height: 32px; cursor: pointer; font-weight: 700; }
+.tech-card details p { margin: 4px 0; }
+.tech-card pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.tech-card > .rg-secondary { justify-self: start; min-height: 44px; }
+.tech-message { margin: 0; color: var(--lvt-ink); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tech-tag { padding: 3px 9px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--lvt-navy); background: var(--lvt-success-bg); }
+.tech-tag.is-bug, .tech-tag.is-error { color: var(--lvt-danger-text); background: var(--lvt-danger-bg); }
+.tech-report-photo { max-width: 100%; max-height: 70vh; border: 1px solid var(--lvt-line); border-radius: 8px; object-fit: contain; }
+.tech-crash { display: grid; justify-items: start; gap: 12px; margin: 24px 16px; padding: 20px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--lvt-paper); }
+.tech-crash h3, .tech-crash p { margin: 0; }

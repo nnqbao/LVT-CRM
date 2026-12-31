@@ -1,9 +1,13 @@
 import {
+  canAssignViaUnit,
   cleanDutyContent,
   cleanDutyLocationText,
   cleanDutyOtherParticipants,
   cleanDutyTitle,
+  isTeamLeadLevel,
+  isOperationalManagerRole,
   normalizeDutyClock,
+  type UnitLead,
 } from "./assignmentPolicy.ts";
 
 function activePositionLevel(
@@ -32,6 +36,28 @@ function isSameDepartmentSubordinate(
   return canApproveLevel(activePositionLevel(actor, positions), activePositionLevel(target, positions));
 }
 
+export type DutyWriter = { user: any; isOps: boolean; positions: any[]; unitLeads?: UnitLead[] };
+
+/**
+ * How a non-ops creator reaches a participant: "department" = tổ trưởng / tổ phó → lower level in the same Tổ;
+ * "unit" = Trưởng / Phó phòng → members of that Phòng ban (same limits as Công việc: never an admin/mod
+ * account, never Ban giám hiệu at or above the leader's level). null = not allowed.
+ */
+export function dutyTargetRoute(actor: DutyWriter, target: any): "department" | "unit" | null {
+  const actorLevel = activePositionLevel(actor.user, actor.positions);
+  if (isTeamLeadLevel(actorLevel) && isSameDepartmentSubordinate(actor.user, target, actor.positions)) return "department";
+  const targetLevel = activePositionLevel(target, actor.positions);
+  if (isOperationalManagerRole(String(target.role || "")) || (targetLevel >= 4 && actorLevel <= targetLevel)) return null;
+  return canAssignViaUnit(String(actor.user._id), String(target._id), actor.unitLeads || []) ? "unit" : null;
+}
+
+/** Stored on the duty so every calendar can colour it by who it comes from. */
+export function dutySourceForWriter(actor: DutyWriter, participants: any[]): "school" | "department" | "unit" {
+  if (actor.isOps) return "school";
+  if (participants.some((user) => dutyTargetRoute(actor, user) === "unit")) return "unit";
+  return isTeamLeadLevel(activePositionLevel(actor.user, actor.positions)) ? "department" : "unit";
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
@@ -58,6 +84,7 @@ export function cleanDutyInput(args: {
   content: string;
   locationText: string;
   departmentIds: string[];
+  unitIds?: string[];
   participantUserIds: string[];
   otherParticipants?: string;
 }) {
@@ -86,6 +113,7 @@ export function cleanDutyInput(args: {
     locationText: cleanDutyLocationText(args.locationText),
     locationIds: [] as string[],
     departmentIds: uniq(args.departmentIds || []),
+    unitIds: uniq(args.unitIds || []),
     participantUserIds: uniq(args.participantUserIds || []),
     otherParticipants: cleanDutyOtherParticipants(args.otherParticipants),
   };
@@ -94,30 +122,44 @@ export function cleanDutyInput(args: {
 export function evaluateDutyRefs(
   input: {
     departmentIds: string[];
+    unitIds?: string[];
     participantUserIds: string[];
     otherParticipants?: string;
   },
-  actor: { user: any; isOps: boolean; positions: any[] },
+  actor: DutyWriter,
   catalogs: {
     departments: { _id: string; active?: boolean }[];
-    users: { _id: string; status?: string; departmentId?: string; positionId?: string }[];
+    units?: { _id: string; active?: boolean }[];
+    users: { _id: string; status?: string; role?: string; departmentId?: string; positionId?: string }[];
   },
 ): string | null {
   if (!actor.isOps && input.departmentIds.length) {
     return "DUTY_DEPARTMENT_FORBIDDEN";
   }
+  // Phòng ban, like Tổ chuyên môn, is a văn thư (admin/mod) quick pick.
+  if (!actor.isOps && (input.unitIds || []).length) {
+    return "DUTY_UNIT_FORBIDDEN";
+  }
   for (const id of input.departmentIds) {
     const row = catalogs.departments.find((d) => String(d._id) === String(id));
     if (!row?.active) return "INVALID_DEPARTMENT";
   }
+  for (const id of input.unitIds || []) {
+    const row = (catalogs.units || []).find((u) => String(u._id) === String(id));
+    if (!row?.active) return "INVALID_UNIT";
+  }
   for (const id of input.participantUserIds) {
     const user = catalogs.users.find((row) => String(row._id) === String(id));
     if (!user || user.status !== "active") return "INVALID_PARTICIPANT";
-    if (!actor.isOps && !isSameDepartmentSubordinate(actor.user, user, actor.positions)) {
+    // Bảo mẫu (lib NANNY_ROLE) is never a Thành phần of Lịch công tác.
+    if (user.role === "nanny") return "NANNY_NOT_ALLOWED";
+    if (!actor.isOps && !dutyTargetRoute(actor, user)) {
       return "NOT_A_SUBORDINATE";
     }
   }
+  // Văn thư may publish the 4-column sheet first and add Thành phần later.
   if (
+    !actor.isOps &&
     !input.departmentIds.length &&
     !input.participantUserIds.length &&
     !String(input.otherParticipants || "").trim()

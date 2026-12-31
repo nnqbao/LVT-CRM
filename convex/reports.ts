@@ -10,15 +10,25 @@ import {
   getWorkAssignerMode,
   isOperationalManagerRole,
   isSameDepartmentSubordinate,
+  isStaffDirectoryUser,
   resolveUserMenuAccess,
   WORK_ASSIGNER_MODE_ADMIN_MOD,
 } from "./lib";
 import { canCreateAssignments, dutyListTitle, dutyLocationLabel } from "./assignmentPolicy";
+import {
+  filterUsersInModeratorScope,
+  isWorkDocumentInModeratorScope,
+  moderatorDepartmentScope,
+  workDocumentScopeAssignments,
+} from "./moderatorScope";
 import { dutyTiming, requireDutiesAccess } from "./duties";
+import { loadUnitLeads } from "./unitRoster";
+import { canReviewerEditDuty, dutyHasPendingChange, dutySourceKind, isDutyWeekReviewer, isTeamDuty, projectPublicDuty } from "./dutyApproval";
 import {
   dutyListDateWindow,
   dutyScheduleRevision,
   loadActiveDutiesOverlapping,
+  loadPublicDutiesOverlapping,
   loadDocsByIds,
   parseDutyDateRange,
 } from "./dutyRange";
@@ -34,9 +44,12 @@ function mapNames(ids: string[], rows: { _id: string; name: string }[]) {
 
 function userIsParticipant(
   user: { _id: string; departmentId?: string },
-  duty: { departmentIds: string[]; participantUserIds: string[] },
+  duty: { departmentIds: string[]; participantUserIds: string[]; unitUserIds?: string[] },
 ) {
   if (duty.participantUserIds.some((id) => String(id) === String(user._id))) {
+    return true;
+  }
+  if ((duty.unitUserIds || []).some((id) => String(id) === String(user._id))) {
     return true;
   }
   return Boolean(
@@ -118,11 +131,13 @@ function bumpKpi(
   else kpi.incomplete += 1;
 }
 
+/** Active school staff (Bảo mẫu never appear in report statistics). */
 async function loadActiveUsers(ctx: { db: any }) {
-  return ctx.db
+  const rows = await ctx.db
     .query("users")
     .withIndex("by_status", (q: any) => q.eq("status", "active"))
     .collect();
+  return rows.filter(isStaffDirectoryUser);
 }
 
 async function loadActiveDepartmentUsers(ctx: { db: any }, departmentId?: string) {
@@ -131,7 +146,9 @@ async function loadActiveDepartmentUsers(ctx: { db: any }, departmentId?: string
     .query("users")
     .withIndex("by_department", (q: any) => q.eq("departmentId", String(departmentId)))
     .collect();
-  return rows.filter((user: { status?: string }) => user.status === "active");
+  return rows.filter((user: { status?: string; role?: string }) =>
+    user.status === "active" && isStaffDirectoryUser(user),
+  );
 }
 
 async function loadAttendancesForDuties(ctx: { db: any }, dutyIds: string[]) {
@@ -201,6 +218,15 @@ function buildDutyCalendarRevision(input: {
   });
 }
 
+/**
+ * Văn thư (admin/mod) see working rows, flagged when BGH has not approved them.
+ * Everyone else only sees approved copies.
+ */
+async function loadCalendarDuties(ctx: { db: any }, isAdmin: boolean, startDate: string, endDate: string) {
+  if (isAdmin) return loadActiveDutiesOverlapping(ctx, startDate, endDate);
+  return loadPublicDutiesOverlapping(ctx, startDate, endDate);
+}
+
 async function resolveVisibleDutyUser(
   ctx: { db: any },
   actor: { _id: string; departmentId?: string; positionId?: string },
@@ -240,7 +266,7 @@ export const dutyCalendar = query({
 
     const [seedUsers, dutiesInWindow, attendanceConfirmationEnabled] = await Promise.all([
       canViewAll ? loadActiveUsers(ctx) : loadActiveDepartmentUsers(ctx, actor.departmentId),
-      loadActiveDutiesOverlapping(ctx, startDate, endDate),
+      loadCalendarDuties(ctx, isAdmin, startDate, endDate),
       getBooleanSystemSetting(
         ctx,
         DUTY_ATTENDANCE_CONFIRMATION_SETTING_KEY,
@@ -257,7 +283,8 @@ export const dutyCalendar = query({
       ...seedUsers.map((user: { positionId?: string }) => user.positionId),
     ]);
     const actorLevel = activePositionLevel(actor, positions);
-    const canCreate = canCreateAssignments(actor.role, actorLevel);
+    const canCreate = canCreateAssignments(actor.role, actorLevel) || (await loadUnitLeads(ctx, String(actor._id))).length > 0;
+    const isReviewer = !isAdmin && isDutyWeekReviewer(actor, actorLevel);
     const canManageSubordinates =
       attendanceConfirmationEnabled && !isAdmin && canEdit && actorLevel > 0;
     const visibleUsers = canViewAll
@@ -392,7 +419,7 @@ export const dutyCalendar = query({
               departmentName:
                 (participant.departmentId
                   ? departmentMap.get(String(participant.departmentId))?.name
-                  : "") || "Chưa gán phòng ban",
+                  : "") || "Chưa gán tổ chuyên môn",
               status: selectedAttendance(String(duty._id), String(participant._id)),
             }))
           : [];
@@ -414,6 +441,7 @@ export const dutyCalendar = query({
             (participant) => participant.name || participant.email || "",
           ).filter(Boolean),
           otherParticipants: String(duty.otherParticipants || "").trim(),
+          sourceKind: dutySourceKind(duty),
           createdAt: duty.createdAt,
           updatedAt: duty.updatedAt,
           assignmentType: duty.participantUserIds.some(
@@ -422,9 +450,13 @@ export const dutyCalendar = query({
             ? "individual"
             : "department",
           attendanceStatus: selectedAttendance(String(duty._id), String(selectedUser._id)),
+          awaitingApproval: isAdmin && dutyHasPendingChange(duty),
           canManage: isAdmin || String(duty.createdBy || "") === String(actor._id),
+          // BGH corrects school rows directly (reviewerUpdate re-checks on the server).
+          canReviewerEdit: isReviewer && canReviewerEditDuty(actor, actorLevel, duty),
+          canViewHistory: isAdmin || isReviewer || String(duty.createdBy || "") === String(actor._id),
           canMarkSelectedUser,
-          canMarkAttendance: canMarkSelectedUser && timing.isOngoing,
+          canMarkAttendance: canMarkSelectedUser && timing.isOngoing && Boolean(projectPublicDuty(duty)),
           timing: {
             isOngoing: timing.isOngoing,
             isUpcoming: timing.isUpcoming,
@@ -485,7 +517,7 @@ export const dutyCalendarRevision = query({
     const { user: actor, access, isAdmin } = await requireDutiesAccess(ctx);
     const selectedUser = await resolveVisibleDutyUser(ctx, actor, access, isAdmin, args.userId);
     const [dutiesInWindow, attendanceConfirmationEnabled] = await Promise.all([
-      loadActiveDutiesOverlapping(ctx, startDate, endDate),
+      loadCalendarDuties(ctx, isAdmin, startDate, endDate),
       getBooleanSystemSetting(
         ctx,
         DUTY_ATTENDANCE_CONFIRMATION_SETTING_KEY,
@@ -546,7 +578,7 @@ export const workCalendar = query({
       ctx.db.query("departments").collect(),
       ctx.db.query("positions").collect(),
     ]);
-    const activeUsers = users.filter((user) => user.status === "active");
+    const activeUsers = users.filter((user) => user.status === "active" && isStaffDirectoryUser(user));
     const activeDocuments = documents.filter((document) => document.active);
     const activeWorkItems = workItems.filter((item) => item.active);
     const activeTasks = personalTasks.filter((task) => task.active);
@@ -563,8 +595,10 @@ export const workCalendar = query({
       isOperationalManagerRole(actor.role) || menuAccess.reports === "view_all";
     const actorLevel = isOperationalManagerRole(actor.role)
       ? 5 : activePositionLevel(actor, positions);
+    // Báo cáo: a department-scoped moderator's view_all narrows to their department (+ self).
+    const actorScope = moderatorDepartmentScope(actor);
     const visibleUsers = canViewAll
-      ? activeUsers
+      ? filterUsersInModeratorScope(actorScope, activeUsers, String(actor._id))
       : activeUsers.filter(
           (user) =>
             String(user._id) === String(actor._id) ||
@@ -596,8 +630,15 @@ export const workCalendar = query({
     const kpi = emptyKpi();
 
     if (selectedCanViewAll) {
+      const usersById = new Map(users.map((user) => [String(user._id), user]));
+      const selectedScope = moderatorDepartmentScope(selectedUser);
       for (const document of activeDocuments) {
         if (!inRange(document.deadline) || !["approved", "pending"].includes(document.status)) continue;
+        const assignments = workDocumentScopeAssignments(document);
+        if (
+          !isWorkDocumentInModeratorScope(actorScope, assignments, usersById)
+          || !isWorkDocumentInModeratorScope(selectedScope, assignments, usersById)
+        ) continue;
         events.push({
           _id: String(document._id),
           content: document.fileName || document.content || "Công văn chưa đặt tên",
@@ -656,11 +697,11 @@ export const workCalendar = query({
           status,
           qualityPercent: qualityPercent ?? null,
           kind: type === "individual" ? "personal_task" : "department_work",
-          kindLabel: type === "individual" ? "Công việc cá nhân" : "Việc phòng ban",
+          kindLabel: type === "individual" ? "Công việc cá nhân" : "Việc của tổ",
           departmentName:
             type === "individual"
               ? "Cá nhân"
-              : departmentsById.get(String(item.departmentId))?.name || "Chưa gán phòng ban",
+              : departmentsById.get(String(item.departmentId))?.name || "Chưa gán tổ chuyên môn",
           documentName: document.fileName || "Công văn",
         });
       }
@@ -684,9 +725,9 @@ export const workCalendar = query({
             deadline: item.deadline,
             status,
             kind: "department_work",
-            kindLabel: "Việc phòng ban",
+            kindLabel: "Việc của tổ",
             departmentName:
-              departmentsById.get(String(item.departmentId))?.name || "Chưa gán phòng ban",
+              departmentsById.get(String(item.departmentId))?.name || "Chưa gán tổ chuyên môn",
             documentName: document.fileName || "Công văn",
           });
         }
@@ -726,11 +767,34 @@ export const workCalendar = query({
             kind: "personal_task",
             kindLabel: "Công việc cá nhân",
             departmentName:
-              departmentsById.get(String(item.departmentId))?.name || "Chưa gán phòng ban",
+              departmentsById.get(String(item.departmentId))?.name || "Chưa gán tổ chuyên môn",
             documentName: document.fileName || "Công văn",
           });
         }
       }
+    }
+
+    // Báo cáo công việc/công tác (góp ý tập huấn 2026-12-21): the person's công tác in the same calendar,
+    // approved copies only (what teachers see). Team (tổ) duties only for viewers who could see them.
+    const duties = await loadPublicDutiesOverlapping(ctx, startDate, endDate);
+    const seesTeamDuties =
+      canViewAll || String(actor._id) === String(selectedUser._id) || (Boolean(actor.departmentId) && String(actor.departmentId) === String(selectedUser.departmentId || ""));
+    for (const duty of duties as any[]) {
+      if (!userIsParticipant(selectedUser as any, duty)) continue;
+      if (isTeamDuty(duty) && !seesTeamDuties) continue;
+      const timing = duty.allDay ? "Cả ngày" : [duty.startTime, duty.endTime].filter(Boolean).join(" – ");
+      events.push({
+        _id: `duty:${String(duty._id)}`,
+        content: dutyListTitle(duty) || "Công tác",
+        startDate: duty.startDate,
+        endDate: duty.endDate || duty.startDate,
+        deadline: duty.startDate,
+        status: "duty",
+        kind: "duty",
+        kindLabel: { school: "Công tác", department: "Công tác của tổ", unit: "Công tác của phòng ban" }[dutySourceKind(duty)],
+        departmentName: dutyLocationLabel(duty, []) || duty.locationText || "",
+        documentName: timing,
+      });
     }
 
     events.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.content.localeCompare(b.content, "vi"));

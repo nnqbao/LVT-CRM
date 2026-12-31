@@ -1,0 +1,59 @@
+{
+  "id": "vb-so-van-ban",
+  "source": "ElevenLabs eleven_v4 · voice xjyQliDr4k3i3iSr1wSb",
+  "aligned": "per-segment TTS",
+  "segments": [
+    {
+      "start": 0,
+      "end": 12.653
+    },
+    {
+      "start": 13.003,
+      "end": 19.765
+    },
+    {
+      "start": 20.115,
+      "end": 27.238
+    },
+    {
+      "start": 27.588,
+      "end": 33.467
+    },
+    {
+      "start": 33.817,
+      "end": 37.488
+    },
+    {
+      "start": 37.838,
+      "end": 44.265
+    },
+    {
+      "start": 44.615,
+      "end": 52.256
+    },
+    {
+      "start": 52.606,
+      "end": 61.538
+    },
+    {
+      "start": 61.888,
+      "end": 65.891
+    },
+    {
+      "start": 66.241,
+      "end": 73.076
+    },
+    {
+      "start": 73.426,
+      "end": 77.019
+    },
+    {
+      "start": 77.369,
+      "end": 86.49
+    },
+    {
+      "start": 86.84,
+      "end": 92.201
+    }
+  ]
+}

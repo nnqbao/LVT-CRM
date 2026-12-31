@@ -1,0 +1,40 @@
+/* Lịch công tác: one colour per source (DESIGN.md §1). `src-*` sets the pair, the classes below use it. */
+.src-personal { --src: var(--lvt-src-personal); --src-bg: var(--lvt-src-personal-bg); }
+.src-school { --src: var(--lvt-src-school); --src-bg: var(--lvt-src-school-bg); }
+.src-department { --src: var(--lvt-src-department); --src-bg: var(--lvt-src-department-bg); }
+.src-unit { --src: var(--lvt-src-unit); --src-bg: var(--lvt-src-unit-bg); }
+
+.duty-source-chip { display: inline-block; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; color: var(--src); background: var(--src-bg); font-family: "Montserrat Variable", Montserrat, sans-serif; font-size: 12px; font-weight: 800; line-height: 1.5; white-space: nowrap; }
+
+.duty-source-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; padding: 0; list-style: none; color: var(--lvt-ink-soft); font-size: 13px; font-weight: 600; }
+.duty-source-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.duty-source-legend li::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--src); }
+
+.duty-modern-card[class*="src-"] { background: linear-gradient(90deg, var(--src-bg), transparent 45%), var(--lvt-surface); border-color: var(--lvt-line); }
+.duty-modern-card[class*="src-"]::before { background: var(--src); }
+
+.lct-table tr[class*="src-"] > td.lct-content-cell { background: var(--src-bg); box-shadow: inset 5px 0 0 var(--src); padding-left: 14px; }
+.lct-table .duty-source-chip { display: table; margin: 0 0 4px; background: var(--lvt-surface); }
+
+.report-mini-sources { position: absolute; right: 0; bottom: 2px; left: 0; display: flex; justify-content: center; gap: 2px; }
+.report-mini-sources b { width: 6px; height: 6px; border-radius: 50%; background: var(--src); }
+
+.duty-team-schedule { margin: 22px 0 0; }
+.duty-team-schedule h3 { margin: 0 0 4px; color: var(--lvt-navy); font-size: 17px; }
+.duty-team-schedule > p { margin: 0 0 12px; color: var(--lvt-muted); font-size: 14px; }
+.report-calendar-panel > .duty-source-legend { margin: 0; padding: 12px 20px; }
+.duty-team-schedule ul:not(.duty-source-legend) { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.duty-team-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 14px 12px 18px; border: 1px solid var(--lvt-line); border-radius: 12px; background: var(--src-bg); box-shadow: inset 5px 0 0 var(--src); }
+.duty-team-row .duty-source-chip { background: var(--lvt-surface); }
+.duty-team-row p { margin: 4px 0 0; color: var(--lvt-ink-soft); font-size: 14px; overflow-wrap: anywhere; }
+.duty-team-row strong { display: block; margin-top: 6px; color: var(--lvt-ink); font-size: 15px; overflow-wrap: anywhere; }
+.duty-team-row .duty-team-actions { display: flex; gap: 6px; }
+
+.duty-editor-audience { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; color: var(--lvt-ink-soft); background: var(--lvt-info-bg); font-size: 14px; }
+.personal-schedule-modal .todo-form { margin-top: 14px; }
+@media (max-width: 700px) {
+  .duty-title-row .duty-source-chip { justify-self: start; align-self: flex-start; }
+  .lct-table .duty-source-chip { padding: 1px 6px; white-space: normal; }
+  .lct-table .lct-time-cell { white-space: normal; }
+  .duty-workspace-head .duty-workspace-actions { flex-wrap: wrap; }
+}

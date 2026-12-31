@@ -1,0 +1,31 @@
+{
+  "id": "ct-tao-va-duyet",
+  "title": "Lịch công tác: tạo lịch và duyệt theo tuần",
+  "duration": 270,
+  "chapters": [
+    {
+      "title": "Tổ trưởng tạo công tác cho tổ",
+      "start": 13.2
+    },
+    {
+      "title": "Văn thư tạo lịch trường",
+      "start": 80.7
+    },
+    {
+      "title": "Import Excel",
+      "start": 98.3
+    },
+    {
+      "title": "Nộp lịch tuần cho Ban Giám hiệu",
+      "start": 141.4
+    },
+    {
+      "title": "Ban Giám hiệu duyệt lịch tuần",
+      "start": 187.7
+    },
+    {
+      "title": "Ban Giám hiệu sửa trực tiếp",
+      "start": 219.9
+    }
+  ]
+}

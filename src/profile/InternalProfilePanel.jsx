@@ -8,7 +8,7 @@ import StarRating from '../lib/StarRating.jsx';
 import AvatarCropModal from './AvatarCropModal.jsx';
 import { useOwnAvatarContext } from './useOwnAvatar.jsx';
 
-const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User' };
+const ROLE_LABELS = { admin: 'Administrator', moderator: 'Moderator', user: 'User', nanny: 'Bảo mẫu' };
 
 function FieldGlyph({ children }) {
   return (
@@ -216,7 +216,7 @@ export default function InternalProfilePanel({ session }) {
             <dd>{roleLabel}</dd>
           </div>
           <div>
-            <dt><span className="profile-field-icon is-department"><DepartmentFieldIcon /></span> Phòng ban</dt>
+            <dt><span className="profile-field-icon is-department"><DepartmentFieldIcon /></span> Tổ chuyên môn</dt>
             <dd>{department?.name || 'Chưa gán'}</dd>
           </div>
           <div>

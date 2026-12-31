@@ -1,0 +1,35 @@
+{
+  "id": "bt-lop-ban-tru",
+  "title": "Bán trú: lớp, báo cơm, điểm danh",
+  "duration": 198,
+  "chapters": [
+    {
+      "title": "Lớp bán trú",
+      "start": 9.8
+    },
+    {
+      "title": "Phần ăn và dị ứng",
+      "start": 47.8
+    },
+    {
+      "title": "Báo cơm",
+      "start": 96.7
+    },
+    {
+      "title": "Điểm danh cuối buổi",
+      "start": 116.7
+    },
+    {
+      "title": "Báo cơm và bếp",
+      "start": 132.2
+    },
+    {
+      "title": "Thực đơn",
+      "start": 160.4
+    },
+    {
+      "title": "Lịch ngày chay",
+      "start": 177.4
+    }
+  ]
+}

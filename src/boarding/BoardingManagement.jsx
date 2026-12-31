@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { anyApi } from 'convex/server';
 import './boarding.css';
+import { boardingPeriodLabel } from './boardingLabels.js';
 
 function schoolYearOptions() {
   const now = new Date();
@@ -33,6 +34,16 @@ function errorMessage(error) {
   };
   const code = Object.keys(messages).find((key) => raw.includes(key));
   return code ? messages[code] : 'Không thể hoàn tất thao tác. Vui lòng thử lại.';
+}
+
+/** What happened to the nhóm quyền of the teachers just added (convex/boarding.ts giveBoardingTeacherGroup). */
+function groupNotice(groups) {
+  if (!groups) return '';
+  if (groups.groupMissing) return ' Chưa đổi nhóm quyền: không tìm thấy nhóm quyền mã GVPTBT (Giáo viên phụ trách bán trú).';
+  const parts = [];
+  if (groups.moved.length) parts.push(` Đã chuyển sang nhóm quyền Giáo viên phụ trách bán trú: ${groups.moved.join(', ')}.`);
+  if (groups.kept.length) parts.push(` Giữ nguyên nhóm quyền vì đang có quyền khác: ${groups.kept.join(', ')}.`);
+  return parts.join('');
 }
 
 function TeacherPicker({ users, selectedIds, onComplete, onClose }) {
@@ -67,11 +78,16 @@ function TeacherPicker({ users, selectedIds, onComplete, onClose }) {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Tìm theo tên, email, phòng ban…"
+            placeholder="Tìm theo tên, email, tổ chuyên môn…"
           />
           <div>
-            <button type="button" onClick={() => setDraftIds(users.map((user) => user._id))}>Chọn tất cả</button>
-            <button type="button" onClick={() => setDraftIds([])}>Bỏ chọn</button>
+            {/* With a search, both act on the people shown only and keep the other selections. */}
+            <button type="button" onClick={() => setDraftIds([...new Set([...draftIds, ...filteredUsers.map((user) => user._id)])])}>
+              {search.trim() ? `Chọn ${filteredUsers.length} người đang hiện` : 'Chọn tất cả'}
+            </button>
+            <button type="button" onClick={() => setDraftIds(search.trim() ? draftIds.filter((id) => !filteredUsers.some((user) => user._id === id)) : [])}>
+              {search.trim() ? 'Bỏ chọn người đang hiện' : 'Bỏ chọn'}
+            </button>
           </div>
         </div>
         <div className="boarding-teacher-grid">
@@ -102,7 +118,7 @@ function TeacherPicker({ users, selectedIds, onComplete, onClose }) {
   );
 }
 
-export default function BoardingManagement() {
+export default function BoardingManagement({ openPeriodId = '' }) {
   const data = useQuery(anyApi.boarding.listAdmin);
   const create = useMutation(anyApi.boarding.create);
   const update = useMutation(anyApi.boarding.update);
@@ -122,6 +138,26 @@ export default function BoardingManagement() {
     return options;
   }, [form.schoolYear]);
 
+  // Opened from Giáo viên tham gia: go straight to that period's teacher picker.
+  const loaded = data !== undefined;
+  useEffect(() => {
+    const period = openPeriodId ? data?.periods.find((item) => String(item._id) === String(openPeriodId)) : null;
+    if (!period) return;
+    startEdit(period);
+    setPickerOpen(true);
+  }, [openPeriodId, loaded]);
+
+  const startEdit = (period) => {
+    setForm({
+      semester: period.semester,
+      schoolYear: period.schoolYear,
+      participantUserIds: [...period.participantUserIds],
+    });
+    setEditingId(period._id);
+    setEditorOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   if (data === undefined) {
     return <div className="boarding-loading">Đang tải dữ liệu bán trú…</div>;
   }
@@ -136,27 +172,15 @@ export default function BoardingManagement() {
     setEditorOpen(false);
   };
 
-  const startEdit = (period) => {
-    setForm({
-      semester: period.semester,
-      schoolYear: period.schoolYear,
-      participantUserIds: [...period.participantUserIds],
-    });
-    setEditingId(period._id);
-    setEditorOpen(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const submit = async (event) => {
     event.preventDefault();
     setPending('save');
     setFeedback({ type: '', text: '' });
     try {
-      if (editingId) await update({ id: editingId, ...form });
-      else await create(form);
+      const saved = editingId ? await update({ id: editingId, ...form }) : await create(form);
       setFeedback({
         type: 'success',
-        text: editingId ? 'Đã cập nhật kỳ bán trú.' : 'Đã thêm kỳ bán trú.',
+        text: `${editingId ? 'Đã cập nhật kỳ bán trú.' : 'Đã thêm kỳ bán trú.'}${groupNotice(saved?.groups)}`,
       });
       resetEditor();
     } catch (error) {
@@ -167,7 +191,7 @@ export default function BoardingManagement() {
   };
 
   const deletePeriod = async (period) => {
-    if (!window.confirm(`Xóa Học kỳ ${period.semester} · ${period.schoolYear}?`)) return;
+    if (!window.confirm(`Xóa ${boardingPeriodLabel(period)}?`)) return;
     setPending(`delete-${period._id}`);
     setFeedback({ type: '', text: '' });
     try {
@@ -244,6 +268,7 @@ export default function BoardingManagement() {
                 ＋ Thêm giáo viên
               </button>
             </div>
+            <p className="boarding-group-hint">Giáo viên mới thêm được chuyển sang nhóm quyền Giáo viên phụ trách bán trú và thấy menu Bán trú. Bỏ khỏi kỳ thì nhóm quyền không đổi.</p>
             {selectedUsers.length ? (
               <div className="boarding-selected-teachers">
                 {selectedUsers.map((user) => (
@@ -291,7 +316,7 @@ export default function BoardingManagement() {
           <div className="boarding-period-grid">
             {data.periods.map((period) => (
               <article className="boarding-period-card" key={period._id}>
-                <div className="boarding-period-ribbon">HK {period.semester}</div>
+                <div className="boarding-period-ribbon">{boardingPeriodLabel(period, { short: true })}</div>
                 <span className="boarding-school-year">Năm học</span>
                 <h3>{period.schoolYear}</h3>
                 <div className="boarding-teacher-count">

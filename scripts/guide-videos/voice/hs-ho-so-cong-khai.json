@@ -1,0 +1,47 @@
+{
+  "id": "hs-ho-so-cong-khai",
+  "source": "ElevenLabs eleven_v4 · voice xjyQliDr4k3i3iSr1wSb",
+  "aligned": "per-segment TTS",
+  "segments": [
+    {
+      "start": 0,
+      "end": 8.75
+    },
+    {
+      "start": 9.1,
+      "end": 15.694
+    },
+    {
+      "start": 16.044,
+      "end": 24.303
+    },
+    {
+      "start": 24.653,
+      "end": 27.675
+    },
+    {
+      "start": 28.025,
+      "end": 31.88
+    },
+    {
+      "start": 32.23,
+      "end": 38.107
+    },
+    {
+      "start": 38.457,
+      "end": 42.252
+    },
+    {
+      "start": 42.602,
+      "end": 50.262
+    },
+    {
+      "start": 50.612,
+      "end": 56.608
+    },
+    {
+      "start": 56.958,
+      "end": 58.776
+    }
+  ]
+}
